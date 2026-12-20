@@ -138,6 +138,15 @@
   .ob .g{font-size:13px;line-height:1}
   .ob.on{border-color:var(--accent);background:linear-gradient(180deg,rgba(96,48,26,.95),rgba(40,24,16,.95))}
   .ob:active{transform:scale(.95)}
+  #buildPanel{position:absolute;left:50%;bottom:calc(120px + var(--safe-b));transform:translateX(-50%);
+    z-index:22;background:rgba(10,13,8,.94);border:1px solid var(--line2);border-radius:11px;
+    padding:8px 10px;pointer-events:auto;box-shadow:0 10px 26px -10px #000}
+  #buildPanel .bpTitle{font-size:10px;color:var(--sand-dim);margin-bottom:6px;text-align:center}
+  #buildPanel .bpRow{display:flex;gap:6px}
+  #buildPanel .bb{padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:rgba(40,48,32,.95);
+    font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px}
+  #buildPanel .bb small{font-size:8.5px;color:var(--sand-dim);font-weight:400}
+  #buildPanel .bb.on{border-color:var(--accent2);background:rgba(70,54,20,.95)}
   #hint{position:absolute;left:50%;bottom:calc(120px + var(--safe-b));transform:translateX(-50%);
     font-size:10.5px;color:#cfc6ab;background:rgba(10,13,8,.8);padding:5px 12px;border-radius:999px;
     border:1px solid var(--line);white-space:nowrap;opacity:0;transition:opacity .35s}
@@ -186,6 +195,10 @@
     </div>
     <div id="ticker"></div>
     <div id="hint"></div>
+    <div id="buildPanel" class="hidden">
+      <div class="bpTitle">اختار اللي تبنيه — وتدوس على الأرض</div>
+      <div class="bpRow" id="bpRow"></div>
+    </div>
     <div id="bottom">
       <div id="cards"></div>
       <div id="orders" class="pe">
@@ -195,6 +208,7 @@
         <button class="ob" data-o="dig"><span class="g">⛏</span>احفر</button>
         <button class="ob" data-o="grenade"><span class="g">✦</span>قنبلة</button>
         <button class="ob" data-o="smoke"><span class="g">◌</span>دخان</button>
+        <button class="ob" data-o="build"><span class="g">🏗</span>بناء</button>
         <button class="ob" data-o="drone"><span class="g">✈</span>درون</button>
         <button class="ob" data-o="lens"><span class="g">◉</span>عدسة</button>
         <button class="ob" data-o="pause"><span class="g">❚❚</span>إيقاف</button>
@@ -270,7 +284,8 @@ const G = {
   lens: false, lensData: null, lensT: 0,
   tickets: [0, 0], obj: null, msgQ: [], errors: [], stats: { kills: 0, losses: 0, rescued: 0 },
   orderMode: 'move', lastTap: 0, hint: '', debug: false,
-  drones: [], droneCD: 0, enemyDroneT: 28
+  drones: [], droneCD: 0, enemyDroneT: 28,
+  supply: 120, buildType: null, buildings: []
 };
 
 const TW = 48, TH = 24;      // iso tile
@@ -399,6 +414,14 @@ const ORDERS = {
   drone:   { name: 'درون', icon: '✈' }
 };
 
+/* ---------------- المباني ---------------- */
+const BUILD = {
+  fob:     { key: 'fob', name: 'نقطة تمركز', cost: 60, time: 9, icon: '⚑', desc: 'نقطة تجميع وتعزيزات' },
+  barracks:{ key: 'barracks', name: 'ثكنة', cost: 95, time: 13, icon: '🏠', desc: 'تعزيزات أسرع وعدد أكبر' },
+  medtent: { key: 'medtent', name: 'خيمة إسعاف', cost: 80, time: 12, icon: '✚', desc: 'بتعالج الجرحى حوالينها' },
+  ammo:    { key: 'ammo', name: 'مخزن ذخيرة', cost: 50, time: 8, icon: '▤', desc: 'بيموّل الجنود القريبين بالذخيرة' }
+};
+
 /* ---------------- نصوص ---------------- */
 const TXT = {
   medic: ['مسعف!', 'أنا مصاب!', 'محتاج مسعف', 'جاي لك!'],
@@ -448,7 +471,7 @@ const W = {
   w: MAPW, h: MAPH,
   mat: null, cover: null, los: null, block: null, cost: null, prog: null,
   decor: [], zones: [], spawn: [{ x: 6, y: 32 }, { x: 57, y: 32 }],
-  aids: [], cache: [], line: 0, digQueue: []
+  aids: [], cache: [], line: 0, digQueue: [], buildings: []
 };
 
 const idx = (x, y) => (y * W.w + x);
@@ -478,7 +501,7 @@ function genMap(seed, modeId) {
   W.block = new Uint8Array(W.w * W.h);
   W.cost = new Float32Array(W.w * W.h).fill(1);
   W.prog = new Float32Array(W.w * W.h);
-  W.decor = []; W.zones = []; W.aids = []; W.cache = []; W.digQueue = [];
+  W.decor = []; W.zones = []; W.aids = []; W.cache = []; W.digQueue = []; W.buildings = [];
   W.spawn = [{ x: 7, y: W.h / 2 }, { x: W.w - 8, y: W.h / 2 }];
 
   // أرضية أساسية
@@ -1088,6 +1111,13 @@ function updateUnits(dt) {
       if (u.state === 'move' || u.state === 'attack' || u.state === 'rescue') u.state = 'idle';
     }
 
+    // بناء
+    if (u.buildSite && !u.buildSite.done) {
+      const d = dist(u.x, u.y, u.buildSite.x, u.buildSite.y);
+      if (d > 2.4 && !u.path) { const p = pathFor(u, u.buildSite.x, u.buildSite.y); if (p) { u.path = p; u.pi = 0; } }
+      else if (d <= 2.4) { u.path = null; u.facing = Math.atan2(u.buildSite.y - u.y, u.buildSite.x - u.x); }
+    }
+
     // حفر
     if (u.digTile) {
       const d = dist(u.x, u.y, u.digTile.x + 0.5, u.digTile.y + 0.5);
@@ -1347,6 +1377,69 @@ function aimAndFire(u, tgt, dt) {
   u.muzzle = 0.08;
   u.fireT = 60 / w.rpm * 3;
   if (u.ammo <= 0) { u.reloadT = 2.2; }
+}
+
+/* ---------------- البناء ---------------- */
+function placeBuilding(type, x, y) {
+  const b = BUILD[type];
+  if (!b) return false;
+  if (G.supply < b.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(b.cost), 2000); return false; }
+  if (W.buildings.some(o => dist(o.x, o.y, x, y) < 3)) { hint('فيه مبنى قريب أوي', 1800); return false; }
+  if (blocksMove(Math.floor(x), Math.floor(y))) { hint('المكان مش فاضي', 1800); return false; }
+  G.supply -= b.cost;
+  const site = { type, x, y, hp: 100, prog: 0, done: false, side: 0 };
+  W.buildings.push(site);
+  const eng = G.units.filter(u => u.side === 0 && !u.dead && u.type === 'eng');
+  const cand = eng.length ? eng : G.units.filter(u => u.side === 0 && !u.dead);
+  if (cand.length) {
+    const u = cand.reduce((a, c) => dist(c.x, c.y, x, y) < dist(a.x, a.y, x, y) ? c : a, cand[0]);
+    u.buildSite = site;
+    const p = pathFor(u, x, y);
+    if (p) { u.path = p; u.pi = 0; u.state = 'build'; }
+  }
+  toast('بدأنا ' + b.name);
+  return true;
+}
+
+function updateBuildings(dt) {
+  for (const b of W.buildings) {
+    if (b.done) continue;
+    const builders = G.units.filter(u => u.side === 0 && !u.dead && u.buildSite === b && dist(u.x, u.y, b.x, b.y) < 3);
+    if (builders.length) {
+      b.prog += dt * (builders.some(u => u.type === 'eng') ? 0.14 : 0.07) * builders.length;
+      if (Math.random() < dt * 2) dust(b.x, b.y);
+      if (b.prog >= 1) {
+        b.prog = 1; b.done = true;
+        builders.forEach(u => { u.buildSite = null; addXP(u, 6); });
+        toast(BUILD[b.type].name + ' جاهز');
+      }
+    }
+  }
+  for (const b of W.buildings) {
+    if (!b.done) continue;
+    if (b.type === 'ammo') {
+      b.t = (b.t || 0) + dt;
+      if (b.t > 2) {
+        b.t = 0;
+        for (const u of G.units) {
+          if (u.side !== 0 || u.dead) continue;
+          if (dist(u.x, u.y, b.x, b.y) < 7) {
+            const w = WEAPONS[UTYPES[u.type].w];
+            u.ammo = Math.min(w.mag * w.mags, u.ammo + Math.round(w.mag * 0.8));
+          }
+        }
+      }
+    } else if (b.type === 'medtent') {
+      for (const u of G.units) {
+        if (u.side !== 0 || u.dead) continue;
+        if (dist(u.x, u.y, b.x, b.y) > 8) continue;
+        if (u.down > 0) {
+          u.treatT = (u.treatT || 0) + dt * 0.8;
+          if (u.treatT > 3.2) reviveUnit(u, 0.5);
+        } else if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + dt * 4);
+      }
+    }
+  }
 }
 
 /* ---------------- الدرونات الانتحارية ---------------- */
@@ -2229,6 +2322,7 @@ R.draw = function (dt) {
   for (const u of G.units) if (!u.dead || u.corpse) draws.push({ y: u.x + u.y, k: 'unit', o: u });
   for (const c of W.cache) if (!c.dead) draws.push({ y: c.x + c.y, k: 'cache', o: c });
   for (const a of W.aids) draws.push({ y: a.x + a.y, k: 'aid', o: a });
+  for (const b of W.buildings) draws.push({ y: b.x + b.y, k: 'bld', o: b });
   for (const p of G.parts) if (p.t === 'grenade' || p.t === 'smokeG') draws.push({ y: p.x + p.y, k: 'arc', o: p });
   draws.sort((a, b) => a.y - b.y);
 
@@ -2237,6 +2331,7 @@ R.draw = function (dt) {
     else if (d.k === 'unit') drawUnit(ctx, d.o);
     else if (d.k === 'cache') drawCache(ctx, d.o);
     else if (d.k === 'aid') drawAid(ctx, d.o);
+    else if (d.k === 'bld') drawBuilding(ctx, d.o);
     else drawArc(ctx, d.o);
   }
 
@@ -2414,6 +2509,60 @@ function drawAid(ctx, a) {
   ctx.fillStyle = 'rgba(60,55,45,.95)';
   ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center';
   ctx.fillText('إسعاف', px, py + 9);
+}
+
+function drawBuilding(ctx, b) {
+  const px = isoX(b.x, b.y), py = isoY(b.x, b.y) + TH / 2;
+  if (!b.done) {
+    ctx.fillStyle = 'rgba(0,0,0,.3)';
+    ctx.beginPath(); ctx.ellipse(px + 3, py, 20, 9, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(224,163,60,.75)';
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(px - 16, py - 16, 32, 16);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    ctx.fillRect(px - 16, py - 22, 32, 3);
+    ctx.fillStyle = '#e0a33c';
+    ctx.fillRect(px - 16, py - 22, 32 * clamp(b.prog, 0, 1), 3);
+    return;
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.ellipse(px + 3, py, 20, 9, 0, 0, 7); ctx.fill();
+  if (b.type === 'fob') {
+    ctx.fillStyle = '#5a5340';
+    ctx.beginPath(); ctx.ellipse(px, py - 4, 16, 7, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#6b6349';
+    ctx.beginPath(); ctx.ellipse(px, py - 7, 14, 6, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3b3629'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px + 6, py - 8); ctx.lineTo(px + 6, py - 30); ctx.stroke();
+    ctx.fillStyle = FACTIONS[G.fac].col;
+    ctx.beginPath(); ctx.moveTo(px + 6, py - 30); ctx.lineTo(px + 22, py - 26); ctx.lineTo(px + 6, py - 21); ctx.closePath(); ctx.fill();
+  } else if (b.type === 'barracks') {
+    ctx.fillStyle = '#5f5a44';
+    ctx.beginPath(); ctx.moveTo(px - 20, py - 2); ctx.lineTo(px - 10, py - 20); ctx.lineTo(px + 10, py - 20); ctx.lineTo(px + 20, py - 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6d6850';
+    ctx.beginPath(); ctx.moveTo(px - 10, py - 20); ctx.lineTo(px + 10, py - 20); ctx.lineTo(px + 6, py - 24); ctx.lineTo(px - 6, py - 24); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(20,20,16,.55)';
+    ctx.fillRect(px - 4, py - 12, 8, 10);
+  } else if (b.type === 'medtent') {
+    ctx.fillStyle = '#dcd6c2';
+    ctx.beginPath(); ctx.moveTo(px - 18, py - 2); ctx.lineTo(px - 9, py - 20); ctx.lineTo(px + 9, py - 20); ctx.lineTo(px + 18, py - 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c9c2ac';
+    ctx.beginPath(); ctx.moveTo(px, py - 20); ctx.lineTo(px + 9, py - 20); ctx.lineTo(px + 18, py - 2); ctx.lineTo(px, py - 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b8422e';
+    ctx.fillRect(px - 2, py - 16, 4, 11);
+    ctx.fillRect(px - 6, py - 12, 12, 4);
+  } else {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 ? '#6b6349' : '#5a5340';
+      ctx.fillRect(px - 14 + i * 2, py - 8 - i * 6, 22, 7);
+      ctx.strokeStyle = '#332f24'; ctx.lineWidth = 0.8;
+      ctx.strokeRect(px - 14 + i * 2, py - 8 - i * 6, 22, 7);
+    }
+    ctx.fillStyle = '#c8a03a';
+    ctx.fillRect(px - 8, py - 15, 7, 4);
+  }
 }
 
 function drawArc(ctx, p) {
@@ -2924,7 +3073,7 @@ function updateHUD(dt) {
   document.getElementById('objTitle').textContent = o.t;
   document.getElementById('objValue').textContent = o.v;
   document.getElementById('objSub').textContent = o.s;
-  document.getElementById('statLine').textContent = `الإطارات ${ar(G.fps)} · الجودة ${ar(G.quality + 1)}`;
+  document.getElementById('statLine').textContent = `الإطارات ${ar(G.fps)} · الإمداد ${ar(G.supply)}`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
@@ -2955,6 +3104,28 @@ function togglePause(v) {
 }
 
 /* ---------- الأوامر ---------- */
+function toggleBuildPanel() {
+  const p = document.getElementById('buildPanel');
+  const show = p.classList.contains('hidden');
+  p.classList.toggle('hidden', !show);
+  if (!show) { G.buildType = null; return; }
+  const row = document.getElementById('bpRow');
+  row.innerHTML = '';
+  Object.values(BUILD).forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'bb' + (G.buildType === b.key ? ' on' : '');
+    el.innerHTML = `${b.icon} ${b.name}<small>${ar(b.cost)} إمداد</small>`;
+    el.onclick = (e) => {
+      e.stopPropagation();
+      if (G.supply < b.cost) { hint('الإمداد مش كفاية', 1600); return; }
+      G.buildType = b.key;
+      hint('دوس على الأرض عشان تحدد المكان', 2400);
+      p.classList.add('hidden');
+    };
+    row.appendChild(el);
+  });
+}
+
 function setOrder(o) {
   G.orderMode = o;
   const names = {
@@ -2971,6 +3142,7 @@ function setOrder(o) {
 }
 
 function applyOrder(x, y) {
+  if (G.buildType) { placeBuilding(G.buildType, x, y); G.buildType = null; return; }
   const units = G.units.filter(u => G.sel.has(u.id) && !u.dead && u.down <= 0);
   if (!units.length) { hint('اختار جندي الأول', 1800); return; }
   const mode = G.orderMode;
@@ -3027,6 +3199,7 @@ function initUI() {
     b.onclick = (e) => {
       e.stopPropagation();
       if (o === 'pause') { togglePause(true); return; }
+      if (o === 'build') { toggleBuildPanel(); return; }
       if (o === 'lens') { G.lens = !G.lens; if (G.lens) R.computeLens(); b.classList.toggle('on', G.lens); hint(G.lens ? 'عدسة الديفيلاد: الأحمر أرض مكشوفة للعدو' : 'العدسة اتقفلت', 2600); return; }
       setOrder(o);
     };
@@ -3075,7 +3248,7 @@ function startGame(mode, fac, diff) {
   SMOKE.length = 0;
   G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
-  G.lens = false; G.lensData = null; G.showPaths = true;
+  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 120; G.buildType = null;
 
   genMap(G.seed, mode);
   R.buildTerrain();
@@ -3165,6 +3338,8 @@ function loop(t) {
     updateMode(s);
     updateParts(s);
     updateDrones(s);
+    updateBuildings(s);
+    G.supply = Math.min(400, G.supply + s * (0.9 + W.zones.filter(z => z.owner === 0).length * 0.5));
     digUpdate(s);
     G.droneCD = Math.max(0, G.droneCD - s);
     G.enemyDroneT -= s;
@@ -3387,7 +3562,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); digUpdate(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); digUpdate(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
