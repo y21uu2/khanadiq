@@ -332,6 +332,19 @@ const UTYPES = {
     hp: 85, speed: 2.2, sight: 27, w: 'dmr',
     role: 'marksman'
   },
+  at: {
+    key: 'at', name: 'حامل آر بي جي', short: 'آر بي جي', icon: '➶',
+    hp: 95, speed: 2.3, sight: 20, w: 'rpg',
+    role: 'at'
+  },
+  tank: {
+    key: 'tank', name: 'دبابة', short: 'دبابة', icon: '▰',
+    hp: 560, speed: 2.5, sight: 25, w: 'cannon', vehicle: true, crew: 2
+  },
+  apc: {
+    key: 'apc', name: 'مدرعة', short: 'مدرعة', icon: '▭',
+    hp: 420, speed: 3.0, sight: 22, w: 'hmg', vehicle: true, crew: 2
+  },
   lead: {
     key: 'lead', name: 'قائد فرقة', short: 'قائد', icon: '★',
     hp: 105, speed: 2.6, sight: 22, w: 'ak',
@@ -344,6 +357,9 @@ const WEAPONS = {
   ak:   { name: 'بندقية آلية', range: 15, dmg: 26, rpm: 420, burst: 3, spread: 0.055, mags: 6, mag: 30, sup: 0.9, tracer: '#ffd27a' },
   mg:   { name: 'رشاش متعدد', range: 19, dmg: 22, rpm: 620, burst: 8, spread: 0.075, mags: 4, mag: 100, sup: 2.2, tracer: '#ffc257' },
   smg:  { name: 'مسدس رشاش', range: 10, dmg: 17, rpm: 600, burst: 3, spread: 0.07, mags: 5, mag: 30, sup: 0.7, tracer: '#ffd27a' },
+  rpg:  { name: 'آر بي جي', range: 17, dmg: 170, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
+  cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
+  hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
   dmr:  { name: 'قناصة', range: 26, dmg: 62, rpm: 70, burst: 1, spread: 0.016, mags: 5, mag: 10, sup: 0.5, tracer: '#fff0c0' }
 };
 
@@ -677,15 +693,16 @@ function coverAt(x, y, tx, ty) {
 /* ---------- المسارات ---------- */
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-function findPath(sx, sy, tx, ty, maxNodes = 5000) {
+function findPath(sx, sy, tx, ty, maxNodes = 5000, veh = false) {
   let x0 = clamp(Math.round(sx), 0, W.w - 1), y0 = clamp(Math.round(sy), 0, W.h - 1);
   let x1 = clamp(Math.round(tx), 0, W.w - 1), y1 = clamp(Math.round(ty), 0, W.h - 1);
-  if (blocksMove(x1, y1)) {
+  const blocked = (x, y) => blocksMove(x, y) || (veh && inB(x, y) && W.mat[idx(x, y)] === MAT.TRENCH);
+  if (blocked(x1, y1)) {
     let found = null;
     for (let r = 1; r <= 3 && !found; r++) {
       for (let dy = -r; dy <= r && !found; dy++) for (let dx = -r; dx <= r && !found; dx++) {
         const nx = x1 + dx, ny = y1 + dy;
-        if (inB(nx, ny) && !blocksMove(nx, ny)) { found = { x: nx, y: ny }; }
+        if (inB(nx, ny) && !blocked(nx, ny)) { found = { x: nx, y: ny }; }
       }
     }
     if (!found) return null;
@@ -709,8 +726,8 @@ function findPath(sx, sy, tx, ty, maxNodes = 5000) {
     }
     for (const [dx, dy] of DIRS) {
       const nx = cur.x + dx, ny = cur.y + dy;
-      if (!inB(nx, ny) || blocksMove(nx, ny)) continue;
-      if (dx && dy && (blocksMove(cur.x + dx, cur.y) || blocksMove(cur.x, cur.y + dy))) continue;
+      if (!inB(nx, ny) || blocked(nx, ny)) continue;
+      if (dx && dy && (blocked(cur.x + dx, cur.y) || blocked(cur.x, cur.y + dy))) continue;
       const step = (dx && dy ? 1.414 : 1) * W.cost[idx(nx, ny)];
       const g = cur.g + step;
       const k = idx(nx, ny);
@@ -795,7 +812,8 @@ function makeUnit(side, fac, typeKey, x, y) {
     lastSeen: null, lastSeenT: -99, seeT: 0,
     digTile: null, digT: 0, grenadeCD: 0, smokeCD: 0, throwG: null,
     fleeT: 0, surrendered: false, captured: false, hitFlash: 0, muzzle: 0, walkPhase: rnd(0, 6),
-    facCol: f.col, facCol2: f.col2
+    facCol: f.col, facCol2: f.col2,
+    vehicle: !!t.vehicle, armor: t.vehicle ? 0.12 : 1, turret: 0
   };
 }
 
@@ -879,9 +897,11 @@ function findTarget(u) {
 }
 
 /* ---------------- الأوامر ---------------- */
+function pathFor(u, x, y) { return findPath(u.x, u.y, x, y, 5000, !!u.vehicle); }
+
 function orderMove(u, x, y, mode) {
   if (u.dead || u.down > 0 || u.captured) return;
-  const p = findPath(u.x, u.y, x, y);
+  const p = pathFor(u, x, y);
   if (!p) return;
   u.path = p; u.pi = 0; u.dest = { x, y };
   u.state = mode === 'attack' ? 'attack' : 'move';
@@ -895,11 +915,11 @@ function orderHold(u) {
   if (u.dead) return;
   u.hold = true; u.path = null; u.state = 'idle'; u.orderMode = 'hold';
   const cov = nearestCover(u.x, u.y, u.x + Math.cos(u.facing) * 6, u.y + Math.sin(u.facing) * 6, 4);
-  if (cov) { const p = findPath(u.x, u.y, cov.x, cov.y); if (p) { u.path = p; u.pi = 0; } }
+  if (cov) { const p = pathFor(u, cov.x, cov.y); if (p) { u.path = p; u.pi = 0; } }
 }
 
 function orderDig(u, x, y) {
-  if (u.dead || u.down > 0) return;
+  if (u.dead || u.down > 0 || u.vehicle) return;
   u.digTile = { x: Math.floor(x), y: Math.floor(y) };
   startDig(x, y);
   const p = findPath(u.x, u.y, x, y);
@@ -910,6 +930,8 @@ function orderDig(u, x, y) {
 /* ---------------- ضرر ---------------- */
 function damageUnit(t, dmg, from, cause) {
   if (!t || t.dead) return;
+  if (t.vehicle && cause === 'bullet' && !(from && WEAPONS[UTYPES[from.type].w].antiArmor)) dmg *= 0.12;
+  if (t.vehicle && cause === 'blast') dmg *= 0.55;
   t.hp -= dmg;
   t.hitFlash = 0.25;
   if (from && t.morale > 0) t.morale -= dmg * 0.12;
@@ -936,6 +958,17 @@ function downUnit(u, from) {
 
 function killUnit(u, from) {
   u.dead = true; u.corpse = true; u.state = 'dead'; u.down = 0; u.path = null;
+  if (u.vehicle) {
+    W.decor.push({ t: 'wreck', x: Math.floor(u.x), y: Math.floor(u.y) });
+    explode(u.x, u.y, 2.6, 40);
+    const crew = UTYPES[u.type].crew || 2;
+    for (let i = 0; i < crew; i++) {
+      const b = spawnUnit(u.side, u.fac, 'rifle', u.x + rnd(-0.8, 0.8), u.y + rnd(-0.8, 0.8));
+      b.morale = 60; b.bubble = 'خرجت من الدبابة'; b.bubbleT = 2.5;
+      if (u.side === 0) G.playerUnits.push(b);
+    }
+    if (u.side === 0) toast('الدبابة اتدمرت — الطاقم خرج');
+  }
   if (u.carriedBy) { u.carriedBy.carrying = null; u.carriedBy = null; }
   if (u.carrying) { u.carrying.carriedBy = null; u.carrying = null; }
   if (from) { from.kills++; addXP(from, 6); }
@@ -1114,10 +1147,11 @@ function updateUnits(dt) {
     }
 
     // ستانس
-    if (u.cover >= 2) u.stance = 'crouch';
+    if (u.vehicle) { u.stance = 'stand'; u.turret = lerp(u.turret || 0, u.facing, Math.min(1, dt * 3)); }
+    else if (u.cover >= 2) u.stance = 'crouch';
     else if (u.cover >= 1) u.stance = 'crouch';
     else u.stance = 'stand';
-    if (u.suppression > 45) u.stance = 'prone';
+    if (u.suppression > 45 && !u.vehicle) u.stance = 'prone';
   }
 }
 
@@ -1298,7 +1332,8 @@ function aimAndFire(u, tgt, dt) {
     if (u.limping > 0) p *= 0.8;
     if (Math.random() < p) {
       const dmg = w.dmg * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
-      damageUnit(tgt, dmg, u, 'bullet');
+      if (w.splash) { explode(tgt.x, tgt.y, w.splash, w.dmg * 0.5); }
+      else damageUnit(tgt, dmg, u, 'bullet');
     } else {
       tgt.suppression = Math.min(100, tgt.suppression + w.sup * 3.2);
       // رصاصة قريبة
@@ -1504,7 +1539,7 @@ const AI = {
           if (p) { u.path = p; u.pi = 0; u.state = 'move'; }
         }
         // المهندس بيحفر في الدفاع
-        if (u.type === 'eng' && G.mode === 'defend' && !u.digTile && Math.random() < 0.25) {
+        if (u.type === 'eng' && !u.vehicle && G.mode === 'defend' && !u.digTile && Math.random() < 0.25) {
           orderDig(u, u.x + rnd(-2, 2), u.y + rnd(-2, 2));
         }
       });
@@ -1689,8 +1724,8 @@ function reinforce(side) {
   if (alive >= cap) return;
   const s = W.spawn[side];
   const comp = side === 0
-    ? ['rifle', 'rifle', 'mg', 'medic', 'eng', 'marks']
-    : ['rifle', 'rifle', 'rifle', 'mg', 'medic', 'eng'];
+    ? ['rifle', 'rifle', 'mg', 'medic', 'eng', 'at']
+    : ['rifle', 'rifle', 'rifle', 'mg', 'medic', 'eng', 'at'];
   const n = Math.min(3, cap - alive);
   const fac = side === 0 ? G.fac : G.enemyFac;
   const squad = spawnSquad(side, fac, s.x + rnd(-1, 1), s.y + rnd(-2, 2), n, comp);
@@ -2262,6 +2297,15 @@ function drawDecor(ctx, d) {
         px + 2 + Math.cos(a) * 16 * s, py - 19 * s + Math.sin(a) * 14 * s);
       ctx.stroke();
     }
+  } else if (d.t === 'wreck') {
+    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    ctx.beginPath(); ctx.ellipse(px + 4, py + 1, 18, 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#26241e';
+    ctx.beginPath(); ctx.roundRect(px - 16, py - 12, 32, 13, 3); ctx.fill();
+    ctx.fillStyle = '#1a1915';
+    ctx.beginPath(); ctx.roundRect(px - 6, py - 18, 12, 8, 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,120,40,' + (0.25 + 0.15 * Math.sin(G.time * 4 + d.x)) + ')';
+    ctx.beginPath(); ctx.ellipse(px, py - 18, 7, 4, 0, 0, 7); ctx.fill();
   } else if (d.t === 'car') {
     ctx.fillStyle = 'rgba(0,0,0,.34)';
     ctx.beginPath(); ctx.ellipse(px + 4, py, 14, 6, 0, 0, 7); ctx.fill();
@@ -2343,6 +2387,7 @@ function drawUnit(ctx, u) {
   const f = FACTIONS[u.fac];
   const S = 1.85;
 
+  if (u.vehicle && !u.corpse) { drawVehicle(ctx, u); return; }
   if (u.corpse) {
     ctx.fillStyle = 'rgba(0,0,0,.3)';
     ctx.beginPath(); ctx.ellipse(px, py, 9, 4.4, 0, 0, 7); ctx.fill();
@@ -2514,6 +2559,52 @@ function drawUnit(ctx, u) {
     ctx.lineTo(px + 3.4, py - bodyH * 1.02 - 25);
     ctx.closePath();
     ctx.fill();
+  }
+}
+
+function drawVehicle(ctx, u) {
+  const px = isoX(u.x, u.y), py = isoY(u.x, u.y) + TH / 2;
+  const f = FACTIONS[u.fac];
+  const big = u.type === 'tank';
+  const L = big ? 40 : 32, Wd = big ? 19 : 16;
+  ctx.fillStyle = 'rgba(0,0,0,.38)';
+  ctx.beginPath(); ctx.ellipse(px + 4, py + 2, L * 0.6, Wd * 0.7, 0, 0, 7); ctx.fill();
+  ctx.save();
+  ctx.translate(px, py - 7);
+  ctx.fillStyle = '#2a2a24';
+  ctx.beginPath(); ctx.roundRect(-L / 2, -Wd / 2 + 2, L, Wd - 3, 3); ctx.fill();
+  ctx.fillStyle = '#3a3a30';
+  for (let i = -L / 2 + 3; i < L / 2 - 2; i += 5) ctx.fillRect(i, -Wd / 2 + 2.5, 2.4, Wd - 4);
+  const g = ctx.createLinearGradient(0, -Wd / 2, 0, Wd / 2);
+  g.addColorStop(0, f.col2); g.addColorStop(1, f.col);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(-L / 2 + 2, -Wd / 2 - 2, L - 4, Wd - 1, 3); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.save();
+  ctx.rotate(u.turret || u.facing || 0);
+  ctx.fillStyle = shade(f.col, 14);
+  ctx.beginPath(); ctx.roundRect(-7, -7, 14, 14, 3); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
+  ctx.fillStyle = '#22221c';
+  ctx.fillRect(3, -2.4, big ? 26 : 19, 4.8);
+  ctx.restore();
+  ctx.fillStyle = f.col2;
+  ctx.fillRect(-L / 2 + 4, -Wd / 2 - 1, 3, 3);
+  ctx.restore();
+  if (u.hp < u.maxHp || u.side === 0) {
+    const w = 26, hp = clamp(u.hp / u.maxHp, 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.fillRect(px - w / 2, py - 32, w, 3);
+    ctx.fillStyle = u.side === 0 ? (hp > 0.5 ? '#8fbf5a' : '#d8a03a') : '#c05a44';
+    ctx.fillRect(px - w / 2, py - 26, w * hp, 3);
+  }
+  if (u.muzzle > 0) {
+    const a = u.turret || u.facing || 0;
+    const mx = px + Math.cos(a) * (big ? 29 : 22), my = py - 7 + Math.sin(a) * (big ? 14 : 11);
+    ctx.fillStyle = 'rgba(255,225,140,.95)';
+    ctx.beginPath(); ctx.arc(mx, my, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,170,70,.4)';
+    ctx.beginPath(); ctx.arc(mx, my, 8, 0, 7); ctx.fill();
   }
 }
 
@@ -2923,14 +3014,16 @@ function startGame(mode, fac, diff) {
   const mul = DIFF[diff].enemyMul;
   const playerComp = mode === 'squads'
     ? ['lead', 'rifle', 'rifle', 'medic', 'marks']
-    : ['lead', 'rifle', 'rifle', 'rifle', 'mg', 'medic', 'eng', 'marks'];
+    : ['lead', 'rifle', 'rifle', 'mg', 'medic', 'eng', 'marks', 'at'];
   const enemyComp = mode === 'squads'
     ? ['lead', 'rifle', 'rifle', 'medic', 'rifle']
-    : ['lead', 'rifle', 'rifle', 'rifle', 'mg', 'mg', 'medic', 'eng', 'rifle'];
+    : ['lead', 'rifle', 'rifle', 'mg', 'mg', 'medic', 'eng', 'at', 'rifle'];
 
   const p = spawnSquad(0, fac, s0.x + 1, s0.y, playerComp.length, playerComp);
+  if (G.mode !== 'squads') spawnSquad(0, fac, s0.x + 3, s0.y + 2, 1, ['tank']);
   const eCount = Math.max(4, Math.round(enemyComp.length * mul));
   spawnSquad(1, G.enemyFac, s1.x - 1, s1.y, eCount, enemyComp);
+  if (G.mode !== 'squads') spawnSquad(1, G.enemyFac, s1.x - 3, s1.y - 2, 1, ['tank']);
   G.playerUnits = G.units.filter(u => u.side === 0);
 
   // الجنود الأعداء في وضع الصعوبة الأصعب بيبدأوا برتبة
