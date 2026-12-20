@@ -2078,7 +2078,7 @@ R.makeWallTexture = function (withDoor) {
 R.makeRoofTexture = function () {
   const c = texCanvas(128, 128), x = c.getContext('2d');
   const r = texRand(555);
-  x.fillStyle = '#7f7869'; x.fillRect(0, 0, 128, 128);
+  x.fillStyle = '#8f8778'; x.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 700; i++) {
     x.fillStyle = r() > 0.5 ? `rgba(255,250,235,${0.03 + r() * 0.06})` : `rgba(50,44,34,${0.03 + r() * 0.07})`;
     x.fillRect(r() * 128, r() * 128, 2 + r() * 4, 1 + r() * 3);
@@ -2192,7 +2192,7 @@ R.buildTerrain = function () {
     const im = inst(roofGeo, roofMat, roofT.length);
     roofT.forEach(([x, y]) => {
       const v = hash(x, y) % 4;
-      put(im, wx(x), WALL_H, wz(y), 1, 1, 1, 0, [0xded7c8, 0xd0c8b6, 0xc2b9a5, 0xb4ab97][v]);
+      put(im, wx(x), WALL_H, wz(y), 1, 1, 1, 0, [0xf2ecdf, 0xe6dfcf, 0xdad2c0, 0xcec6b2][v]);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -2250,11 +2250,11 @@ R.buildTerrain = function () {
         for (let k = 0; k < 2; k++) {
           const ox = (k - 0.5) * 0.42 + (row ? 0.1 : -0.1);
           const oz = (row - 0.5) * 0.42;
-          put(im, wx(x) + ox * 0.9, 0.11 + row * 0.15, wz(y) + oz * 0.9, 0.46, 0.26, 0.4, rot + (k * 0.2), [0xcbb994, 0xbcaa86, 0xd6c4a0][(k + row) % 3]);
+          put(im, wx(x) + ox * 0.95, 0.1 + row * 0.14, wz(y) + oz * 0.95, 0.5, 0.22, 0.44, rot + (k * 0.2), [0xd9c7a2, 0xcab894, 0xe2d0ac][(k + row) % 3]);
         }
       }
       for (let k = 0; k < 2; k++) {
-        put(im, wx(x) + (k - 0.5) * 0.34, 0.37, wz(y) + 0.04, 0.46, 0.26, 0.4, rot + 0.35, 0xc7b590);
+        put(im, wx(x) + (k - 0.5) * 0.36, 0.34, wz(y) + 0.04, 0.5, 0.22, 0.44, rot + 0.35, 0xd2c09b);
       }
     });
     im.instanceMatrix.needsUpdate = true;
@@ -2283,7 +2283,7 @@ R.buildTerrain = function () {
         tmp.makeTranslation(px + Math.cos(a) * 0.1, 1.86 * s, pz + Math.sin(a) * 0.1);
         tmp.multiply(base);
         fim.setMatrixAt(fim.count, tmp);
-        col.setHex(d.dead ? 0x6d6644 : [0x5d7a3a, 0x4f6d33, 0x69854a][i % 3]);
+        col.setHex(d.dead ? 0x7d7650 : [0x7f9c4e, 0x6d8a41, 0x8fac5c][i % 3]);
         fim.setColorAt(fim.count, col);
         fim.count++;
       }
