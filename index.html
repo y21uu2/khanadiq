@@ -2175,6 +2175,15 @@ R.buildTerrain = function () {
   };
   mkWall(walls, this.makeWallTexture(false));
   mkWall(wallsDoor, this.makeWallTexture(true));
+  // غطا الجدران من فوق (عشان الشبابيك متبانش على السطح)
+  const allWalls = walls.concat(wallsDoor);
+  if (allWalls.length) {
+    const capM = new THREE.MeshStandardMaterial({ color: 0x8a8272, roughness: 0.95 });
+    const cap = inst(new THREE.BoxGeometry(1, 0.07, 1), capM, allWalls.length);
+    allWalls.forEach(([x, y]) => put(cap, wx(x), WALL_H - 0.01, wz(y), 1, 1, 1, 0, [0x8f8776, 0x837b6b, 0x99907d][hash(x, y) % 3]));
+    cap.instanceMatrix.needsUpdate = true;
+    if (cap.instanceColor) cap.instanceColor.needsUpdate = true;
+  }
 
   // ---- أسقف + سور السطح
   if (roofT.length) {
