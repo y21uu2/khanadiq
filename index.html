@@ -195,6 +195,7 @@
         <button class="ob" data-o="dig"><span class="g">⛏</span>احفر</button>
         <button class="ob" data-o="grenade"><span class="g">✦</span>قنبلة</button>
         <button class="ob" data-o="smoke"><span class="g">◌</span>دخان</button>
+        <button class="ob" data-o="drone"><span class="g">✈</span>درون</button>
         <button class="ob" data-o="lens"><span class="g">◉</span>عدسة</button>
         <button class="ob" data-o="pause"><span class="g">❚❚</span>إيقاف</button>
       </div>
@@ -268,7 +269,8 @@ const G = {
   fps: 60, frameMs: 16, quality: 2, qualityLock: false,
   lens: false, lensData: null, lensT: 0,
   tickets: [0, 0], obj: null, msgQ: [], errors: [], stats: { kills: 0, losses: 0, rescued: 0 },
-  orderMode: 'move', lastTap: 0, hint: '', debug: false
+  orderMode: 'move', lastTap: 0, hint: '', debug: false,
+  drones: [], droneCD: 0, enemyDroneT: 28
 };
 
 const TW = 48, TH = 24;      // iso tile
@@ -393,7 +395,8 @@ const ORDERS = {
   hold:    { name: 'ثبّت', icon: '▣' },
   dig:     { name: 'احفر', icon: '⛏' },
   grenade: { name: 'قنبلة', icon: '✦' },
-  smoke:   { name: 'دخان', icon: '◌' }
+  smoke:   { name: 'دخان', icon: '◌' },
+  drone:   { name: 'درون', icon: '✈' }
 };
 
 /* ---------------- نصوص ---------------- */
@@ -1346,6 +1349,45 @@ function aimAndFire(u, tgt, dt) {
   if (u.ammo <= 0) { u.reloadT = 2.2; }
 }
 
+/* ---------------- الدرونات الانتحارية ---------------- */
+function launchDrone(side, x, y, tx, ty, owner) {
+  G.drones.push({ side, x, y, tx, ty, hp: 26, t: 0, owner, dead: false, rot: 0 });
+  const near = G.units.filter(u => u.side !== side && !u.dead && dist(u.x, u.y, x, y) < 16);
+  near.slice(0, 2).forEach(u => { if (u.bubbleT <= 0) { u.bubble = 'درون جاي!'; u.bubbleT = 2.4; } });
+}
+
+function updateDrones(dt) {
+  for (let i = G.drones.length - 1; i >= 0; i--) {
+    const d = G.drones[i];
+    d.t += dt;
+    d.rot += dt * 18;
+    const dx = d.tx - d.x, dy = d.ty - d.y;
+    const dd = Math.hypot(dx, dy) || 1;
+    const sp = 8.5 * dt;
+    if (dd <= sp + 0.3) {
+      explode(d.tx, d.ty, 2.6, 95);
+      G.drones.splice(i, 1);
+      if (d.side === 0) toast('الدرون ضرب');
+      continue;
+    }
+    d.x += dx / dd * sp; d.y += dy / dd * sp;
+    // اعتراض: المشاة بيحاولوا يسقطوه
+    for (const u of G.units) {
+      if (u.side === d.side || u.dead || u.down > 0) continue;
+      if (dist(u.x, u.y, d.x, d.y) > 11) continue;
+      if (Math.random() < dt * (u.type === 'mg' ? 0.35 : 0.12)) {
+        d.hp -= 30;
+        if (u.bubbleT <= 0) { u.bubble = 'أسقطته!'; u.bubbleT = 1.6; }
+      }
+    }
+    if (d.hp <= 0) {
+      G.parts.push({ t: 'flash', x: d.x, y: d.y, life: 0.2, max: 0.2 });
+      G.drones.splice(i, 1);
+      if (d.side === 1 && d.owner) addXP(d.owner, 4);
+    }
+  }
+}
+
 /* ---------------- قنابل ودخان ---------------- */
 function throwGrenade(u, tx, ty) {
   if (u.dead || u.down > 0 || u.grenadeCD > 0) return false;
@@ -2210,6 +2252,7 @@ R.draw = function (dt) {
     }
   }
 
+  drawDrones(ctx);
   drawEffects(ctx);
 
   if (G.showPaths) {
@@ -2628,6 +2671,27 @@ function drawBubble(ctx, u) {
   ctx.restore();
 }
 
+function drawDrones(ctx) {
+  for (const d of G.drones) {
+    const px = isoX(d.x, d.y), py = isoY(d.x, d.y) - 34;
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
+    ctx.beginPath(); ctx.ellipse(px + 3, py + 34, 7, 3, 0, 0, 7); ctx.fill();
+    // مراوح
+    ctx.strokeStyle = 'rgba(210,210,200,.5)';
+    ctx.lineWidth = 1.2;
+    for (let k = 0; k < 4; k++) {
+      const a = d.rot + k * Math.PI / 2;
+      ctx.beginPath();
+      ctx.ellipse(px + Math.cos(a) * 5, py + Math.sin(a) * 3, 3.4, 1.3, a, 0, 7);
+      ctx.stroke();
+    }
+    ctx.fillStyle = d.side === 0 ? '#8fb2c9' : '#b5765c';
+    ctx.beginPath(); ctx.roundRect(px - 3, py - 2, 6, 4, 1.5); ctx.fill();
+    ctx.fillStyle = '#ff4a3a';
+    ctx.beginPath(); ctx.arc(px, py - 4, 1.5, 0, 7); ctx.fill();
+  }
+}
+
 function drawEffects(ctx) {
   for (const b of G.bullets) {
     ctx.strokeStyle = b.col || '#ffd27a';
@@ -2899,7 +2963,8 @@ function setOrder(o) {
     hold: 'دوس على الأرض — هيثبتوا ويستخدموا الستر',
     dig: 'دوس على الأرض — هيحفروا خندق',
     grenade: 'دوس على الهدف — هيرموا قنبلة',
-    smoke: 'دوس على الأرض — هيرموا دخان'
+    smoke: 'دوس على الأرض — هيرموا دخان',
+    drone: 'دوس على الهدف — درون انتحاري'
   };
   hint(names[o] || '', 2600);
   updateHUD(0);
@@ -2919,6 +2984,12 @@ function applyOrder(x, y) {
     const u = units[0];
     if (dist(u.x, u.y, x, y) < 12) throwGrenade(u, x, y);
     else hint('الهدف بعيد عن الجندي', 1800);
+  } else if (mode === 'drone') {
+    if (G.droneCD > 0) { hint('الدرون لسه بيتجهز — ' + ar(Math.ceil(G.droneCD)) + ' ثانية', 1800); return; }
+    const u = units[0];
+    launchDrone(0, u.x, u.y, x, y, u);
+    G.droneCD = 35;
+    hint('الدرون طار — وجّهه على الهدف', 2000);
   } else if (mode === 'smoke') {
     const u = units[0];
     if (dist(u.x, u.y, x, y) < 12) throwSmoke(u, x, y);
@@ -3093,7 +3164,20 @@ function loop(t) {
     AI.update(s);
     updateMode(s);
     updateParts(s);
+    updateDrones(s);
     digUpdate(s);
+    G.droneCD = Math.max(0, G.droneCD - s);
+    G.enemyDroneT -= s;
+    if (G.enemyDroneT <= 0 && G.mode !== 'squads') {
+      G.enemyDroneT = 34 - G.diff * 6;
+      const targets = G.units.filter(u => u.side === 0 && !u.dead);
+      if (targets.length) {
+        const t = targets[Math.floor(Math.random() * targets.length)];
+        const s1 = W.spawn[1];
+        launchDrone(1, s1.x, s1.y, t.x, t.y, null);
+        toast('درون معادي في الهوا');
+      }
+    }
     if (G.lens) { G.lensT -= s; if (G.lensT <= 0) { G.lensT = 0.6; R.computeLens(); } }
     updateHUD(dt);
   }
@@ -3303,7 +3387,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); digUpdate(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); digUpdate(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
