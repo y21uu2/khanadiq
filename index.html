@@ -550,17 +550,16 @@ function genMap(seed, modeId) {
     // مسقط المبنى: مستطيل / L / U — الحيطة بتترسم على حدود المسقط نفسه
     const mask = [];
     for (let j = 0; j < bh; j++) { const row = []; for (let i = 0; i < bw; i++) row.push(1); mask.push(row); }
-    if (shape === 'L' && bw >= 4 && bh >= 4) {
-      const nw = Math.max(2, Math.floor(bw * 0.5)), nh = Math.max(2, Math.floor(bh * 0.5));
+    if (shape === 'L' && bw >= 5 && bh >= 5) {
+      const nw = 2 + (bw >= 7 ? 1 : 0), nh = 2 + (bh >= 7 ? 1 : 0);
       const c = Math.floor(R() * 4);
       for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) {
         const ii = (c === 0 || c === 3) ? i : bw - 1 - i;
         const jj = (c < 2) ? j : bh - 1 - j;
         mask[jj][ii] = 0;
       }
-    } else if (shape === 'U' && bw >= 5 && bh >= 5) {
-      const nw = Math.max(2, Math.floor(bw / 3)), nh = Math.max(2, Math.floor(bh / 3));
-      for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) { mask[j][i] = 0; mask[j][bw - 1 - i] = 0; }
+    } else if (shape === 'U' && bw >= 7 && bh >= 6) {
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { mask[j][i] = 0; mask[j][bw - 1 - i] = 0; }
       if (R() < 0.5) for (let j = 0; j < bh; j++) mask[j].reverse();
     }
     const inM = (i, j) => i >= 0 && j >= 0 && i < bw && j < bh && mask[j][i] === 1;
@@ -588,7 +587,7 @@ function genMap(seed, modeId) {
 
   const wantB = modeId === 'squads' ? 9 : 20;
   for (let n = 0, guard = 0; n < wantB && guard < 700; guard++) {
-    const bw = rndi(3, 7), bh = rndi(3, 7);
+    const bw = rndi(4, 8), bh = rndi(4, 8);
     const cx = rndi(3, W.w - bw - 3), cy = rndi(3, W.h - bh - 3);
     const r = R();
     const shape = r < 0.44 ? 'rect' : (r < 0.80 ? 'L' : 'U');
