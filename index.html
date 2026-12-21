@@ -3223,7 +3223,7 @@ R.buildTerrain = function () {
     let sd = seed | 0;
     const rnd = () => { sd = (sd * 1664525 + 1013904223) & 0x7fffffff; return (sd >>> 8) / 8388608; };
     const pos = [], colr = [], idx = [];
-    const cA = new THREE.Color(0x4d6b34), cB = new THREE.Color(0x3f5d2e), cC = new THREE.Color(0x35502a), cD = new THREE.Color(0x6b5a37);
+    const cA = new THREE.Color(0x74994a), cB = new THREE.Color(0x628a3c), cC = new THREE.Color(0x547c34), cD = new THREE.Color(0x7d6a42);
     const quad = (p0, p1, p2, p3, c) => {
       const b = pos.length / 3;
       pos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]);
@@ -4199,6 +4199,25 @@ R.buildSoldiersInst = function () {
   ]);
   const headGeo = new THREE.SphereGeometry(0.082, 10, 8).translate(0, 0.845, 0);
   const helmetGeo = new THREE.SphereGeometry(0.105, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(1, 0.95, 1.05).translate(0, 0.87, 0);
+  // تنويع: كابي / بونيه / شال على الوش
+  const capGeo = new THREE.SphereGeometry(0.098, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, 0.62, 1.05).translate(0, 0.878, 0);
+  const beanieGeo = new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.58).scale(1, 1.12, 1).translate(0, 0.872, 0);
+  const scarfGeo = mergeBoxes([
+    { w: 0.2, h: 0.11, d: 0.17, y: 0.835, z: 0.015 },
+    { w: 0.21, h: 0.05, d: 0.19, y: 0.9, z: -0.01 }
+  ]);
+  // تنويع العدة: حمالة صدر / شنطة ضهر
+  const rigGeo = mergeBoxes([
+    { w: 0.06, h: 0.09, d: 0.05, x: -0.07, y: 0.6, z: 0.11 },
+    { w: 0.06, h: 0.09, d: 0.05, x: 0.07, y: 0.6, z: 0.11 },
+    { w: 0.24, h: 0.05, d: 0.06, y: 0.72, z: 0.1 },
+    { w: 0.03, h: 0.2, d: 0.03, x: -0.1, y: 0.68, z: 0.1 },
+    { w: 0.03, h: 0.2, d: 0.03, x: 0.1, y: 0.68, z: 0.1 }
+  ]);
+  const packGeo = mergeBoxes([
+    { w: 0.26, h: 0.3, d: 0.16, y: 0.64, z: -0.19 },
+    { w: 0.2, h: 0.12, d: 0.1, y: 0.78, z: -0.24 }
+  ]);
   const rifleGeo = mergeBoxes([
     { w: 0.045, h: 0.05, d: 0.34 },
     { w: 0.028, h: 0.028, d: 0.3, y: 0.008, z: 0.3 },
@@ -4214,16 +4233,22 @@ R.buildSoldiersInst = function () {
     this.scene.add(im);
     return im;
   };
+  // v = رقم الـvariant (٠..٣)، -1 = لكل الوحدات
   const parts = [
-    { im: mk(legGeo, camoM), leg: -1, hx: -0.07, hy: 0.44, local: IDENT },
-    { im: mk(legGeo, camoM), leg: 1, hx: 0.07, hy: 0.44, local: IDENT },
-    { im: mk(bodyGeo, camoM), local: IDENT },
-    { im: mk(gearGeo, gearM), local: IDENT },
-    { im: mk(headGeo, skinM), local: IDENT },
-    { im: mk(helmetGeo, sandM), local: IDENT },
-    { im: mk(rifleGeo, darkM), local: IDENT }
+    { im: mk(legGeo, camoM), leg: -1, hx: -0.07, hy: 0.44, local: IDENT, v: -1 },
+    { im: mk(legGeo, camoM), leg: 1, hx: 0.07, hy: 0.44, local: IDENT, v: -1 },
+    { im: mk(bodyGeo, camoM), local: IDENT, v: -1 },
+    { im: mk(headGeo, skinM), local: IDENT, v: -1 },
+    { im: mk(rifleGeo, darkM), local: IDENT, v: -1 },
+    { im: mk(gearGeo, gearM), local: IDENT, v: 0 },
+    { im: mk(rigGeo, gearM), local: IDENT, v: 1 },
+    { im: mk(packGeo, gearM), local: IDENT, v: 2 },
+    { im: mk(helmetGeo, sandM), local: IDENT, v: 0 },
+    { im: mk(capGeo, sandM), local: IDENT, v: 1 },
+    { im: mk(beanieGeo, gearM), local: IDENT, v: 2 },
+    { im: mk(scarfGeo, sandM), local: IDENT, v: 3 }
   ];
-  parts.forEach(p => { p.im.count = 0; });
+  parts.forEach(p => { p.im.count = 0; p.n = 0; });
   this.sInst = { cap, parts, colorMesh: parts[2].im, IDENT };
 };
 
@@ -4261,8 +4286,19 @@ R.drawSoldiersInst = function () {
       else if (u.pose === 2) { base.multiply(tmp.makeRotationX(0.24)); base.multiply(new THREE.Matrix4().makeScale(1, 0.84, 1)); }
     }
     const walk = (u.path && u.path.length) ? Math.sin(u.walkPhase) : 0;
+    // variant + فرق طول ٤-٦ سم
+    if (u.variant === undefined) {
+      let h2 = 0;
+      for (let k = 0; k < u.id.length; k++) h2 = (h2 * 37 + u.id.charCodeAt(k)) | 0;
+      u.variant = Math.abs(h2) % 4;
+      u.hScale = 0.94 + ((Math.abs(h2) >> 4) % 100) / 100 * 0.12;
+    }
+    if (!downed && u.hScale) base.multiply(tmp.makeScale(1, u.hScale, 1));
+    // فصيلين بلونين واضحين: فصيلي زيتي، العدو أحمر باهت
+    col.setHex(u.side === 0 ? 0x9aa87a : 0x9c6b5c);
     for (let p = 0; p < S.parts.length; p++) {
       const part = S.parts[p];
+      if (part.v >= 0 && part.v !== u.variant) continue;
       if (part.leg !== undefined) {
         hip.makeTranslation(part.hx, part.hy, 0);
         swing.makeRotationX(part.leg * walk * 0.55);
@@ -4271,15 +4307,18 @@ R.drawSoldiersInst = function () {
         tmp.copy(base);
       }
       out.multiplyMatrices(tmp, part.local);
-      part.im.setMatrixAt(i, out);
+      part.im.setMatrixAt(part.n, out);
+      if (part.v >= 0) part.im.setColorAt(part.n, col);
+      part.n++;
     }
-    col.setHex(u.fac === 0 ? 0xd2dbe4 : 0xe0cbb0);
     S.colorMesh.setColorAt(i, col);
   }
   for (let p = 0; p < S.parts.length; p++) {
     const im = S.parts[p].im;
-    im.count = n;
+    im.count = S.parts[p].n;
     im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    S.parts[p].n = 0;
   }
   if (S.colorMesh.instanceColor) S.colorMesh.instanceColor.needsUpdate = true;
 };
