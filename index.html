@@ -4759,7 +4759,7 @@ function showEnd(win, reason, s) {
   const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60);
   const dur = `${ar(mm)}:${ar(String(ss).padStart(2, '0'))}`;
   const kd = (s.killed || s.lost) ? (s.lost > 0 ? (s.killed / s.lost).toFixed(1) : null) : null;
-  const kdTxt = kd === null ? '—' : ar(Number(kd).toFixed(1));
+  const kdTxt = kd === null ? '—' : String(Number(kd).toFixed(1)).replace(/[0-9]/g, d => AR_D[+d]).replace('.', '٫');
   const tk = (MODE.tickets || G.tickets || [0, 0]).map(v => Math.max(0, Math.round(v)));
   const alive = G.units.filter(u => u.side === 0 && !u.dead).length;
   document.getElementById('endRes').innerHTML =
