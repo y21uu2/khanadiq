@@ -2885,9 +2885,9 @@ function makeSoldierMesh(u) {
 function makeTankMesh(u) {
   const f = FACTIONS[u.fac];
   const g = new THREE.Group();
-  const base = new THREE.Color(f.col);
-  const hullMat = new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.84, metalness: 0.26 });
-  const hullDark = new THREE.MeshStandardMaterial({ color: base.clone().multiplyScalar(0.74), roughness: 0.88, metalness: 0.22 });
+  const base = new THREE.Color(0x8b8358);
+  const hullMat = new THREE.MeshStandardMaterial({ map: camoTex('sand'), color: 0xffffff, roughness: 0.92, metalness: 0.08 });
+  const hullDark = new THREE.MeshStandardMaterial({ color: 0x6a6344, roughness: 0.95, metalness: 0.06 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2b23, roughness: 0.96 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x44443a, roughness: 0.55, metalness: 0.6 });
   const canvasMat = new THREE.MeshStandardMaterial({ color: 0x6d6249, roughness: 1 });
@@ -2935,6 +2935,9 @@ function makeTankMesh(u) {
   const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.37, 0.24, 8), hullMat);
   dome.castShadow = true; dome.receiveShadow = true;
   turret.add(dome);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.05, 8, 1, true), new THREE.MeshStandardMaterial({ color: new THREE.Color(f.col), roughness: 0.9 }));
+  stripe.position.y = 0.03;
+  turret.add(stripe);
   const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.32, 0.05, 8), hullDark);
   roof.position.y = 0.14; roof.castShadow = true;
   turret.add(roof);
