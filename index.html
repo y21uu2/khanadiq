@@ -4116,7 +4116,12 @@ R.buildFog = function () {
   const ax = ac.getContext('2d');
   ax.fillStyle = 'rgba(4,7,14,0.93)';
   ax.fillRect(0, 0, 96, 96);
-  ax.clearRect(32, 32, 32, 32);
+  ax.globalCompositeOperation = 'destination-out';
+  try { ax.filter = 'blur(4px)'; } catch (e) {}
+  ax.fillStyle = 'rgba(0,0,0,1)';
+  ax.fillRect(32, 32, 32, 32);
+  try { ax.filter = 'none'; } catch (e) {}
+  ax.globalCompositeOperation = 'source-over';
   const at = new THREE.CanvasTexture(ac);
   at.minFilter = THREE.LinearFilter; at.magFilter = THREE.LinearFilter;
   const am = new THREE.Mesh(
