@@ -2638,21 +2638,34 @@ R.loadCar = function () {
 R.replaceCars = function () {
   if (!this.carProto || !this.worldGroup) return;
   const cars = W.decor.filter(d => d.t === 'car' || d.t === 'wreck');
+  if (!cars.length) return;
   if (this.carGroup) { this.worldGroup.remove(this.carGroup); }
   const g = new THREE.Group();
-  cars.forEach(d => {
-    const c = this.carProto.clone(true);
-    c.position.set(d.x - W.w / 2 + 0.5, this.carYOff, d.y - W.h / 2 + 0.5);
-    c.rotation.y = (d.rot || 0.4) * 1.57;
-    c.scale.setScalar(this.carScale);
-    g.add(c);
+  this.carProto.updateMatrixWorld(true);
+  const meshes = [];
+  this.carProto.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const N = cars.length;
+  const base = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), tmp = new THREE.Matrix4();
+  meshes.forEach(m => {
+    const im = new THREE.InstancedMesh(m.geometry, m.material, N);
+    im.castShadow = true; im.receiveShadow = true;
+    cars.forEach((d, i) => {
+      e.set(0, (d.rot || 0.4) * 1.57, 0); q.setFromEuler(e);
+      v.set(d.x - W.w / 2 + 0.5, this.carYOff, d.y - W.h / 2 + 0.5);
+      sc.setScalar(this.carScale);
+      base.compose(v, q, sc);
+      tmp.multiplyMatrices(base, m.matrixWorld);
+      im.setMatrixAt(i, tmp);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    g.add(im);
   });
   this.carGroup = g;
   this.worldGroup.add(g);
   if (this.carInst) {
     this.carInst.visible = false;
     this.carInst.count = 0;
-    try { this.worldGroup.remove(this.carInst); } catch (e) {}
+    try { this.worldGroup.remove(this.carInst); } catch (e2) {}
     this.carInst = null;
   }
 };
@@ -2789,96 +2802,107 @@ function camoTex(kind) {
   return t;
 }
 
+function mergeBoxes(specs) {
+  const pos = [], nor = [], uv = [];
+  specs.forEach(sp => {
+    const g = new THREE.BoxGeometry(sp.w, sp.h, sp.d);
+    if (sp.rx) g.rotateX(sp.rx);
+    if (sp.ry) g.rotateY(sp.ry);
+    if (sp.rz) g.rotateZ(sp.rz);
+    g.translate(sp.x || 0, sp.y || 0, sp.z || 0);
+    const ng = g.toNonIndexed();
+    const p = ng.getAttribute('position').array, n = ng.getAttribute('normal').array, t = ng.getAttribute('uv');
+    for (let i = 0; i < p.length; i++) pos.push(p[i]);
+    for (let i = 0; i < n.length; i++) nor.push(n[i]);
+    if (t) for (let i = 0; i < t.array.length; i++) uv.push(t.array[i]);
+  });
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  if (uv.length) out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return out;
+}
+
 function makeSoldierMesh(u) {
   const f = FACTIONS[u.fac];
   const g = new THREE.Group();
-  const camo = new THREE.MeshStandardMaterial({ map: camoTex('olive'), roughness: 0.97, metalness: 0 });
+  const camoM = new THREE.MeshStandardMaterial({ map: camoTex('olive'), roughness: 0.97, metalness: 0 });
   const sandM = new THREE.MeshStandardMaterial({ map: camoTex('sand'), roughness: 0.97, metalness: 0 });
-  const vestM = new THREE.MeshStandardMaterial({ color: 0x6a6446, roughness: 0.95 });
-  const bootM = new THREE.MeshStandardMaterial({ color: 0x3a3026, roughness: 1 });
+  const gearM = new THREE.MeshStandardMaterial({ color: 0x6a6446, roughness: 0.95 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x33332c, roughness: 0.62, metalness: 0.4 });
   const skinM = new THREE.MeshStandardMaterial({ color: 0xb08a63, roughness: 0.85 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x33332c, roughness: 0.6, metalness: 0.45 });
   const bandM = new THREE.MeshStandardMaterial({ color: new THREE.Color(f.col).multiplyScalar(0.75), roughness: 0.9 });
 
-  // رجلين
+  // رجلين (كل رجل قطعة واحدة: بنطلون + جزمة)
   const legs = [];
   for (const sx of [-0.07, 0.07]) {
     const hip = new THREE.Group();
     hip.position.set(sx, 0.44, 0);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.3, 0.11), camo);
-    leg.position.y = -0.16; leg.castShadow = true;
+    const leg = new THREE.Mesh(mergeBoxes([
+      { w: 0.095, h: 0.3, d: 0.11, y: -0.16 },
+      { w: 0.1, h: 0.1, d: 0.17, y: -0.35, z: 0.02 }
+    ]), camoM);
+    leg.castShadow = true;
     hip.add(leg);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.17), bootM);
-    boot.position.set(0, -0.35, 0.02); boot.castShadow = true;
-    hip.add(boot);
     g.add(hip);
     legs.push(hip);
   }
-  // جسم
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.33, 0.17), camo);
-  torso.position.y = 0.62; torso.castShadow = true; torso.receiveShadow = true;
-  g.add(torso);
-  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.19, 0.2), vestM);
-  vest.position.y = 0.63; vest.castShadow = true;
-  g.add(vest);
-  for (const px of [-0.08, 0, 0.08]) {
-    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.06), sandM);
-    pouch.position.set(px, 0.56, 0.12); pouch.castShadow = true;
-    g.add(pouch);
-  }
-  // شنطة ظهر
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.12), sandM);
-  pack.position.set(0, 0.63, -0.15); pack.castShadow = true;
-  g.add(pack);
+  // جسم + سترة + جيوب + شنطة: قطعتين
+  const body = new THREE.Mesh(mergeBoxes([
+    { w: 0.27, h: 0.33, d: 0.17, y: 0.62 },
+    { w: 0.29, h: 0.19, d: 0.2, y: 0.63 }
+  ]), camoM);
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  const gear = new THREE.Mesh(mergeBoxes([
+    { w: 0.07, h: 0.08, d: 0.06, x: -0.08, y: 0.56, z: 0.12 },
+    { w: 0.07, h: 0.08, d: 0.06, x: 0, y: 0.56, z: 0.12 },
+    { w: 0.07, h: 0.08, d: 0.06, x: 0.08, y: 0.56, z: 0.12 },
+    { w: 0.22, h: 0.24, d: 0.12, y: 0.63, z: -0.15 },
+    { w: 0.2, h: 0.1, d: 0.2, y: 0.7 }
+  ]), gearM);
+  gear.castShadow = true;
+  g.add(gear);
   // دراعات
-  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.28, 0.08), camo);
+  const armR = new THREE.Mesh(mergeBoxes([{ w: 0.075, h: 0.28, d: 0.08 }]), camoM);
   armR.position.set(0.17, 0.6, 0.06); armR.rotation.x = -0.9; armR.castShadow = true;
   g.add(armR);
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.26, 0.08), camo);
+  const armL = new THREE.Mesh(mergeBoxes([{ w: 0.075, h: 0.26, d: 0.08 }]), camoM);
   armL.position.set(-0.15, 0.6, 0.1); armL.rotation.x = -1.15; armL.castShadow = true;
   g.add(armL);
-  // رأس وخوذة
+  // رأس
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), skinM);
-  head.position.y = 0.85; head.castShadow = true;
+  head.position.y = 0.845; head.castShadow = true;
   g.add(head);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), sandM);
-  helmet.position.y = 0.87; helmet.scale.set(1, 0.95, 1.05); helmet.castShadow = true;
+  // خوذة + شريط الفصيل في نفس القطعة
+  const helmet = new THREE.Mesh(mergeBoxes([
+    { w: 0.001, h: 0.001, d: 0.001, y: 0.87 }
+  ]), sandM);
+  helmet.geometry = new THREE.SphereGeometry(0.105, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  helmet.scale.set(1, 0.95, 1.05);
+  helmet.position.y = 0.87; helmet.castShadow = true;
   g.add(helmet);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, 0.022, 12), sandM);
-  brim.position.y = 0.845;
-  g.add(brim);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.107, 0.107, 0.025, 12, 1, true), bandM);
-  band.position.y = 0.855;
-  g.add(band);
-  // بندقية
-  const rifle = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.34), metal);
-  rifle.add(body);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.3, 6), metal);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.008, 0.3);
-  rifle.add(barrel);
-  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.11, 0.05), metal);
-  mag.position.set(0, -0.07, 0.02); mag.rotation.x = 0.2;
-  rifle.add(mag);
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.14), new THREE.MeshStandardMaterial({ color: 0x4a3b2a, roughness: 0.9 }));
-  stock.position.set(0, -0.01, -0.2);
-  rifle.add(stock);
+  // بندقية قطعة واحدة
+  const rifle = new THREE.Mesh(mergeBoxes([
+    { w: 0.045, h: 0.05, d: 0.34 },
+    { w: 0.028, h: 0.028, d: 0.3, y: 0.008, z: 0.3 },
+    { w: 0.035, h: 0.11, d: 0.05, y: -0.07, z: 0.02 },
+    { w: 0.04, h: 0.06, d: 0.14, y: -0.01, z: -0.2 }
+  ]), darkM);
   rifle.position.set(0.06, 0.6, 0.16);
   rifle.rotation.x = -0.12;
-  rifle.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  rifle.castShadow = true;
   g.add(rifle);
   if (u.type === 'medic') {
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.02), new THREE.MeshStandardMaterial({ color: 0xd9d3bd, roughness: 0.9 }));
+    const cross = new THREE.Mesh(mergeBoxes([
+      { w: 0.09, h: 0.09, d: 0.02 },
+      { w: 0.02, h: 0.06, d: 0.021, z: 0.01 },
+      { w: 0.06, h: 0.02, d: 0.021, z: 0.01 }
+    ]), new THREE.MeshStandardMaterial({ color: 0xd9d3bd, roughness: 0.9 }));
     cross.position.set(0, 0.63, 0.16);
     g.add(cross);
-    const red = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.021), new THREE.MeshStandardMaterial({ color: 0xa33a30 }));
-    red.position.set(0, 0.63, 0.17);
-    g.add(red);
-    const red2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.021), new THREE.MeshStandardMaterial({ color: 0xa33a30 }));
-    red2.position.set(0, 0.63, 0.17);
-    g.add(red2);
   }
-  g.userData = { legs, rifle, head, helmet, torso, armR, armL };
+  g.userData = { legs, rifle, head, helmet, torso: body, armR, armL };
   return g;
 }
 
