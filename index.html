@@ -100,7 +100,7 @@
   #hud{position:absolute;inset:0;z-index:20;pointer-events:none}
   #hud .pe{pointer-events:auto}
   #miniWrap{position:absolute;top:calc(6px + var(--safe-t));left:calc(6px + var(--safe-l));
-    width:98px;height:98px;border-radius:8px;border:1px solid var(--line2);
+    width:137px;height:137px;border-radius:9px;border:1px solid var(--line2);
     background:rgba(10,13,8,.78);box-shadow:0 6px 18px -8px #000;overflow:hidden}
   #mini{width:100%;height:100%;display:block}
   #objPanel{position:absolute;top:calc(6px + var(--safe-t));right:calc(6px + var(--safe-r));max-width:44vw;
@@ -109,7 +109,7 @@
   #objPanel .t{color:var(--accent2);font-size:10px;letter-spacing:.5px}
   #objPanel .v{font-weight:700;font-size:12.5px;margin-top:1px}
   #objPanel .s{color:var(--dim);font-size:10px;margin-top:1px}
-  #statLine{position:absolute;top:calc(104px + var(--safe-t));left:calc(6px + var(--safe-l));display:flex;gap:6px;
+  #statLine{position:absolute;top:calc(150px + var(--safe-t));left:calc(6px + var(--safe-l));display:flex;gap:6px;
     max-width:calc(100% - 12px);font-variant-numeric:tabular-nums}
   #statLine .sl{display:flex;align-items:baseline;gap:4px;background:rgba(10,13,8,.8);
     border:1px solid rgba(214,182,120,.28);border-radius:9px;padding:4px 10px;line-height:1.25}
@@ -117,12 +117,14 @@
   #statLine .sl b{color:#f0e6cd;font-size:17px;font-weight:700}
   #statLine .sl s{text-decoration:none;color:#9d8a62;font-size:11px}
   #statLine .sl.low b{color:#e0705a}
+  #statLine .sl b.us{color:#f2c979}
+  #statLine .sl s.them{color:#8a7f68}
   #statLine .sl.rate{border-color:rgba(224,112,90,.5)}
   #clock{position:absolute;top:calc(92px + var(--safe-t));right:calc(8px + var(--safe-r));
     font-size:10.5px;color:#9d9070;font-variant-numeric:tabular-nums;letter-spacing:.3px;
     background:rgba(10,13,8,.55);padding:2px 7px;border-radius:6px}
   @media (max-width:760px){
-    #statLine{gap:5px;top:calc(100px + var(--safe-t))}
+    #statLine{gap:5px;top:calc(150px + var(--safe-t))}
     #statLine .sl{padding:5px 11px;border-radius:10px}
     #statLine .sl i{font-size:12px} #statLine .sl b{font-size:18px} #statLine .sl s{font-size:11.5px}
     #clock{font-size:10.5px}
@@ -222,6 +224,9 @@
   #end .btns button.p{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border:0}
   #pause{position:absolute;inset:0;z-index:45;display:grid;place-items:center;background:rgba(6,8,5,.82)}
   #pause .box{width:100%;max-width:320px;padding:16px;border-radius:12px;text-align:center;
+  #touchHelp{display:none;font-size:10.5px;color:#9d9070;line-height:1.6;margin:4px 0 8px}
+  #keysBtn{display:none;font-size:11px;padding:3px 8px;border-radius:7px;border:1px solid rgba(214,182,120,.3);
+    background:rgba(30,36,24,.9);color:#c9bb95;margin:0 auto 8px}
   #qRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
   #qRow .qbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
     background:rgba(30,36,24,.9);color:#c9bb95}
@@ -343,6 +348,8 @@
     <h3>إيقاف مؤقت</h3>
     <div id="keysHelp">WASD أو الأسهم تحريك الكاميرا · Tab يلفّ على رجالتك<br>
       مسافة أو P إيقاف · B بناء · H ثبت · X هجوم · C احفر · F ركّز على المختار · L العدسة · + و − تقريب</div>
+    <div id="touchHelp">تحكم باللمس: اسحب بإصبعين للتحريك والتقريب · اضغط الجندي تختاره · اضغط الأرض ينفّذ الأمر المختار · زرار ⌨ بيفتح اختصارات الكيبورد</div>
+    <button id="keysBtn">⌨</button>
     <div id="qRow"><span>الجودة</span>
       <button class="qbtn" data-q="auto">تلقائي</button>
       <button class="qbtn" data-q="0">منخفضة</button>
@@ -2294,7 +2301,9 @@ function modeHUD() {
   switch (MODE.id) {
     case 'skirmish': {
       const mine = W.zones.filter(z => z.owner === 0).length;
-      return { t: 'نقاط السيطرة', v: `إحنا ${ar(mine)} · العدو ${ar(W.zones.filter(z => z.owner === 1).length)}`, s: `تذاكرنا ${ar(Math.ceil(MODE.tickets[0]))} · تذاكرهم ${ar(Math.ceil(MODE.tickets[1]))}` };
+      const theirs0 = W.zones.filter(z => z.owner === 1).length;
+      const free0 = W.zones.length - mine - theirs0;
+      return { t: 'نقاط السيطرة', v: `إحنا ${ar(mine)} من ${ar(W.zones.length)} · العدو ${ar(theirs0)}${free0 > 0 ? ` · محايدة ${ar(free0)}` : ''}`, s: `تذاكرنا ${ar(Math.ceil(MODE.tickets[0]))} · تذاكرهم ${ar(Math.ceil(MODE.tickets[1]))}` };
     }
     case 'frontlines': {
       const mine = W.zones.filter(z => z.owner === 0).length;
@@ -4667,24 +4676,24 @@ R.drawMini = function () {
   const s = this.mini.width;
   c.clearRect(0, 0, s, s);
   c.drawImage(this.ground, 0, 0, s, s);
-  c.fillStyle = 'rgba(0,0,0,.28)';
+  c.fillStyle = 'rgba(0,0,0,.12)';
   c.fillRect(0, 0, s, s);
   const kx = s / W.w, ky = s / W.h;
   for (const z of W.zones) {
-    c.strokeStyle = z.owner === 0 ? '#7fc4e0' : z.owner === 1 ? '#e08060' : '#d8c890';
-    c.lineWidth = 1.3;
+    c.strokeStyle = z.owner === 0 ? '#8fe0ff' : z.owner === 1 ? '#ff9a70' : '#f0e0a0';
+    c.lineWidth = 2.2;
     c.beginPath(); c.arc((z.x + .5) * kx, (z.y + .5) * ky, z.r * kx * 0.85, 0, 7); c.stroke();
   }
   for (const u of G.units) {
     if (u.dead) continue;
-    c.fillStyle = u.side === 0 ? (u.down > 0 ? '#e0a03a' : '#8fd0f0') : (u.captured ? '#999' : '#e07050');
-    c.fillRect(u.x * kx - 1.6, u.y * ky - 1.6, 3.2, 3.2);
+    c.fillStyle = u.side === 0 ? (u.down > 0 ? '#ffc45a' : '#b8e8ff') : (u.captured ? '#aaa' : '#ff8a60');
+    c.fillRect(u.x * kx - 2.2, u.y * ky - 2.2, 4.4, 4.4);
   }
   // مستطيل الكاميرا
   const cam = G.cam;
   const corners = [[0, 0], [this.vw, 0], [this.vw, this.vh], [0, this.vh]].map(([sx, sy]) => this.screenToTile(sx, sy));
-  c.strokeStyle = 'rgba(255,255,255,.8)';
-  c.lineWidth = 1.2;
+  c.strokeStyle = 'rgba(255,255,255,.92)';
+  c.lineWidth = 1.6;
   c.beginPath();
   corners.forEach((p, i) => {
     const px = clamp(p.x, 0, W.w) * kx, py = clamp(p.y, 0, W.h) * ky;
@@ -4836,13 +4845,13 @@ function updateHUD(dt) {
   const num = v => ar(v);
   const dec = v => String(Number(v).toFixed(1)).replace(/[0-9]/g, d => AR_D[+d]).replace('.', '٫');
   document.getElementById('clock').textContent =
-    `${num(hh)}:${num(String(mm).padStart(2, '0'))} · ${wIcon}`;
+    `${(G.storm || 0) > 0.35 ? '⟿' : '☀'} ${num(hh)}:${num(String(mm).padStart(2, '0'))}`;
   const lowS = G.supply < 200;
   document.getElementById('statLine').innerHTML =
     `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
       `${lowS ? `<s>+${dec(rate)}/ث</s>` : ''}</span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)}</s></span>` +
-    `<span class="sl"><i>تذاكر</i><b>${num(Math.round(tk2[0]))}</b><s>×${num(Math.round(tk2[1]))}</s></span>`;
+    `<span class="sl"><i>تذاكر</i><b class="us">${num(Math.round(tk2[0]))}</b><s class="them">/ ${num(Math.round(tk2[1]))}</s></span>`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
@@ -5073,6 +5082,21 @@ function initUI() {
   };
   ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach(ev => window.addEventListener(ev, wakeBar, { passive: true }));
   wakeBar();
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  if (isTouch) {
+    const kh = document.getElementById('keysHelp');
+    const kb = document.getElementById('keysBtn');
+    document.getElementById('touchHelp').style.display = 'block';
+    kh.style.display = 'none';
+    kb.style.display = 'block';
+    kb.onclick = (e) => {
+      e.stopPropagation();
+      const open = kh.style.display === 'none';
+      kh.style.display = open ? 'block' : 'none';
+      document.getElementById('touchHelp').style.display = open ? 'none' : 'block';
+    };
+  }
+
   const syncQualityBtns = () => {
     const cur = G.qualityAuto ? 'auto' : String(G.quality);
     document.querySelectorAll('#qRow .qbtn').forEach(q => q.classList.toggle('on', q.dataset.q === cur));
