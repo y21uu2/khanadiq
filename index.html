@@ -4112,20 +4112,20 @@ R.buildFog = function () {
   this.fogMesh = m; this.fogTex = tex;
   // فرشة الرمل اللي بره الخريطة بتتغطى بنفس الظلمة
   const ac = document.createElement('canvas');
-  ac.width = ac.height = 96;
+  ac.width = ac.height = 200;
   const ax = ac.getContext('2d');
   ax.fillStyle = 'rgba(4,7,14,0.93)';
-  ax.fillRect(0, 0, 96, 96);
+  ax.fillRect(0, 0, 200, 200);
   ax.globalCompositeOperation = 'destination-out';
-  try { ax.filter = 'blur(4px)'; } catch (e) {}
+  try { ax.filter = 'blur(1.2px)'; } catch (e) {}
   ax.fillStyle = 'rgba(0,0,0,1)';
-  ax.fillRect(32, 32, 32, 32);
+  ax.fillRect(90, 90, 20, 20);
   try { ax.filter = 'none'; } catch (e) {}
   ax.globalCompositeOperation = 'source-over';
   const at = new THREE.CanvasTexture(ac);
   at.minFilter = THREE.LinearFilter; at.magFilter = THREE.LinearFilter;
   const am = new THREE.Mesh(
-    new THREE.PlaneGeometry(W.w * 3, W.h * 3),
+    new THREE.PlaneGeometry(W.w * 10, W.h * 10),
     new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, opacity: 0.96, color: 0x0a0f1a })
   );
   am.rotation.x = -Math.PI / 2;
