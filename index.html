@@ -4106,7 +4106,7 @@ R.buildFog = function () {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.96, color: 0x0a0f1a })
   );
   m.rotation.x = -Math.PI / 2;
-  m.position.y = 0.16;
+  m.position.set(W.w / 2, 0.16, W.h / 2);
   m.renderOrder = 2;
   this.scene.add(m);
   this.fogMesh = m; this.fogTex = tex;
@@ -4129,7 +4129,7 @@ R.buildFog = function () {
     new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, opacity: 0.96, color: 0x0a0f1a })
   );
   am.rotation.x = -Math.PI / 2;
-  am.position.set(0, 8, 0);
+  am.position.set(W.w / 2, 8, W.h / 2);
   am.renderOrder = 1;
   this.scene.add(am);
   this.apronFog = am;
