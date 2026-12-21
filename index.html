@@ -1392,6 +1392,14 @@ function updateUnits(dt) {
     else if (u.cover >= 1) u.stance = 'crouch';
     else u.stance = 'stand';
     if (u.suppression > 45 && !u.vehicle) u.stance = 'prone';
+    // اتجاه متدرّج: الجندي بيلف على محوره بدل ما يقفز للاتجاه الجديد
+    if (u.faceVis === undefined) u.faceVis = u.facing || 0;
+    else {
+      let da = (u.facing || 0) - u.faceVis;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      u.faceVis += da * Math.min(1, dt * 7);
+    }
   }
 }
 
@@ -3460,6 +3468,8 @@ function makeTankMesh(u) {
       w.position.set(-0.5 + i * 0.25, 0.13, sz + Math.sign(sz) * 0.1);
       w.castShadow = true;
       g.add(w);
+      if (!g.userData.wheels) g.userData.wheels = [];
+      g.userData.wheels.push(w);
     }
     const fd = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.07, 0.1), hullDark);
     fd.position.set(0, 0.35, sz + Math.sign(sz) * 0.16);
@@ -3568,6 +3578,15 @@ R.draw = function (dt) {
     g.position.set(u.x - W.w / 2, 0, u.y - W.h / 2);
     g.rotation.y = -(u.facing || 0);
     if (g.userData.turret) g.userData.turret.rotation.y = -(u.turret || u.facing || 0);
+    if (g.userData.wheels) {
+      const lp = g.userData.lastPos || { x: u.x, y: u.y };
+      const dd = Math.hypot(u.x - lp.x, u.y - lp.y);
+      if (dd > 0.0005) {
+        const spin = dd * 9;
+        for (const w of g.userData.wheels) w.rotateY(spin);
+      }
+      g.userData.lastPos = { x: u.x, y: u.y };
+    }
     const lx = g.userData.lx, ly = g.userData.ly;
     const moved = (lx === undefined) ? 0 : Math.hypot(u.x - lx, u.y - ly);
     g.userData.lx = u.x; g.userData.ly = u.y;
@@ -3665,7 +3684,7 @@ R.drawSoldiersInst = function () {
   for (let i = 0; i < n; i++) {
     const u = list[i];
     const px = u.x - W.w / 2, pz = u.y - W.h / 2;
-    rot.makeRotationY(-(u.facing || 0));
+    rot.makeRotationY(-(u.faceVis !== undefined ? u.faceVis : (u.facing || 0)));
     base.makeTranslation(px, 0, pz).multiply(rot);
     const downed = (u.down > 0) || u.corpse;
     if (downed) {
