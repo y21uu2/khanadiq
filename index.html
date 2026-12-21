@@ -3107,8 +3107,7 @@ R.buildTerrain = function () {
       for (const [dx, dy, rot] of DIRS2) {
         if (!openAt2(x + dx, y + dy)) continue;
         if (hash(x * 3 + dx, y * 5 + dy) % 10 >= 3) continue;
-        const hgt = 2.5 + (hash(x, y) % 10) * 0.1;
-        if (hgt > st * STOREY - 0.35) continue;
+        const hgt = Math.max(0.7, Math.min(2.5 + (hash(x, y) % 10) * 0.1, st * STOREY - 0.42));
         acs.push([x, y, dx, dy, rot, hgt]);
       }
     }
