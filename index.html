@@ -1717,6 +1717,60 @@ function throwSmoke(u, tx, ty) {
   return true;
 }
 
+// ===== الاقتصاد: تجمع الجنود + إنزال HQ + نقطة إمداد على الخريطة =====
+function updateSupply(s) {
+  G.manpower = Math.min(G.manCap, (G.manpower || 0) + s * (G.manCap / 720));
+  G.airT -= s;
+  if (G.airT <= 0) {
+    G.airT = rnd(105, 135);
+    const hq = W.spawn[0];
+    for (let i = 0; i < 3; i++) {
+      G.crates.push({ x: hq.x + rnd(-2.6, 2.6), y: hq.y + rnd(-2.6, 2.6), v: rnd(20, 40), y0: 7 + i * 1.3, t: 0, kind: 'air', life: 30 });
+    }
+    toast('إنزال إمداد على القاعدة');
+  }
+  G.dropT -= s;
+  if (G.dropT <= 0) {
+    G.dropT = rnd(100, 140);
+    const spots = [];
+    for (let i = 0; i < 80; i++) {
+      const x = rnd(6, W.w - 6), y = rnd(6, W.h - 6);
+      const m = matAt(Math.floor(x), Math.floor(y));
+      if (m !== MAT.WALL && m !== MAT.ROCK && m !== MAT.FLOOR) spots.push([x, y]);
+    }
+    if (spots.length) {
+      const sp = spots[Math.floor(Math.random() * spots.length)];
+      G.crates.push({ x: sp[0], y: sp[1], v: rnd(350, 700), y0: 9, t: 0, kind: 'map', life: 9999, cap: 0 });
+      toast('نقطة إمداد نزلت على الخريطة');
+    }
+  }
+  for (let i = G.crates.length - 1; i >= 0; i--) {
+    const c = G.crates[i];
+    c.t += s;
+    c.fall = Math.max(0, 1 - c.t / 2.6);
+    if (c.kind === 'map') c.life = 9999; else c.life -= s;
+    let near = false;
+    for (const u of G.units) {
+      if (u.dead || u.side !== 0) continue;
+      if (dist(u.x, u.y, c.x, c.y) < 1.7) { near = true; break; }
+    }
+    if (c.kind === 'map') {
+      if (near) c.cap += s; else c.cap = Math.max(0, c.cap - s * 0.5);
+      if (c.cap >= 6) {
+        G.supply = Math.min(16000, G.supply + Math.round(c.v));
+        toast('إمداد +' + ar(Math.round(c.v)));
+        if (typeof SFX !== 'undefined' && SFX.ui) SFX.ui();
+        G.crates.splice(i, 1); continue;
+      }
+    } else if (near && c.fall <= 0.06) {
+      G.supply = Math.min(16000, G.supply + Math.round(c.v));
+      if (typeof SFX !== 'undefined' && SFX.ui) SFX.ui();
+      G.crates.splice(i, 1); continue;
+    }
+    if (c.life <= 0) G.crates.splice(i, 1);
+  }
+}
+
 function explode(x, y, r, dmg) {
   SFX.boom(r);
   // اهتزاز الكاميرا: أقوى كل ما الانفجار قريب من مركز الكاميرا
@@ -2153,6 +2207,10 @@ function reinforce(side) {
     ? ['rifle', 'rifle', 'mg', 'medic', 'eng', 'at']
     : ['rifle', 'rifle', 'rifle', 'mg', 'medic', 'eng', 'at'];
   const n = Math.min(3, cap - alive);
+  if (side === 0) {
+    if ((G.manpower || 0) < n) { hint('الجنود مش كفاية — محتاج ' + ar(n) + ' والموجود ' + ar(Math.floor(G.manpower || 0)), 2200); return; }
+    G.manpower -= n;
+  }
   const fac = side === 0 ? G.fac : G.enemyFac;
   const squad = spawnSquad(side, fac, s.x + rnd(-1, 1), s.y + rnd(-2, 2), n, comp);
   if (side === 0) {
@@ -3670,6 +3728,43 @@ R.draw = function (dt) {
   for (const [id, g] of this.units) {
     if (!seen.has(id)) { this.scene.remove(g); this.units.delete(id); }
   }
+
+  // صناديق الإمداد (إنزال HQ + نقاط الخريطة)
+  if (!this.crateMap) {
+    this.crateMap = new Map();
+    this.crateGeo = new THREE.BoxGeometry(0.85, 0.55, 0.85);
+    this.crateMat = new THREE.MeshStandardMaterial({ color: 0x8d7c46, roughness: 0.9, metalness: 0.05 });
+    this.ringGeo = new THREE.RingGeometry(1.15, 1.45, 22);
+    this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffd257, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+  }
+  const seenC = new Set();
+  for (const c of (G.crates || [])) {
+    seenC.add(c);
+    let m = this.crateMap.get(c);
+    if (!m) {
+      m = new THREE.Mesh(this.crateGeo, this.crateMat);
+      m.castShadow = true; m.receiveShadow = true;
+      if (c.kind === 'map') {
+        const ring = new THREE.Mesh(this.ringGeo, this.ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.32;
+        m.add(ring);
+        m.userData.ring = ring;
+      }
+      this.scene.add(m);
+      this.crateMap.set(c, m);
+    }
+    const h = (c.fall > 0 ? c.y0 * c.fall : 0);
+    m.position.set(c.x - W.w / 2, 0.35 + h, c.y - W.h / 2);
+    m.rotation.y = (c.t || 0) * 0.5;
+    if (m.userData.ring) {
+      const k = c.kind === 'map' ? Math.min(1, (c.cap || 0) / 6) : 0;
+      m.userData.ring.material.opacity = 0.45 + Math.sin(t * 3) * 0.2 + k * 0.3;
+    }
+  }
+  for (const [c, m] of this.crateMap) {
+    if (!seenC.has(c)) { this.scene.remove(m); this.crateMap.delete(c); }
+  }
   this.drawSoldiersInst(dt);
   this.drawBlobs();
 
@@ -4335,7 +4430,7 @@ function updateHUD(dt) {
   document.getElementById('objTitle').textContent = o.t;
   document.getElementById('objValue').textContent = o.v;
   document.getElementById('objSub').textContent = o.s;
-  document.getElementById('statLine').textContent = `الإطارات ${ar(G.fps)} · الإمداد ${ar(G.supply)}`;
+  document.getElementById('statLine').textContent = `الإطارات ${ar(G.fps)} · الإمداد ${ar(Math.round(G.supply))} · الجنود ${ar(Math.floor(G.manpower || 0))}`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
@@ -4569,6 +4664,7 @@ function startGame(mode, fac, diff) {
   SMOKE.length = 0;
   G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
+  G.manpower = 60; G.manCap = 60; G.airT = rnd(26, 42); G.dropT = rnd(55, 85); G.crates = [];
   G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null;
 
   genMap(G.seed, mode);
@@ -4661,6 +4757,7 @@ function loop(t) {
     updateDrones(s);
     updateBuildings(s);
     G.supply = Math.min(16000, G.supply + s * (0.9 + W.zones.filter(z => z.owner === 0).length * 0.5));
+    updateSupply(s);
     digUpdate(s);
     G.droneCD = Math.max(0, G.droneCD - s);
     G.enemyDroneT -= s;
@@ -4893,7 +4990,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); digUpdate(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateSupply(dt); digUpdate(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
