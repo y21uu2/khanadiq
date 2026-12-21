@@ -2767,9 +2767,19 @@ R.makeWallTexture = function (storeys, withDoor) {
       // حافة سفلية (سيل) + مكيف أحياناً
       x.fillStyle = 'rgba(226,216,192,.75)'; x.fillRect(wl - 5, wy + wh + 1, (wr - wl) + 10, 3);
       if (r() < 0.4) {
-        x.fillStyle = '#cfcabb'; x.fillRect(wl + 18, wy + wh + 5, 24, 11);
-        x.strokeStyle = 'rgba(70,64,52,.6)'; x.lineWidth = 1; x.strokeRect(wl + 18, wy + wh + 5, 24, 11);
-        x.fillStyle = 'rgba(70,64,52,.35)'; x.fillRect(wl + 20, wy + wh + 9, 20, 1.4);
+        const ax = wl + 12, ay = wy + wh + 4, aw = 32, ah = 16;
+        // مسندين
+        x.fillStyle = 'rgba(88,82,68,.85)';
+        x.fillRect(ax + 2, ay + ah, 3, 5); x.fillRect(ax + aw - 5, ay + ah, 3, 5);
+        // جسم الوحدة
+        x.fillStyle = '#d5d0c1'; x.fillRect(ax, ay, aw, ah);
+        x.strokeStyle = 'rgba(64,58,46,.75)'; x.lineWidth = 1; x.strokeRect(ax, ay, aw, ah);
+        // شبكة + مروحة
+        x.strokeStyle = 'rgba(64,58,46,.5)';
+        for (let gx = ax + 2; gx < ax + 20; gx += 3) { x.beginPath(); x.moveTo(gx, ay + 2); x.lineTo(gx, ay + ah - 2); x.stroke(); }
+        x.beginPath(); x.arc(ax + 26, ay + ah / 2, 4.5, 0, 6.283); x.stroke();
+        // ماسورة
+        x.fillStyle = 'rgba(96,88,74,.8)'; x.fillRect(ax + aw - 2, ay + 4, 3, ah + 10);
       }
     }
   }
@@ -3004,7 +3014,7 @@ R.buildTerrain = function () {
     };
     roofT.forEach(([x, y]) => {
       const bld = buildings[comp.get(y * W.w + x)];
-      put(im, wx(x), roofY(x, y), wz(y), 1, 1, 1, 0, bld ? bld.roof : 0xf2ecdf);
+      put(im, wx(x), roofY(x, y), wz(y), 0.9, 1, 0.9, 0, bld ? bld.roof : 0xf2ecdf);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -3019,7 +3029,7 @@ R.buildTerrain = function () {
     }
     const par = inst(new THREE.BoxGeometry(1, 0.34, 0.2), new THREE.MeshStandardMaterial({ color: 0x9e9480, roughness: 0.9 }), edges.length);
     for (const [x, y, d] of edges) {
-      const yb = roofY(x, y) + 0.2, off = 0.44;
+      const yb = roofY(x, y) + 0.2, off = 0.42;
       if (d === 0) put(par, wx(x), yb, wz(y) - off, 1, 1, 1, 0);
       else if (d === 1) put(par, wx(x), yb, wz(y) + off, 1, 1, 1, 0);
       else if (d === 2) put(par, wx(x) - off, yb, wz(y), 1, 1, 1, Math.PI / 2);
@@ -3278,7 +3288,7 @@ R.buildTerrain = function () {
     let sd = seed | 0;
     const rnd = () => { sd = (sd * 1664525 + 1013904223) & 0x7fffffff; return (sd >>> 8) / 8388608; };
     const pos = [], colr = [], idx = [];
-    const cA = new THREE.Color(0x74994a), cB = new THREE.Color(0x628a3c), cC = new THREE.Color(0x547c34), cD = new THREE.Color(0x7d6a42);
+    const cA = new THREE.Color(0x6b7a3e), cB = new THREE.Color(0x5a6b34), cC = new THREE.Color(0x4c5c2c), cD = new THREE.Color(0x6f5f3c);
     const quad = (p0, p1, p2, p3, c) => {
       const b = pos.length / 3;
       pos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]);
@@ -3288,10 +3298,11 @@ R.buildTerrain = function () {
     const FR = 11;
     for (let f = 0; f < FR; f++) {
       const dead = (f === 2 || f === 8);
+      const inner = (f % 3 === 0);            // سعف داخلي: أقصر وأعلى
       const a = (f / FR) * Math.PI * 2 + rnd() * 0.3;
-      const L = (dead ? 0.75 : 1.0) + rnd() * 0.5;
-      const rise = dead ? 0.08 : 0.32 + rnd() * 0.2;
-      const drop = (dead ? 1.15 : 0.55) + rnd() * 0.35;
+      const L = (dead ? 0.72 : inner ? 0.78 + rnd() * 0.2 : 1.12 + rnd() * 0.38);
+      const rise = dead ? 0.08 : inner ? 0.72 + rnd() * 0.18 : 0.24 + rnd() * 0.16;
+      const drop = (dead ? 1.15 : inner ? 0.3 + rnd() * 0.15 : 0.78 + rnd() * 0.35);
       const at = t => [Math.cos(a) * L * t, rise * Math.sin(Math.PI * 0.5 * t) - drop * t * t, Math.sin(a) * L * t];
       const SEG = 4;
       for (let sg = 0; sg < SEG; sg++) {
@@ -3309,7 +3320,7 @@ R.buildTerrain = function () {
           const ll = (0.36 - 0.19 * t) * (0.8 + rnd() * 0.45);
           const pa = a + side * Math.PI / 2 + (rnd() - 0.5) * 0.18;
           const dx = Math.cos(pa) * Math.cos(tilt) * ll, dz = Math.sin(pa) * Math.cos(tilt) * ll, dy = -Math.sin(tilt) * ll;
-          const wv = 0.042;
+          const wv = 0.026;
           const nx = Math.cos(pa + Math.PI / 2) * wv, nz = Math.sin(pa + Math.PI / 2) * wv;
           const c = dead ? cD : (i % 3 === 0 ? cA : (i % 3 === 1 ? cB : cC));
           quad([p[0] - nx, p[1], p[2] - nz], [p[0] + nx, p[1], p[2] + nz],
@@ -4260,9 +4271,12 @@ R.buildSoldiersInst = function () {
   const capGeo = new THREE.SphereGeometry(0.098, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, 0.55, 1.08).translate(0, 0.982, 0);
   const beanieGeo = new THREE.SphereGeometry(0.104, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.6).scale(1, 1.3, 1).translate(0, 0.99, 0);
   const scarfGeo = mergeBoxes([
-    { w: 0.21, h: 0.12, d: 0.18, y: 0.945, z: 0.015 },
-    { w: 0.22, h: 0.06, d: 0.2, y: 1.02, z: -0.01 },
-    { w: 0.14, h: 0.22, d: 0.1, y: 0.85, z: -0.06 }
+    // لفّة حوالين الوش تحت العين
+    { w: 0.19, h: 0.1, d: 0.2, y: 0.92, z: 0.01 },
+    // ظهر الرقبة
+    { w: 0.16, h: 0.1, d: 0.07, y: 0.98, z: -0.08 },
+    // تدلية على الكتف
+    { w: 0.12, h: 0.2, d: 0.09, y: 0.82, z: -0.07 }
   ]);
   // تنويع العدة: حمالة صدر / شنطة ضهر
   const rigGeo = mergeBoxes([
