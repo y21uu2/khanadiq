@@ -3739,10 +3739,6 @@ R.makeGroundTexture = function () {
         for (let k = 0; k < 4; k++) { px += (tr() - 0.5) * 16; py += (tr() - 0.5) * 16; x.lineTo(px, py); }
         x.stroke();
       }
-      if (tr() < 0.4) {
-        x.fillStyle = tr() > 0.5 ? 'rgba(78,74,66,.18)' : 'rgba(34,30,24,.14)';
-        x.fillRect(xx * S + tr() * S * 0.35, y * S + tr() * S * 0.35, S * (0.45 + tr() * 0.45), S * (0.3 + tr() * 0.45));
-      }
     } else if (m === MAT.SAND || m === MAT.DIRT) {
       if (r() < 0.14) {
         x.strokeStyle = 'rgba(255,246,215,.10)'; x.lineWidth = 2;
@@ -3797,30 +3793,35 @@ R.makeGroundTexture = function () {
       x.fillRect(px + r() * S, py + r() * S, 3 + r() * 5, 1.4);
     }
   }
-  // خط منتصف الطريق في إحداثيات العالم: شرطة ٣ وحدات وفراغ ٦، على محور الشارع نفسه
+  // خط منتصف الطريق: خط واحد مستقيم لكل شارع، في إحداثيات العالم (شرطة ٣ / فراغ ٦)
   {
     const roadAt = (tx, ty) => tx >= 0 && ty >= 0 && tx < W.w && ty < W.h && W.mat[idx(tx, ty)] === MAT.ROAD;
+    const rowRoad = new Array(W.h).fill(0), colRoad = new Array(W.w).fill(0);
+    for (let y = 0; y < W.h; y++) for (let xx = 0; xx < W.w; xx++) if (roadAt(xx, y)) { rowRoad[y]++; colRoad[xx]++; }
     const DASH = 3 * S, PER = 9 * S;
-    x.fillStyle = 'rgba(234,226,200,.80)';
-    for (let y = 0; y < W.h; y++) for (let xx = 0; xx < W.w; xx++) {
-      if (!roadAt(xx, y)) continue;
-      const hRoad = roadAt(xx - 1, y) || roadAt(xx + 1, y);
-      const vRoad = roadAt(xx, y - 1) || roadAt(xx, y + 1);
-      if (hRoad && vRoad) continue;                 // تقاطع: مفيش شرطات
-      if (hRoad) {
-        let y0 = y, y1 = y, g = 0;
-        while (g++ < 3 && roadAt(xx, y0 - 1)) y0--;
-        g = 0; while (g++ < 3 && roadAt(xx, y1 + 1)) y1++;
-        if (y !== Math.floor((y0 + y1) / 2)) continue;
-        const ly = ((y0 + y1 + 1) / 2) * S;
-        if ((xx * S) % PER < DASH) x.fillRect(xx * S, ly - 1.7, S, 3.4);
-      } else {
-        let x0 = xx, x1 = xx, g = 0;
-        while (g++ < 3 && roadAt(x0 - 1, y)) x0--;
-        g = 0; while (g++ < 3 && roadAt(x1 + 1, y)) x1++;
-        if (xx !== Math.floor((x0 + x1) / 2)) continue;
-        const lx = ((x0 + x1 + 1) / 2) * S;
-        if ((y * S) % PER < DASH) x.fillRect(lx - 1.7, y * S, 3.4, S);
+    x.fillStyle = 'rgba(240,233,208,.9)';
+    // شوارع أفقية: نجمع صفوف الطريق المتتالية ونرسم على نص عرض الشارع
+    let yy = 0;
+    while (yy < W.h) {
+      if (rowRoad[yy] < W.w * 0.35) { yy++; continue; }
+      let y0 = yy; while (yy < W.h && rowRoad[yy] >= W.w * 0.35) yy++;
+      const y1 = yy - 1, ymid = Math.floor((y0 + y1) / 2), ly = (ymid + 0.5) * S;
+      for (let xx = 0; xx < W.w; xx++) {
+        if (!roadAt(xx, ymid)) continue;
+        if (colRoad[xx] >= W.h * 0.5) continue;         // تقاطع مع شارع رأسي
+        if ((xx * S) % PER < DASH) x.fillRect(xx * S, ly - 2.1, S, 4.2);
+      }
+    }
+    // شوارع رأسية
+    let xx2 = 0;
+    while (xx2 < W.w) {
+      if (colRoad[xx2] < W.h * 0.35) { xx2++; continue; }
+      let x0 = xx2; while (xx2 < W.w && colRoad[xx2] >= W.h * 0.35) xx2++;
+      const x1 = xx2 - 1, xmid = Math.floor((x0 + x1) / 2), lx = (xmid + 0.5) * S;
+      for (let y = 0; y < W.h; y++) {
+        if (!roadAt(xmid, y)) continue;
+        if (rowRoad[y] >= W.w * 0.5) continue;
+        if ((y * S) % PER < DASH) x.fillRect(lx - 2.1, y * S, 4.2, S);
       }
     }
   }
@@ -4301,12 +4302,13 @@ R.buildSoldiersInst = function () {
   const capGeo = new THREE.SphereGeometry(0.098, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, 0.55, 1.08).translate(0, 0.982, 0);
   const beanieGeo = new THREE.SphereGeometry(0.104, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.6).scale(1, 1.3, 1).translate(0, 0.99, 0);
   const scarfGeo = mergeBoxes([
-    // لفّة حوالين الوش تحت العين
-    { w: 0.19, h: 0.1, d: 0.2, y: 0.92, z: 0.01 },
-    // ظهر الرقبة
-    { w: 0.16, h: 0.1, d: 0.07, y: 0.98, z: -0.08 },
-    // تدلية على الكتف
-    { w: 0.12, h: 0.2, d: 0.09, y: 0.82, z: -0.07 }
+    // لفّة رفيعة تحت العينين: الوش فوقها باين
+    { w: 0.175, h: 0.048, d: 0.185, y: 0.906, z: 0.004 },
+    { w: 0.03, h: 0.05, d: 0.05, x: 0.093, y: 0.915, z: -0.02 },
+    // عقدة ورا الراس
+    { w: 0.055, h: 0.055, d: 0.045, y: 0.918, z: -0.098 },
+    // تدلية قصيرة على الكتف من ورا
+    { w: 0.055, h: 0.15, d: 0.04, y: 0.845, z: -0.095 }
   ]);
   // تنويع العدة: حمالة صدر / شنطة ضهر
   const rigGeo = mergeBoxes([
