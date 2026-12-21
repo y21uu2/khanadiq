@@ -4093,7 +4093,7 @@ R.buildFog = function () {
   tex.needsUpdate = true;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(W.w, W.h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.92 })
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.96, color: 0x0a0f1a })
   );
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.16;
@@ -4107,7 +4107,7 @@ R.updateFogTex = function () {
   if (!ctx) return;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, W.w, W.h);
-  ctx.fillStyle = 'rgba(0,0,0,0.78)';
+  ctx.fillStyle = 'rgba(4,7,14,0.90)';
   ctx.fillRect(0, 0, W.w, W.h);
   ctx.globalCompositeOperation = 'destination-out';
   const clear = (cx, cy, r) => {
@@ -4449,7 +4449,7 @@ R.drawOverlay = function () {
   // تظليل العاصفة
   if ((G.storm || 0) > 0.02) {
     c.save();
-    c.fillStyle = `rgba(176,142,94,${(G.storm * 0.34).toFixed(3)})`;
+    c.fillStyle = `rgba(176,142,94,${(G.storm * 0.24).toFixed(3)})`;
     c.fillRect(0, 0, this.vw, this.vh);
     c.restore();
   }
