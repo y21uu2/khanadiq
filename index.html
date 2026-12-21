@@ -1928,14 +1928,16 @@ function reinforce(side) {
 }
 
 function waveLane(n) {
-  const cx = Math.floor(W.w / 2), cy = Math.floor(W.h / 2);
+  // الموجة بتيجي من حافة بعيدة عن قاعدة اللاعب والسهم بيشاور على القاعدة
+  const hq = W.spawn[0];
   const lanes = [
-    { x: 4, y: cy, tx: cx, ty: cy },
-    { x: W.w - 5, y: cy, tx: cx, ty: cy },
-    { x: cx, y: 4, tx: cx, ty: cy },
-    { x: cx, y: W.h - 5, tx: cx, ty: cy }
+    { x: W.w - 5, y: Math.floor(W.h / 2) },
+    { x: Math.floor(W.w / 2), y: 4 },
+    { x: Math.floor(W.w / 2), y: W.h - 5 },
+    { x: W.w - 5, y: Math.max(4, Math.floor(W.h / 4)) }
   ];
-  return lanes[(n - 1) % 4];
+  const l = lanes[(n - 1) % lanes.length];
+  return { x: l.x, y: l.y, tx: hq.x, ty: hq.y };
 }
 
 function spawnWave(n, sx, sy) {
