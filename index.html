@@ -3182,7 +3182,10 @@ R.buildTerrain = function () {
     for (let y = 1; y < W.h - 1; y++) for (let x = 1; x < W.w - 1; x++) {
       if (!wallAt3(x, y)) continue;
       for (const [dx, dy, rot] of DIRS3) {
-        if (!roadAt3(x + dx, y + dy)) continue;
+        if (wallAt3(x + dx, y + dy)) continue;
+        let nr = false;
+        for (let k = 1; k <= 4; k++) { if (roadAt3(x + dx * k, y + dy * k)) { nr = true; break; } }
+        if (!nr) continue;
         if (hash(x * 11 + dx, y * 13 + dy) % 3 !== 0) continue;
         shops.push([x, y, dx, dy, rot]);
       }
