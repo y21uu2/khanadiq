@@ -2928,7 +2928,13 @@ R.buildTerrain = function () {
     }
     const hh = hash(cells[0][0], cells[0][1]);
     const storeys = [1, 2, 2, 3][hh % 4];
-    buildings.push({ cells, storeys });
+    const WALL_PAL = [0xffffff, 0xf3e6cc, 0xe9dcc0, 0xdfd3bb, 0xe4d3b4, 0xd9d2c4, 0xeddcc4, 0xd6cbb6];
+    const ROOF_PAL = [0xf2ecdf, 0xe3d9c6, 0xd3c9b4, 0xc4baa6, 0xb9ab8e, 0xdcd2bd, 0xcabfa9];
+    buildings.push({
+      cells, storeys,
+      tint: WALL_PAL[(hh >>> 3) % WALL_PAL.length],
+      roof: ROOF_PAL[(hh >>> 7) % ROOF_PAL.length]
+    });
   }
   // ارتفاع كل بلاطة جدار = أعلى مبنى ملاصق لها
   const wallStoreys = new Map();
@@ -2955,7 +2961,8 @@ R.buildTerrain = function () {
     list.forEach(([x, y]) => {
       const v = hash(x, y) % 3;
       const hh = storeys * STOREY * (0.99 + v * 0.01);
-      const tint = [0xffffff, 0xf4ecdc, 0xe8e0cc][v];
+      const bld = buildings[comp.get(y * W.w + x)];
+      const tint = bld ? bld.tint : 0xffffff;
       put(im, wx(x), hh / 2, wz(y), 1, hh, 1, 0, tint);
     });
     im.instanceMatrix.needsUpdate = true;
@@ -2990,8 +2997,8 @@ R.buildTerrain = function () {
       return (b ? b.storeys : 1) * STOREY;
     };
     roofT.forEach(([x, y]) => {
-      const v = hash(x, y) % 4;
-      put(im, wx(x), roofY(x, y), wz(y), 1, 1, 1, 0, [0xf2ecdf, 0xe6dfcf, 0xdad2c0, 0xcec6b2][v]);
+      const bld = buildings[comp.get(y * W.w + x)];
+      put(im, wx(x), roofY(x, y), wz(y), 1, 1, 1, 0, bld ? bld.roof : 0xf2ecdf);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
