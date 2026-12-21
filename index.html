@@ -116,9 +116,10 @@
     border:1px solid rgba(200,84,46,.35);opacity:0;transition:opacity .3s;white-space:nowrap}
   #ticker.on{opacity:1}
 
-  #bottom{position:absolute;left:0;right:0;bottom:0;padding:4px calc(6px + var(--safe-r)) calc(4px + var(--safe-b)) calc(6px + var(--safe-l));
-    background:linear-gradient(0deg,rgba(6,8,4,.62),rgba(6,8,4,.22) 55%,transparent)}
-  #cards{display:flex;gap:4px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+  #bottom{position:absolute;left:0;right:0;bottom:0;padding:6px calc(6px + var(--safe-r)) calc(6px + var(--safe-b)) calc(6px + var(--safe-l));
+    background:linear-gradient(0deg,rgba(8,10,6,.97),rgba(8,10,6,.93) 62%,rgba(8,10,6,.8));
+    backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border-top:1px solid rgba(160,148,116,.22)}
+  #cards{display:flex;gap:4px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
   #cards::-webkit-scrollbar{display:none}
   .card{flex:0 0 auto;width:50px;padding:2px 2px 1px;border-radius:7px;text-align:center;
     background:rgba(28,34,23,.92);border:1px solid var(--line);position:relative;transition:.12s}
@@ -132,14 +133,16 @@
   .card .sel{position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;
     background:var(--accent2);box-shadow:0 0 6px var(--accent2);display:none}
   .card.on .sel{display:block}
-  #orders{display:flex;gap:5px;justify-content:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #orders{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;row-gap:5px;max-width:100%;padding:0 2px 2px}
   #orders::-webkit-scrollbar{display:none}
-  .ob{min-width:45px;padding:4px 6px;border-radius:8px;border:1px solid var(--line2);
+  .ob{min-width:44px;padding:3px 5px;border-radius:8px;border:1px solid var(--line2);
     background:linear-gradient(180deg,rgba(48,56,38,.95),rgba(24,29,20,.95));
     font-size:9.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;transition:.12s;flex:0 0 auto}
   .ob .g{font-size:12px;line-height:1}
   .ob.on{border-color:var(--accent);background:linear-gradient(180deg,rgba(96,48,26,.95),rgba(40,24,16,.95))}
   .ob:active{transform:scale(.95)}
+  .ob.off{opacity:.4;filter:grayscale(.85);position:relative}
+  .ob.off::after{content:'🔒';position:absolute;top:-6px;left:-5px;font-size:9px;opacity:.95;filter:none}
   #buildPanel{position:absolute;left:50%;bottom:calc(120px + var(--safe-b));transform:translateX(-50%);
     z-index:22;background:rgba(10,13,8,.94);border:1px solid var(--line2);border-radius:11px;
     padding:8px 10px;pointer-events:auto;box-shadow:0 10px 26px -10px #000}
@@ -4215,7 +4218,8 @@ R.drawOverlay = function () {
     if (!p) continue;
     c.save();
     c.globalAlpha = Math.min(1, u.bubbleT / 0.6);
-    c.font = 'bold 10px system-ui, sans-serif';
+    if (!this._bubbleFont) this._bubbleFont = 'bold 12px ' + ((typeof getComputedStyle === 'function' ? getComputedStyle(document.body).fontFamily : '') || 'system-ui, sans-serif');
+    c.font = this._bubbleFont;
     const w = c.measureText(u.bubble).width + 12;
     const y = p.y - 42;
     c.fillStyle = 'rgba(240,236,222,.95)';
@@ -4436,6 +4440,7 @@ function updateHUD(dt) {
     const o = b.dataset.o;
     if (o === 'lens') b.classList.toggle('on', !!G.lens);
     else if (o !== 'pause') b.classList.toggle('on', o === G.orderMode);
+    if (typeof FIRE !== 'undefined' && FIRE[o]) b.classList.toggle('off', G.supply < FIRE[o].cost);
   });
 }
 
