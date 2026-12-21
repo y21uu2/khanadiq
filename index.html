@@ -2366,7 +2366,7 @@ function reinforce(side) {
   const n = Math.min(3, cap - alive);
   if (side === 0) {
     if ((G.manpower || 0) < n) { hint('الجنود مش كفاية — محتاج ' + ar(n) + ' والموجود ' + ar(Math.floor(G.manpower || 0)), 2200); return; }
-    G.manpower -= n;
+    G.manpower -= n; G.stats.reinf = (G.stats.reinf || 0) + 1; G.stats.manSpent = (G.stats.manSpent || 0) + n;
   }
   const fac = side === 0 ? G.fac : G.enemyFac;
   const squad = spawnSquad(side, fac, s.x + rnd(-1, 1), s.y + rnd(-2, 2), n, comp);
@@ -4790,6 +4790,8 @@ function showEnd(win, reason, s) {
        <div>إمداد مصروف<b>${ar(Math.round(G.stats.spent || 0))}</b></div>
        <div>تذاكر فاضلة<b>${ar(tk[0] || 0)} / ${ar(tk[1] || 0)}</b></div>
        <div>جنود لسه واقفين<b>${ar(alive)}</b></div>
+       <div>تعزيزات نزلت<b>${ar(G.stats.reinf || 0)}</b></div>
+       <div>جنود اتصرفوا<b>${ar(G.stats.manSpent || 0)}</b></div>
      </div>`;
   box.classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
@@ -5039,7 +5041,7 @@ function startGame(mode, fac, diff) {
   G.seed = Math.floor(Math.random() * 99999);
   G.units = []; G.bullets = []; G.parts = []; G.decals = []; G.marks = []; G.waveArrows = []; G.missions = []; G.mines = []; G.rounds = [];
   SMOKE.length = 0;
-  G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0, spent: 0, built: 0 };
+  G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0, spent: 0, built: 0, reinf: 0, manSpent: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
   G.manpower = 60; G.manCap = 60; G.airT = rnd(26, 42); G.dropT = rnd(55, 85); G.crates = [];
   G.lorries = []; G.lorryT = rnd(30, 45);
