@@ -2796,30 +2796,37 @@ R.makeWallTexture = function (storeys, withDoor) {
 R.makeRoofTexture = function () {
   const c = texCanvas(128, 128), x = c.getContext('2d');
   const r = texRand(555);
-  // إنترلوك: صفوف متزحلقة ١٦ بكسل
-  x.fillStyle = '#7d7568'; x.fillRect(0, 0, 128, 128);
-  const TS = 16;
-  for (let row = 0; row < 8; row++) {
-    const off = (row % 2) ? TS / 2 : 0;
-    for (let col = -1; col < 9; col++) {
-      const px = col * TS + off, py = row * TS;
-      const tone = 0.84 + r() * 0.3;
-      const b0 = Math.min(255, Math.round(150 * tone)), b1 = Math.min(255, Math.round(140 * tone)), b2 = Math.min(255, Math.round(122 * tone));
-      x.fillStyle = `rgb(${b0},${b1},${b2})`;
-      x.fillRect(px + 1, py + 1, TS - 2, TS - 2);
-    }
+  // سطح خرسانة: لون رمادي-بيج فاتح من غير أي شبكة بلاط
+  x.fillStyle = '#b3aa97'; x.fillRect(0, 0, 128, 128);
+  // حبيبات وتدرّج خفيف
+  for (let i = 0; i < 900; i++) {
+    const a = 0.03 + r() * 0.07;
+    x.fillStyle = r() > 0.5 ? `rgba(255,250,238,${a})` : `rgba(96,88,74,${a})`;
+    x.fillRect(r() * 128, r() * 128, 1 + r() * 2.4, 1 + r() * 2);
   }
-  x.strokeStyle = 'rgba(54,48,38,.38)'; x.lineWidth = 1;
-  for (let row = 0; row <= 8; row++) { x.beginPath(); x.moveTo(0, row * TS); x.lineTo(128, row * TS); x.stroke(); }
-  // شرخ في الخرسانة
-  x.strokeStyle = 'rgba(46,40,30,.45)'; x.lineWidth = 1.5;
-  x.beginPath(); let cxp = 18 + r() * 50, cyp = 2; x.moveTo(cxp, cyp);
-  for (let i = 0; i < 7; i++) { cxp += (r() - 0.5) * 20; cyp += 18; x.lineTo(cxp, cyp); }
-  x.stroke();
-  // بقع ماية
-  for (let i = 0; i < 3; i++) {
-    x.fillStyle = 'rgba(58,52,40,.14)';
-    x.beginPath(); x.ellipse(r() * 128, r() * 128, 8 + r() * 16, 6 + r() * 12, 0, 0, 6.283); x.fill();
+  // بقع غامقة غير منتظمة (زيت/ماية قديمة)
+  for (let i = 0; i < 7; i++) {
+    const bx = r() * 128, by = r() * 128, br = 6 + r() * 20;
+    const grd = x.createRadialGradient(bx, by, 0, bx, by, br);
+    grd.addColorStop(0, `rgba(74,68,56,${0.10 + r() * 0.12})`);
+    grd.addColorStop(0.6, 'rgba(74,68,56,.05)');
+    grd.addColorStop(1, 'rgba(74,68,56,0)');
+    x.fillStyle = grd;
+    x.beginPath(); x.ellipse(bx, by, br, br * (0.5 + r() * 0.6), r() * 3, 0, 6.283); x.fill();
+  }
+  // شقوق رفيعة
+  for (let i = 0; i < 4; i++) {
+    x.strokeStyle = `rgba(52,46,36,${0.18 + r() * 0.16})`; x.lineWidth = 0.8 + r() * 0.6;
+    let cxp = r() * 128, cyp = r() * 128;
+    x.beginPath(); x.moveTo(cxp, cyp);
+    for (let k = 0; k < 5; k++) { cxp += (r() - 0.5) * 34; cyp += (r() - 0.5) * 34; x.lineTo(cxp, cyp); }
+    x.stroke();
+  }
+  // رمل متكوم على الأطراف
+  for (let i = 0; i < 5; i++) {
+    const sx = r() * 128, sy = r() * 128;
+    x.fillStyle = `rgba(196,172,126,${0.16 + r() * 0.18})`;
+    x.beginPath(); x.ellipse(sx, sy, 7 + r() * 14, 5 + r() * 9, r() * 3, 0, 6.283); x.fill();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
@@ -3014,7 +3021,7 @@ R.buildTerrain = function () {
     };
     roofT.forEach(([x, y]) => {
       const bld = buildings[comp.get(y * W.w + x)];
-      put(im, wx(x), roofY(x, y), wz(y), 0.9, 1, 0.9, 0, bld ? bld.roof : 0xf2ecdf);
+      put(im, wx(x), roofY(x, y), wz(y), 0.9, 1, 0.9, 0, [0xffffff, 0xf0e9dc, 0xe4dbc9][hash(x + 11, y + 7) % 3]);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -3027,7 +3034,7 @@ R.buildTerrain = function () {
       if (!isRoof(x - 1, y)) edges.push([x, y, 2]);
       if (!isRoof(x + 1, y)) edges.push([x, y, 3]);
     }
-    const par = inst(new THREE.BoxGeometry(1, 0.34, 0.2), new THREE.MeshStandardMaterial({ color: 0x9e9480, roughness: 0.9 }), edges.length);
+    const par = inst(new THREE.BoxGeometry(1, 0.34, 0.2), new THREE.MeshStandardMaterial({ color: 0xb7ae9c, roughness: 0.95 }), edges.length);
     for (const [x, y, d] of edges) {
       const yb = roofY(x, y) + 0.2, off = 0.42;
       if (d === 0) put(par, wx(x), yb, wz(y) - off, 1, 1, 1, 0);
@@ -3037,27 +3044,24 @@ R.buildTerrain = function () {
     }
     par.instanceMatrix.needsUpdate = true;
 
-    // خزانات مياه
+    // خزانات مياه: أسطوانة واقفة على قاعدة خرسانية + ماسورة نازلة
     const tanks = roofT.filter(([x, y]) => hash(x, y) % 7 === 0);
-    const tankM = inst(new THREE.CylinderGeometry(0.17, 0.17, 0.44, 8), new THREE.MeshStandardMaterial({ color: 0x8d9499, roughness: 0.7, metalness: 0.2 }), tanks.length);
-    tanks.forEach(([x, y]) => put(tankM, wx(x) + 0.2, roofY(x, y) + 0.3, wz(y) - 0.2, 1, 1, 1, 0));
-    tankM.instanceMatrix.needsUpdate = true;
-    // قاعدة خرسانية + ماسورة نازلة للحيطة
-    const baseM = inst(new THREE.BoxGeometry(0.44, 0.1, 0.44), new THREE.MeshStandardMaterial({ color: 0x9c9382, roughness: 0.95 }), tanks.length);
-    tanks.forEach(([x, y]) => put(baseM, wx(x) + 0.2, roofY(x, y) + 0.12, wz(y) - 0.2, 1, 1, 1, 0, 0x9c9382));
-    baseM.instanceMatrix.needsUpdate = true;
-    const pipeM = inst(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.8, metalness: 0.25 }), tanks.length);
-    tanks.forEach(([x, y]) => put(pipeM, wx(x) + 0.42, roofY(x, y) + 0.1, wz(y) - 0.2, 1, 1, 1, 0));
-    pipeM.instanceMatrix.needsUpdate = true;
-    // النوع التاني: برميل أفقي على قواعد
-    const barrels = tanks.filter((t, i) => i % 2 === 1);
-    if (barrels.length) {
-      const barG = new THREE.CylinderGeometry(0.19, 0.19, 0.52, 10);
-      barG.rotateZ(Math.PI / 2);
-      const barM = inst(barG, new THREE.MeshStandardMaterial({ color: 0x8a8f7a, roughness: 0.8, metalness: 0.15 }), barrels.length);
-      barrels.forEach(([x, y]) => put(barM, wx(x) - 0.18, roofY(x, y) + 0.32, wz(y) + 0.28, 1, 1, 1, 0));
-      barM.instanceMatrix.needsUpdate = true;
-    }
+    const tankG = new THREE.CylinderGeometry(0.45, 0.45, 1.2, 12);
+    const tankM = inst(tankG, new THREE.MeshStandardMaterial({ color: 0x3d4241, roughness: 0.72, metalness: 0.18 }), tanks.length);
+    const lidG = new THREE.CylinderGeometry(0.47, 0.47, 0.06, 12);
+    const lidM = inst(lidG, new THREE.MeshStandardMaterial({ color: 0x33383a, roughness: 0.8 }), tanks.length);
+    const baseM = inst(new THREE.BoxGeometry(1.0, 0.18, 1.0), new THREE.MeshStandardMaterial({ color: 0xa9a08d, roughness: 0.95 }), tanks.length);
+    const pipeG = new THREE.CylinderGeometry(0.045, 0.045, 1, 6);
+    const pipeM = inst(pipeG, new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.8, metalness: 0.25 }), tanks.length);
+    tanks.forEach(([x, y]) => {
+      const ry = roofY(x, y);
+      put(baseM, wx(x), ry + 0.09, wz(y), 1, 1, 1, 0);
+      put(tankM, wx(x), ry + 0.78, wz(y), 1, 1, 1, 0);
+      put(lidM, wx(x), ry + 1.4, wz(y), 1, 1, 1, 0);
+      put(pipeM, wx(x) + 0.52, ry / 2, wz(y), 1, Math.max(0.4, ry), 1, 0);
+    });
+    tankM.instanceMatrix.needsUpdate = true; lidM.instanceMatrix.needsUpdate = true;
+    baseM.instanceMatrix.needsUpdate = true; pipeM.instanceMatrix.needsUpdate = true;
     // مكيفات
     const acs = roofT.filter(([x, y]) => hash(x, y) % 9 === 0);
     const acM = inst(new THREE.BoxGeometry(0.42, 0.28, 0.34), new THREE.MeshStandardMaterial({ color: 0xa8a294, roughness: 0.8 }), acs.length);
@@ -4373,7 +4377,7 @@ R.drawSoldiersInst = function () {
     const px = u.x - W.w / 2, pz = u.y - W.h / 2;
     rot.makeRotationY(-(u.faceVis !== undefined ? u.faceVis : (u.facing || 0)));
     base.makeTranslation(px, 0, pz).multiply(rot);
-    if (u.pose === undefined) { let h = 0; for (let k = 0; k < u.id.length; k++) h = (h * 31 + u.id.charCodeAt(k)) | 0; u.pose = Math.abs(h) % 3; }
+    if (u.pose === undefined) { let h = 0; for (let k = 0; k < u.id.length; k++) h = (h * 31 + u.id.charCodeAt(k)) | 0; u.pose = Math.abs(h) % 4; }
     const downed = (u.down > 0) || u.corpse;
     if (u.corpse) {
       // سقوط متدرّج: الجندي بيميل للأمام على وشه في نص ثانية
@@ -4389,8 +4393,11 @@ R.drawSoldiersInst = function () {
       base.setPosition(px, Math.sin(G.time * 60) * 0.02, pz);
     }
     if (!downed) {
-      if (u.pose === 1) { base.multiply(tmp.makeRotationZ(0.14)); base.multiply(new THREE.Matrix4().makeRotationX(0.06)); }
-      else if (u.pose === 2) { base.multiply(tmp.makeRotationX(0.42)); base.multiply(new THREE.Matrix4().makeScale(1, 0.7, 1)); }
+      const moving = (u.path && u.path.length);
+      const pose = moving ? 0 : (u.pose || 0);
+      if (pose === 1) { base.multiply(tmp.makeTranslation(0, -0.30, 0)); base.multiply(tmp.makeRotationX(0.10)); }
+      else if (pose === 2) { base.multiply(tmp.makeTranslation(0, -0.15, 0)); base.multiply(tmp.makeRotationX(0.26)); base.multiply(tmp.makeScale(1, 0.88, 1)); }
+      else if (pose === 3) { base.multiply(tmp.makeRotationZ(0.13)); base.multiply(tmp.makeRotationX(0.05)); }
     }
     const walk = (u.path && u.path.length) ? Math.sin(u.walkPhase) : 0;
     // variant + فرق طول ٤-٦ سم
@@ -4415,7 +4422,7 @@ R.drawSoldiersInst = function () {
         tmp.copy(base);
       }
       out.multiplyMatrices(tmp, part.local);
-      if (part.rifle) out.multiply(new THREE.Matrix4().makeRotationX(u.pose === 2 ? 0.5 : u.pose === 1 ? 0.18 : 0));
+      if (part.rifle) out.multiply(new THREE.Matrix4().makeRotationX(u.pose === 2 ? 0.38 : u.pose === 1 ? -0.22 : u.pose === 3 ? 0.55 : 0));
       part.im.setMatrixAt(part.n, out);
       if (part.v >= 0) part.im.setColorAt(part.n, col);
       part.n++;
