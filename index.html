@@ -100,7 +100,7 @@
   #hud{position:absolute;inset:0;z-index:20;pointer-events:none}
   #hud .pe{pointer-events:auto}
   #miniWrap{position:absolute;top:calc(6px + var(--safe-t));left:calc(6px + var(--safe-l));
-    width:118px;height:118px;border-radius:9px;border:1px solid var(--line2);
+    width:98px;height:98px;border-radius:8px;border:1px solid var(--line2);
     background:rgba(10,13,8,.78);box-shadow:0 6px 18px -8px #000;overflow:hidden}
   #mini{width:100%;height:100%;display:block}
   #objPanel{position:absolute;top:calc(6px + var(--safe-t));right:calc(6px + var(--safe-r));max-width:44vw;
@@ -109,7 +109,7 @@
   #objPanel .t{color:var(--accent2);font-size:10px;letter-spacing:.5px}
   #objPanel .v{font-weight:700;font-size:12.5px;margin-top:1px}
   #objPanel .s{color:var(--dim);font-size:10px;margin-top:1px}
-  #statLine{position:absolute;top:calc(128px + var(--safe-t));left:calc(6px + var(--safe-l));font-size:9.5px;
+  #statLine{position:absolute;top:calc(106px + var(--safe-t));left:calc(6px + var(--safe-l));font-size:9.5px;
     color:#8b8570;background:rgba(10,13,8,.6);padding:2px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
   #ticker{position:absolute;top:calc(6px + var(--safe-t));left:50%;transform:translateX(-50%);
     font-size:11px;color:#ffd9a8;background:rgba(20,14,8,.85);padding:4px 12px;border-radius:999px;
@@ -120,24 +120,24 @@
     background:linear-gradient(0deg,rgba(6,8,4,.62),rgba(6,8,4,.22) 55%,transparent)}
   #cards{display:flex;gap:4px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
   #cards::-webkit-scrollbar{display:none}
-  .card{flex:0 0 auto;width:58px;padding:3px 3px 2px;border-radius:8px;text-align:center;
+  .card{flex:0 0 auto;width:50px;padding:2px 2px 1px;border-radius:7px;text-align:center;
     background:rgba(28,34,23,.92);border:1px solid var(--line);position:relative;transition:.12s}
   .card.on{border-color:var(--accent2);background:rgba(66,52,22,.95)}
   .card.dead{opacity:.35;filter:grayscale(1)}
-  .card .hpn{font-size:9px;font-weight:700;white-space:nowrap;overflow:hidden}
+  .card .hpn{font-size:8.5px;font-weight:700;white-space:nowrap;overflow:hidden}
   .card .bar{height:3px;border-radius:2px;background:#3a3f30;margin-top:2px;overflow:hidden}
   .card .bar i{display:block;height:100%;background:var(--ok);width:100%;transition:width .2s}
-  .card .st{font-size:8px;color:var(--dim);margin-top:2px;height:10px;overflow:hidden;white-space:nowrap}
+  .card .st{font-size:7.5px;color:var(--dim);margin-top:1px;height:9px;overflow:hidden;white-space:nowrap}
   .card .ico{font-size:12px;line-height:1.1}
   .card .sel{position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;
     background:var(--accent2);box-shadow:0 0 6px var(--accent2);display:none}
   .card.on .sel{display:block}
   #orders{display:flex;gap:5px;justify-content:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #orders::-webkit-scrollbar{display:none}
-  .ob{min-width:52px;padding:5px 8px;border-radius:9px;border:1px solid var(--line2);
+  .ob{min-width:45px;padding:4px 6px;border-radius:8px;border:1px solid var(--line2);
     background:linear-gradient(180deg,rgba(48,56,38,.95),rgba(24,29,20,.95));
-    font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;transition:.12s;flex:0 0 auto}
-  .ob .g{font-size:13px;line-height:1}
+    font-size:9.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;transition:.12s;flex:0 0 auto}
+  .ob .g{font-size:12px;line-height:1}
   .ob.on{border-color:var(--accent);background:linear-gradient(180deg,rgba(96,48,26,.95),rgba(40,24,16,.95))}
   .ob:active{transform:scale(.95)}
   #buildPanel{position:absolute;left:50%;bottom:calc(120px + var(--safe-b));transform:translateX(-50%);
@@ -3018,39 +3018,26 @@ R.draw = function (dt) {
   const t = G.time;
   const seen = new Set();
 
-  // الجنود
+  // العربيات (مجسمات عادية) + الجنود (instanced)
   for (const u of G.units) {
+    if (!u.vehicle) continue;
     if (u.dead && !u.corpse) continue;
     seen.add(u.id);
     let g = this.units.get(u.id);
     if (!g) {
-      g = u.vehicle ? makeTankMesh(u) : makeSoldierMesh(u);
+      g = makeTankMesh(u);
       this.scene.add(g);
       this.units.set(u.id, g);
     }
     g.position.set(u.x - W.w / 2, 0, u.y - W.h / 2);
-    if (u.vehicle) {
-      g.rotation.y = -(u.facing || 0);
-      if (g.userData.turret) g.userData.turret.rotation.y = -(u.turret || u.facing || 0);
-      // ذيل ترابي ورا التانك وهو ماشي
-      const lx = g.userData.lx, ly = g.userData.ly;
-      const moved = (lx === undefined) ? 0 : Math.hypot(u.x - lx, u.y - ly);
-      g.userData.lx = u.x; g.userData.ly = u.y;
-      if (moved > 0.004 && typeof dust === 'function' && Math.random() < Math.min(0.85, moved * 16)) {
-        const fa = u.facing || 0;
-        dust(u.x - Math.cos(fa) * 0.85, u.y - Math.sin(fa) * 0.85);
-      }
-    } else {
-      g.rotation.y = -(u.facing || 0);
-      const walk = (u.path && u.path.length) ? Math.sin(u.walkPhase) : 0;
-      const legs = g.userData.legs;
-      if (legs) { legs[0].rotation.x = walk * 0.55; legs[1].rotation.x = -walk * 0.55; }
-      if (g.userData.armL) g.userData.armL.rotation.x = -1.15 + walk * 0.22;
-      if (g.userData.armR) g.userData.armR.rotation.x = -0.9 - walk * 0.18;
-      if (walk) g.position.y = Math.abs(Math.sin(u.walkPhase)) * 0.02;
-      if (u.down > 0) { g.rotation.z = Math.PI / 2; g.position.y = 0.12; }
-      else g.rotation.z = 0;
-      if (u.corpse) { g.rotation.z = Math.PI / 2; g.position.y = 0.1; }
+    g.rotation.y = -(u.facing || 0);
+    if (g.userData.turret) g.userData.turret.rotation.y = -(u.turret || u.facing || 0);
+    const lx = g.userData.lx, ly = g.userData.ly;
+    const moved = (lx === undefined) ? 0 : Math.hypot(u.x - lx, u.y - ly);
+    g.userData.lx = u.x; g.userData.ly = u.y;
+    if (moved > 0.004 && typeof dust === 'function' && Math.random() < Math.min(0.85, moved * 16)) {
+      const fa = u.facing || 0;
+      dust(u.x - Math.cos(fa) * 0.85, u.y - Math.sin(fa) * 0.85);
     }
     g.visible = !(u.dead && !u.corpse);
     if (u.hitFlash > 0) g.position.y += Math.sin(t * 60) * 0.02;
@@ -3059,6 +3046,8 @@ R.draw = function (dt) {
   for (const [id, g] of this.units) {
     if (!seen.has(id)) { this.scene.remove(g); this.units.delete(id); }
   }
+  this.drawSoldiersInst(dt);
+  this.drawBlobs();
 
   // الدرونات
   this.drawDrones3D(dt);
@@ -3069,6 +3058,146 @@ R.draw = function (dt) {
   this.drawOverlay();
   this.drawMini();
   this.frames++;
+};
+
+R.buildSoldiersInst = function () {
+  const cap = 96;
+  const camoM = new THREE.MeshStandardMaterial({ map: camoTex('olive'), roughness: 0.97, metalness: 0 });
+  const sandM = new THREE.MeshStandardMaterial({ map: camoTex('sand'), roughness: 0.97, metalness: 0 });
+  const gearM = new THREE.MeshStandardMaterial({ color: 0x6a6446, roughness: 0.95 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x33332c, roughness: 0.62, metalness: 0.4 });
+  const skinM = new THREE.MeshStandardMaterial({ color: 0xb08a63, roughness: 0.85 });
+  const IDENT = new THREE.Matrix4();
+
+  const legGeo = mergeBoxes([
+    { w: 0.095, h: 0.3, d: 0.11, y: -0.16 },
+    { w: 0.1, h: 0.1, d: 0.17, y: -0.35, z: 0.02 }
+  ]);
+  const bodyGeo = mergeBoxes([
+    { w: 0.27, h: 0.33, d: 0.17, y: 0.62 },
+    { w: 0.29, h: 0.19, d: 0.2, y: 0.63 },
+    { w: 0.075, h: 0.28, d: 0.08, x: 0.17, y: 0.6, z: 0.06, rx: -0.9 },
+    { w: 0.075, h: 0.26, d: 0.08, x: -0.15, y: 0.6, z: 0.1, rx: -1.15 }
+  ]);
+  const gearGeo = mergeBoxes([
+    { w: 0.07, h: 0.08, d: 0.06, x: -0.08, y: 0.56, z: 0.12 },
+    { w: 0.07, h: 0.08, d: 0.06, x: 0, y: 0.56, z: 0.12 },
+    { w: 0.07, h: 0.08, d: 0.06, x: 0.08, y: 0.56, z: 0.12 },
+    { w: 0.22, h: 0.24, d: 0.12, y: 0.63, z: -0.15 },
+    { w: 0.2, h: 0.1, d: 0.2, y: 0.7 }
+  ]);
+  const headGeo = new THREE.SphereGeometry(0.082, 10, 8).translate(0, 0.845, 0);
+  const helmetGeo = new THREE.SphereGeometry(0.105, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(1, 0.95, 1.05).translate(0, 0.87, 0);
+  const rifleGeo = mergeBoxes([
+    { w: 0.045, h: 0.05, d: 0.34 },
+    { w: 0.028, h: 0.028, d: 0.3, y: 0.008, z: 0.3 },
+    { w: 0.035, h: 0.11, d: 0.05, y: -0.07, z: 0.02 },
+    { w: 0.04, h: 0.06, d: 0.14, y: -0.01, z: -0.2 }
+  ]);
+  rifleGeo.rotateX(-0.12); rifleGeo.translate(0.06, 0.6, 0.16);
+
+  const mk = (geo, mat) => {
+    const im = new THREE.InstancedMesh(geo, mat, cap);
+    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(im);
+    return im;
+  };
+  const parts = [
+    { im: mk(legGeo, camoM), leg: -1, hx: -0.07, hy: 0.44, local: IDENT },
+    { im: mk(legGeo, camoM), leg: 1, hx: 0.07, hy: 0.44, local: IDENT },
+    { im: mk(bodyGeo, camoM), local: IDENT },
+    { im: mk(gearGeo, gearM), local: IDENT },
+    { im: mk(headGeo, skinM), local: IDENT },
+    { im: mk(helmetGeo, sandM), local: IDENT },
+    { im: mk(rifleGeo, darkM), local: IDENT }
+  ];
+  parts.forEach(p => { p.im.count = 0; });
+  this.sInst = { cap, parts, colorMesh: parts[2].im, IDENT };
+};
+
+R.drawSoldiersInst = function () {
+  if (!this.sInst) this.buildSoldiersInst();
+  const S = this.sInst;
+  const list = [];
+  for (const u of G.units) if (!u.vehicle && !(u.dead && !u.corpse)) list.push(u);
+  const n = Math.min(list.length, S.cap);
+  const base = new THREE.Matrix4(), rot = new THREE.Matrix4(), tmp = new THREE.Matrix4(),
+        hip = new THREE.Matrix4(), swing = new THREE.Matrix4(), out = new THREE.Matrix4();
+  const col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const u = list[i];
+    const px = u.x - W.w / 2, pz = u.y - W.h / 2;
+    rot.makeRotationY(-(u.facing || 0));
+    base.makeTranslation(px, 0, pz).multiply(rot);
+    const downed = (u.down > 0) || u.corpse;
+    if (downed) {
+      base.multiply(swing.makeRotationZ(Math.PI / 2));
+      base.setPosition(px, u.corpse ? 0.1 : 0.12, pz);
+    } else if (u.hitFlash > 0) {
+      base.setPosition(px, Math.sin(G.time * 60) * 0.02, pz);
+    }
+    const walk = (u.path && u.path.length) ? Math.sin(u.walkPhase) : 0;
+    for (let p = 0; p < S.parts.length; p++) {
+      const part = S.parts[p];
+      if (part.leg !== undefined) {
+        hip.makeTranslation(part.hx, part.hy, 0);
+        swing.makeRotationX(part.leg * walk * 0.55);
+        tmp.multiplyMatrices(base, hip).multiply(swing);
+      } else {
+        tmp.copy(base);
+      }
+      out.multiplyMatrices(tmp, part.local);
+      part.im.setMatrixAt(i, out);
+    }
+    col.setHex(u.fac === 0 ? 0xd2dbe4 : 0xe0cbb0);
+    S.colorMesh.setColorAt(i, col);
+  }
+  for (let p = 0; p < S.parts.length; p++) {
+    const im = S.parts[p].im;
+    im.count = n;
+    im.instanceMatrix.needsUpdate = true;
+  }
+  if (S.colorMesh.instanceColor) S.colorMesh.instanceColor.needsUpdate = true;
+};
+
+R.buildBlobs = function () {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, 'rgba(0,0,0,0.55)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill();
+  const tex = new THREE.CanvasTexture(c);
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9 });
+  const im = new THREE.InstancedMesh(geo, mat, 140);
+  im.frustumCulled = false;
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.renderOrder = 1;
+  this.scene.add(im);
+  this.blobs = im;
+};
+
+R.drawBlobs = function () {
+  if (!this.blobs) this.buildBlobs();
+  const im = this.blobs;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(-Math.PI / 2, 0, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  q.setFromEuler(e);
+  let n = 0;
+  for (const u of G.units) {
+    if (u.dead && !u.corpse) continue;
+    if (n >= 140) break;
+    const k = u.vehicle ? 1.7 : 0.85;
+    v.set(u.x - W.w / 2, 0.03, u.y - W.h / 2);
+    sc.set(k, k * 0.85, 1);
+    m.compose(v, q, sc);
+    im.setMatrixAt(n++, m);
+  }
+  im.count = n;
+  im.instanceMatrix.needsUpdate = true;
 };
 
 R.drawSelectionRings = function () {
