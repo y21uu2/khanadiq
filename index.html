@@ -225,8 +225,8 @@
   #pause{position:absolute;inset:0;z-index:45;display:grid;place-items:center;background:rgba(6,8,5,.82)}
   #pause .box{width:100%;max-width:320px;padding:16px;border-radius:12px;text-align:center;
   #touchHelp{display:none;font-size:10.5px;color:#9d9070;line-height:1.6;margin:4px 0 8px}
-  #keysBtn{display:none;font-size:11px;padding:3px 8px;border-radius:7px;border:1px solid rgba(214,182,120,.3);
-    background:rgba(30,36,24,.9);color:#c9bb95;margin:0 auto 8px}
+  #keysBtn{display:none;width:fit-content;font-size:11px;padding:3px 10px;border-radius:7px;
+    border:1px solid rgba(214,182,120,.3);background:rgba(30,36,24,.9);color:#c9bb95;margin:4px auto 8px}
   #qRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
   #qRow .qbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
     background:rgba(30,36,24,.9);color:#c9bb95}
@@ -5088,7 +5088,7 @@ function initUI() {
     const kb = document.getElementById('keysBtn');
     document.getElementById('touchHelp').style.display = 'block';
     kh.style.display = 'none';
-    kb.style.display = 'block';
+    kb.style.display = 'inline-block';
     kb.onclick = (e) => {
       e.stopPropagation();
       const open = kh.style.display === 'none';
