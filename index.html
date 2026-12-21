@@ -2613,7 +2613,18 @@ R.loadCar = function () {
       const box = new THREE.Box3().setFromObject(root);
       const size = new THREE.Vector3(); box.getSize(size);
       const sc = 1.3 / Math.max(size.x, size.z, 0.001);
-      root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      root.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => {
+          if (!m) return;
+          if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.2);
+          if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.55);
+          m.envMapIntensity = 0.6;
+          m.needsUpdate = true;
+        });
+      });
       this.carProto = root;
       this.carScale = sc;
       this.carYOff = -box.min.y * sc;
