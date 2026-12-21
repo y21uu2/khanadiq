@@ -190,6 +190,10 @@
     background:linear-gradient(180deg,rgba(38,44,30,.98),rgba(18,22,15,.98));border:1px solid var(--line2)}
   #end h2{margin:0;font-size:22px;letter-spacing:1px}
   #end .res{font-size:11.5px;color:var(--dim);margin-top:6px;line-height:1.9}
+  #end .aar{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  #end .aar div{background:rgba(255,255,255,.05);border:1px solid rgba(214,182,120,.22);
+    border-radius:9px;padding:7px 6px;font-size:11px;color:#b9a67e}
+  #end .aar b{display:block;font-size:15px;color:#e8dcc0;margin-top:2px}
   #end .btns{display:flex;gap:8px;margin-top:12px}
   #end .btns button{flex:1;padding:10px;border-radius:10px;font-size:13px;font-weight:700;
     border:1px solid var(--line2);background:rgba(48,56,38,.95)}
@@ -1638,7 +1642,7 @@ function placeBuilding(type, x, y) {
   if (G.supply < b.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(b.cost), 2000); return false; }
   if (W.buildings.some(o => dist(o.x, o.y, x, y) < 3)) { hint('فيه مبنى قريب أوي', 1800); return false; }
   if (blocksMove(Math.floor(x), Math.floor(y))) { hint('المكان مش فاضي', 1800); return false; }
-  G.supply -= b.cost;
+  G.supply -= b.cost; G.stats.spent += b.cost; G.stats.built++;
   const site = { type, x, y, hp: 100, prog: 0, done: false, side: 0 };
   W.buildings.push(site);
   const eng = G.units.filter(u => u.side === 0 && !u.dead && u.type === 'eng');
@@ -4746,10 +4750,24 @@ function showEnd(win, reason, s) {
   document.getElementById('endTitle').textContent = win ? 'انتصار' : 'خسارة';
   document.getElementById('endTitle').style.color = win ? '#a8d070' : '#d0705a';
   const mode = MODES.find(m => m.id === MODE.id);
+  const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60);
+  const dur = `${ar(mm)}:${ss < 10 ? '0' : ''}${ar(ss)}`;
+  const kd = s.lost ? (s.killed / s.lost).toFixed(1) : s.killed.toFixed(1);
+  const tk = (G.tickets || [0, 0]).map(v => Math.max(0, Math.round(v)));
+  const alive = G.units.filter(u => u.side === 0 && !u.dead).length;
   document.getElementById('endRes').innerHTML =
     `${mode.name} · ${FACTIONS[G.fac].name}<br>
      ${reason}<br>
-     <span style="color:#c8b184">عدو قتلته: ${ar(s.killed)} · شهداء عندك: ${ar(s.lost)} · جرحى اتعالجوا: ${ar(s.saved)}</span>`;
+     <div class="aar">
+       <div>مدة المعركة<b>${dur}</b></div>
+       <div>عدو قتلته<b>${ar(s.killed)}</b></div>
+       <div>شهداء عندك<b>${ar(s.lost)}</b></div>
+       <div>نسبة القتل<b>${ar(kd)} : ١</b></div>
+       <div>جرحى اتعالجوا<b>${ar(s.saved)}</b></div>
+       <div>إمداد مصروف<b>${ar(Math.round(G.stats.spent || 0))}</b></div>
+       <div>تذاكر فاضلة<b>${ar(tk[0] || 0)} / ${ar(tk[1] || 0)}</b></div>
+       <div>جنود لسه واقفين<b>${ar(alive)}</b></div>
+     </div>`;
   box.classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
 }
@@ -4805,7 +4823,7 @@ function callFire(type, x, y) {
   if (G.supply < f.cost) { hint('الإمداد مش كفاية — ' + f.name + ' محتاج ' + ar(f.cost), 2400); return; }
   if (f.jet && G.missions.some(m => FIRE[m.type].jet && m.side === 0)) { hint('فيه طائرة في الهوا بالفعل — استنى ترجع', 2400); return; }
   if (G.missions.some(m => m.type === type && m.side === 0)) { hint(f.name + ' شغالة بالفعل — استنى تخلص', 2200); return; }
-  G.supply -= f.cost;
+  G.supply -= f.cost; G.stats.spent += f.cost;
   let real = type;
   if (type === 'a10') {
     const veh = G.units.some(u => !u.dead && u.vehicle && dist(u.x, u.y, x, y) < 4.5);
@@ -4998,7 +5016,7 @@ function startGame(mode, fac, diff) {
   G.seed = Math.floor(Math.random() * 99999);
   G.units = []; G.bullets = []; G.parts = []; G.decals = []; G.marks = []; G.waveArrows = []; G.missions = []; G.mines = []; G.rounds = [];
   SMOKE.length = 0;
-  G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0 };
+  G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0, spent: 0, built: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
   G.manpower = 60; G.manCap = 60; G.airT = rnd(26, 42); G.dropT = rnd(55, 85); G.crates = [];
   G.lorries = []; G.lorryT = rnd(30, 45);
@@ -5336,7 +5354,8 @@ function boot() {
       R.draw(0.016);
       return { t: G.time, units: G.units.length, dead: G.units.filter(u => u.dead).length };
     },
-    setCamOnUnit(i) { const u = G.units.filter(x => x.side === 0)[i || 0]; if (u) centerOn(u.x, u.y, true); }
+    setCamOnUnit(i) { const u = G.units.filter(x => x.side === 0)[i || 0]; if (u) centerOn(u.x, u.y, true); },
+    end(win, reason) { endGame(!!win, reason || 'اختبار'); }
   };
   window.__g.ready = true;
 }
