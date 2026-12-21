@@ -3173,6 +3173,51 @@ R.buildTerrain = function () {
     R._balCount = bals.length;
   }
 
+  // ---- محلات على الحيطة اللي على الشارع: فتحة + باب حديد سحاب + لافتة + مظلة قماش
+  {
+    const wallAt3 = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && W.mat[idx(x, y)] === MAT.WALL;
+    const roadAt3 = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && W.mat[idx(x, y)] === MAT.ROAD;
+    const DIRS3 = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, -Math.PI / 2], [1, 0, Math.PI / 2]];
+    const shops = [];
+    for (let y = 1; y < W.h - 1; y++) for (let x = 1; x < W.w - 1; x++) {
+      if (!wallAt3(x, y)) continue;
+      for (const [dx, dy, rot] of DIRS3) {
+        if (!roadAt3(x + dx, y + dy)) continue;
+        if (hash(x * 11 + dx, y * 13 + dy) % 3 !== 0) continue;
+        shops.push([x, y, dx, dy, rot]);
+      }
+    }
+    if (shops.length) {
+      // تكستشر شرائح الباب الحديد
+      const sc = document.createElement('canvas'); sc.width = 8; sc.height = 64;
+      const sq = sc.getContext('2d');
+      sq.fillStyle = '#7c8186'; sq.fillRect(0, 0, 8, 64);
+      for (let i = 0; i < 16; i++) {
+        sq.fillStyle = i % 2 ? 'rgba(40,44,48,.55)' : 'rgba(150,156,162,.45)';
+        sq.fillRect(0, i * 4, 8, 2);
+      }
+      const shTex = new THREE.CanvasTexture(sc);
+      shTex.colorSpace = THREE.SRGBColorSpace;
+      const shut = inst(new THREE.BoxGeometry(2.5, 2.0, 0.1), new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.65, metalness: 0.35 }), shops.length);
+      const frame = inst(new THREE.BoxGeometry(2.7, 2.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x4b4438, roughness: 0.9 }), shops.length);
+      const sign = inst(new THREE.BoxGeometry(2.5, 0.46, 0.12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), shops.length);
+      const awn = inst(new THREE.BoxGeometry(2.6, 0.06, 0.9), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
+      const SIGN_COLS = [0xb8452f, 0x2f5d7a, 0x3f6b3a, 0x8a6a2f, 0x6a3f6b];
+      const AWN_COLS = [0xd8cfb4, 0xc9a06a, 0x9fb0a2, 0xcfc0a0];
+      shops.forEach(([x, y, dx, dy, rot], i) => {
+        const px = wx(x) + dx * 0.56, pz = wz(y) + dy * 0.56;
+        const hh = hash(x, y);
+        put(frame, px, 1.1, pz, 1, 1, 1, rot);
+        put(shut, px + dx * 0.03, 1.05, pz + dy * 0.03, 1, 1, 1, rot);
+        put(sign, px + dx * 0.04, 2.42, pz + dy * 0.04, 1, 1, 1, rot, SIGN_COLS[hh % SIGN_COLS.length]);
+        put(awn, px + dx * 0.42, 2.18, pz + dy * 0.42, 1, 1, 1, rot, AWN_COLS[(hh >>> 3) % AWN_COLS.length]);
+      });
+      shut.instanceMatrix.needsUpdate = true; frame.instanceMatrix.needsUpdate = true;
+      sign.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true;
+    }
+    R._shopCount = shops.length;
+  }
+
   // ---- تفاصيل الوجوه الخارجية: سلالم خارجية + مظلات فوق الأبواب + بلكونات
   {
     const openAt = (x, y) => {
