@@ -3061,19 +3061,19 @@ R.buildTerrain = function () {
 
     // خزانات مياه: أسطوانة واقفة على قاعدة خرسانية + ماسورة نازلة
     const tanks = roofT.filter(([x, y]) => hash(x, y) % 7 === 0);
-    const tankG = new THREE.CylinderGeometry(0.45, 0.45, 1.2, 12);
-    const tankM = inst(tankG, new THREE.MeshStandardMaterial({ color: 0x3d4241, roughness: 0.72, metalness: 0.18 }), tanks.length);
-    const lidG = new THREE.CylinderGeometry(0.47, 0.47, 0.06, 12);
-    const lidM = inst(lidG, new THREE.MeshStandardMaterial({ color: 0x33383a, roughness: 0.8 }), tanks.length);
-    const baseM = inst(new THREE.BoxGeometry(1.0, 0.18, 1.0), new THREE.MeshStandardMaterial({ color: 0xa9a08d, roughness: 0.95 }), tanks.length);
-    const pipeG = new THREE.CylinderGeometry(0.045, 0.045, 1, 6);
+    const tankG = new THREE.CylinderGeometry(0.27, 0.27, 0.72, 14);
+    const tankM = inst(tankG, new THREE.MeshStandardMaterial({ color: 0x50565a, roughness: 0.4, metalness: 0.45 }), tanks.length);
+    const lidG = new THREE.CylinderGeometry(0.30, 0.30, 0.05, 14);
+    const lidM = inst(lidG, new THREE.MeshStandardMaterial({ color: 0x3a3f42, roughness: 0.45, metalness: 0.4 }), tanks.length);
+    const baseM = inst(new THREE.BoxGeometry(0.7, 0.12, 0.7), new THREE.MeshStandardMaterial({ color: 0xa9a08d, roughness: 0.95 }), tanks.length);
+    const pipeG = new THREE.CylinderGeometry(0.025, 0.025, 1, 6);
     const pipeM = inst(pipeG, new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.8, metalness: 0.25 }), tanks.length);
     tanks.forEach(([x, y]) => {
       const ry = roofY(x, y);
-      put(baseM, wx(x), ry + 0.09, wz(y), 1, 1, 1, 0);
-      put(tankM, wx(x), ry + 0.78, wz(y), 1, 1, 1, 0);
-      put(lidM, wx(x), ry + 1.4, wz(y), 1, 1, 1, 0);
-      put(pipeM, wx(x) + 0.52, ry / 2, wz(y), 1, Math.max(0.4, ry), 1, 0);
+      put(baseM, wx(x), ry + 0.06, wz(y), 1, 1, 1, 0);
+      put(tankM, wx(x), ry + 0.48, wz(y), 1, 1, 1, 0);
+      put(lidM, wx(x), ry + 0.85, wz(y), 1, 1, 1, 0);
+      put(pipeM, wx(x) + 0.34, ry / 2, wz(y), 1, Math.max(0.4, ry), 1, 0);
     });
     tankM.instanceMatrix.needsUpdate = true; lidM.instanceMatrix.needsUpdate = true;
     baseM.instanceMatrix.needsUpdate = true; pipeM.instanceMatrix.needsUpdate = true;
@@ -3128,7 +3128,8 @@ R.buildTerrain = function () {
           continue;
         }
         if (hv % 10 >= 3) continue;
-        const hgt = Math.max(0.7, Math.min(2.5 + (hash(x, y) % 10) * 0.1, st * STOREY - 0.42));
+        if (st < 2) continue;                       // مفيش تكييف على دور واحد
+        const hgt = st * STOREY - 0.52;             // تحت شباك الدور الأخير
         acs.push([x, y, dx, dy, rot, hgt]);
       }
     }
@@ -3155,17 +3156,18 @@ R.buildTerrain = function () {
     }
     R._acCount = acs.length;
     if (bals.length) {
-      const slab = inst(new THREE.BoxGeometry(1.2, 0.1, 0.5), new THREE.MeshStandardMaterial({ color: 0xa8a08d, roughness: 0.95 }), bals.length);
-      const rail = inst(new THREE.BoxGeometry(1.2, 0.05, 0.04), new THREE.MeshStandardMaterial({ color: 0x4a4a46, roughness: 0.7, metalness: 0.4 }), bals.length);
-      const bars = inst(new THREE.BoxGeometry(0.03, 0.5, 0.03), new THREE.MeshStandardMaterial({ color: 0x3f3f3b, roughness: 0.7, metalness: 0.4 }), bals.length * 6);
+      const slab = inst(new THREE.BoxGeometry(1.2, 0.07, 0.42), new THREE.MeshStandardMaterial({ color: 0xa8a08d, roughness: 0.95 }), bals.length);
+      const rail = inst(new THREE.BoxGeometry(1.2, 0.035, 0.03), new THREE.MeshStandardMaterial({ color: 0x3a3a36, roughness: 0.6, metalness: 0.5 }), bals.length * 2);
+      const bars = inst(new THREE.BoxGeometry(0.018, 0.62, 0.018), new THREE.MeshStandardMaterial({ color: 0x2f2f2b, roughness: 0.6, metalness: 0.5 }), bals.length * 9);
       bals.forEach(([x, y, dx, dy, rot, by]) => {
         const off = 0.75;
         const px = wx(x) + dx * off, pz = wz(y) + dy * off;
         put(slab, px, by, pz, 1, 1, 1, rot);
-        put(rail, px, by + 0.55, pz, 1, 1, 1, rot);
-        for (let k = 0; k < 6; k++) {
-          const ox = (k - 2.5) * 0.19;
-          put(bars, px + Math.cos(rot) * ox, by + 0.28, pz - Math.sin(rot) * ox, 1, 1, 1, rot);
+        put(rail, px, by + 0.66, pz, 1, 1, 1, rot);
+        put(rail, px, by + 0.08, pz, 1, 1, 1, rot);
+        for (let k = 0; k < 9; k++) {
+          const ox = (k - 4) * 0.135;
+          put(bars, px + Math.cos(rot) * ox, by + 0.37, pz - Math.sin(rot) * ox, 1, 1, 1, rot);
         }
       });
       slab.instanceMatrix.needsUpdate = true; rail.instanceMatrix.needsUpdate = true; bars.instanceMatrix.needsUpdate = true;
@@ -3204,7 +3206,9 @@ R.buildTerrain = function () {
       const shut = inst(new THREE.BoxGeometry(2.5, 2.0, 0.1), new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.65, metalness: 0.35 }), shops.length);
       const frame = inst(new THREE.BoxGeometry(2.7, 2.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x4b4438, roughness: 0.9 }), shops.length);
       const sign = inst(new THREE.BoxGeometry(2.5, 0.46, 0.12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), shops.length);
-      const awn = inst(new THREE.BoxGeometry(2.6, 0.06, 0.9), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
+      const awnGeo = new THREE.BoxGeometry(2.6, 0.05, 1.0);
+      awnGeo.rotateX(-0.35);
+      const awn = inst(awnGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
       const SIGN_COLS = [0xb8452f, 0x2f5d7a, 0x3f6b3a, 0x8a6a2f, 0x6a3f6b];
       const AWN_COLS = [0xd8cfb4, 0xc9a06a, 0x9fb0a2, 0xcfc0a0];
       shops.forEach(([x, y, dx, dy, rot], i) => {
@@ -3212,8 +3216,8 @@ R.buildTerrain = function () {
         const hh = hash(x, y);
         put(frame, px, 1.1, pz, 1, 1, 1, rot);
         put(shut, px + dx * 0.03, 1.05, pz + dy * 0.03, 1, 1, 1, rot);
-        put(sign, px + dx * 0.04, 2.42, pz + dy * 0.04, 1, 1, 1, rot, SIGN_COLS[hh % SIGN_COLS.length]);
-        put(awn, px + dx * 0.42, 2.18, pz + dy * 0.42, 1, 1, 1, rot, AWN_COLS[(hh >>> 3) % AWN_COLS.length]);
+        put(sign, px + dx * 0.04, 2.72, pz + dy * 0.04, 1, 1, 1, rot, SIGN_COLS[hh % SIGN_COLS.length]);
+        put(awn, px + dx * 0.46, 2.32, pz + dy * 0.46, 1, 1, 1, rot, AWN_COLS[(hh >>> 3) % AWN_COLS.length]);
       });
       shut.instanceMatrix.needsUpdate = true; frame.instanceMatrix.needsUpdate = true;
       sign.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true;
@@ -3886,12 +3890,18 @@ R.makeGroundTexture = function () {
       gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,.2)');
       x.fillStyle = gr; x.fillRect(xx * S, y * S, S, S);
     } else if (m === MAT.CRATER) {
-      const gr = x.createRadialGradient(cx, cy, 0, cx, cy, S * 0.4);
-      gr.addColorStop(0, 'rgba(60,48,36,.72)'); gr.addColorStop(0.3, 'rgba(70,56,42,.45)'); gr.addColorStop(0.45, 'rgba(74,60,44,0)'); gr.addColorStop(1, 'rgba(74,60,44,0)');
-      x.fillStyle = gr; x.fillRect(xx * S, y * S, S, S);
-      // حافة ترابية فاتحة حوالين الحفرة
-      x.strokeStyle = 'rgba(206,188,150,.20)'; x.lineWidth = 1.2;
-      x.beginPath(); x.ellipse(cx, cy, S * 0.3, S * 0.24, 0, 0, 6.283); x.stroke();
+      // حفرة صغيرة محدّدة: قاع غامق + حافة فاتحة، مش بقعة ناعمة
+      const rr = S * 0.20;
+      x.fillStyle = 'rgba(46,38,28,.78)';
+      x.beginPath(); x.ellipse(cx, cy, rr, rr * 0.82, 0, 0, 6.283); x.fill();
+      x.fillStyle = 'rgba(28,22,16,.55)';
+      x.beginPath(); x.ellipse(cx + rr * 0.15, cy + rr * 0.18, rr * 0.55, rr * 0.45, 0, 0, 6.283); x.fill();
+      x.strokeStyle = 'rgba(224,206,168,.45)'; x.lineWidth = 1.4;
+      x.beginPath(); x.ellipse(cx, cy, rr * 1.08, rr * 0.9, 0, Math.PI * 0.85, Math.PI * 1.95); x.stroke();
+      for (let k = 0; k < 6; k++) {
+        x.fillStyle = `rgba(${96 + r() * 40 | 0},${84 + r() * 34 | 0},${64 + r() * 28 | 0},.6)`;
+        x.fillRect(cx + (r() - 0.5) * S * 0.7, cy + (r() - 0.5) * S * 0.7, 1.5 + r() * 2, 1.5 + r() * 2);
+      }
     }
   }
   // (اتشالت) 520 بقعة راديال غامقة كانت بتعمل دوائر غامقة على الرمل — الحبيبات لوحدها كفاية
