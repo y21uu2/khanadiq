@@ -801,7 +801,7 @@ function genMap(seed, modeId) {
   for (let k = 0; k < 3; k++) {
     const ry = Math.floor(R() * W.h);
     for (let x = Math.floor(R() * W.w * 0.4); x < Math.floor(W.w * (0.6 + R() * 0.4)); x++)
-      for (let d = -1; d <= 0; d++) if (R() > 0.15) setTile(x, ry + d, MAT.ROAD);
+      for (let d = -1; d <= 0; d++) setTile(x, ry + d, MAT.ROAD);
   }
 
   // مباني: بيوت مسقوفة أو حوش بمدخل
@@ -3700,6 +3700,8 @@ R.makeGroundTexture = function () {
   const c = texCanvas(W.w * S, W.h * S);
   const x = c.getContext('2d');
   const r = texRand(20261221);
+  // مولّد أرقام مستقل لكل بلاطة: بيمنع تكرار نفس الشق/الأثر في كل البلاطات
+  const tileRand = (tx, ty, salt) => { let s0 = (((tx + 1) * 73856093) ^ ((ty + 1) * 19349663) ^ ((salt || 0) * 83492791)) >>> 0; return () => { s0 = (s0 * 1664525 + 1013904223) >>> 0; return s0 / 4294967296; }; };
   const cols = {
     [MAT.SAND]: '#b6a074', [MAT.DIRT]: '#b29b72', [MAT.GRASS]: '#a89a70',
     [MAT.ROAD]: '#5b574d', [MAT.RUBBLE]: '#a2947f', [MAT.FLOOR]: '#9d9284',
@@ -3728,20 +3730,19 @@ R.makeGroundTexture = function () {
     const m = W.mat[idx(xx, y)];
     const cx = xx * S + S / 2, cy = y * S + S / 2;
     if (m === MAT.ROAD) {
-      if (r() < 0.3) {
-        // شرخ
-        x.strokeStyle = 'rgba(26,22,16,.45)'; x.lineWidth = 1;
-        x.beginPath(); let px = cx + (r() - 0.5) * S, py = cy + (r() - 0.5) * S;
+      // شقوق وبقع أسفلت ببذرة مستقلة لكل بلاطة (مش نفس الشق في كل بلاطة)
+      const tr = tileRand(xx, y, 17);
+      if (tr() < 0.22) {
+        x.strokeStyle = 'rgba(26,22,16,.40)'; x.lineWidth = 1;
+        x.beginPath(); let px = cx + (tr() - 0.5) * S, py = cy + (tr() - 0.5) * S;
         x.moveTo(px, py);
-        for (let k = 0; k < 4; k++) { px += (r() - 0.5) * 14; py += (r() - 0.5) * 14; x.lineTo(px, py); }
+        for (let k = 0; k < 4; k++) { px += (tr() - 0.5) * 16; py += (tr() - 0.5) * 16; x.lineTo(px, py); }
         x.stroke();
       }
-      // (اتشالت) الحفر كانت بتترسم على الأسفلت — الحفر على رمل بس
-      // خط منتصف الطريق: شرطة كل ٣ بلاطات على اتجاه الشارع
-      const dirH = (xx > 0 && W.mat[idx(xx - 1, y)] === MAT.ROAD) || (xx < W.w - 1 && W.mat[idx(xx + 1, y)] === MAT.ROAD);
-      x.fillStyle = 'rgba(226,216,186,.55)';
-      if (dirH) { if (xx % 3 === 0) x.fillRect(xx * S, cy - 1, S, 2); }
-      else { if (y % 3 === 0) x.fillRect(cx - 1, y * S, 2, S); }
+      if (tr() < 0.4) {
+        x.fillStyle = tr() > 0.5 ? 'rgba(78,74,66,.18)' : 'rgba(34,30,24,.14)';
+        x.fillRect(xx * S + tr() * S * 0.35, y * S + tr() * S * 0.35, S * (0.45 + tr() * 0.45), S * (0.3 + tr() * 0.45));
+      }
     } else if (m === MAT.SAND || m === MAT.DIRT) {
       if (r() < 0.14) {
         x.strokeStyle = 'rgba(255,246,215,.10)'; x.lineWidth = 2;
@@ -3779,20 +3780,48 @@ R.makeGroundTexture = function () {
     if (W.mat[idx(xx, y)] !== MAT.ROAD) continue;
     const px = xx * S, py = y * S;
     const dirH = (xx > 0 && W.mat[idx(xx - 1, y)] === MAT.ROAD) || (xx < W.w - 1 && W.mat[idx(xx + 1, y)] === MAT.ROAD);
-    if (r() < 0.16) {
-      const off = S * (0.22 + r() * 0.5);
-      x.strokeStyle = 'rgba(28,24,18,.30)';
-      x.lineWidth = 1.4 + r() * 1.2;
+    const tr = tileRand(xx, y, 7);
+    if (tr() < 0.16) {
+      const off = S * (0.22 + tr() * 0.5);
+      x.strokeStyle = 'rgba(28,24,18,.28)';
+      x.lineWidth = 1.4 + tr() * 1.2;
       for (const d of [-1, 1]) {
         x.beginPath();
-        if (dirH) { x.moveTo(px, py + off + d * S * 0.16); x.lineTo(px + S, py + off + d * S * 0.16 + (r() - 0.5) * 3); }
-        else { x.moveTo(px + off + d * S * 0.16, py); x.lineTo(px + off + d * S * 0.16 + (r() - 0.5) * 3, py + S); }
+        if (dirH) { x.moveTo(px, py + off + d * S * 0.16); x.lineTo(px + S, py + off + d * S * 0.16 + (tr() - 0.5) * 3); }
+        else { x.moveTo(px + off + d * S * 0.16, py); x.lineTo(px + off + d * S * 0.16 + (tr() - 0.5) * 3, py + S); }
         x.stroke();
       }
     }
     if (r() < 0.05) {
       x.fillStyle = 'rgba(200,190,160,.18)';
       x.fillRect(px + r() * S, py + r() * S, 3 + r() * 5, 1.4);
+    }
+  }
+  // خط منتصف الطريق في إحداثيات العالم: شرطة ٣ وحدات وفراغ ٦، على محور الشارع نفسه
+  {
+    const roadAt = (tx, ty) => tx >= 0 && ty >= 0 && tx < W.w && ty < W.h && W.mat[idx(tx, ty)] === MAT.ROAD;
+    const DASH = 3 * S, PER = 9 * S;
+    x.fillStyle = 'rgba(234,226,200,.80)';
+    for (let y = 0; y < W.h; y++) for (let xx = 0; xx < W.w; xx++) {
+      if (!roadAt(xx, y)) continue;
+      const hRoad = roadAt(xx - 1, y) || roadAt(xx + 1, y);
+      const vRoad = roadAt(xx, y - 1) || roadAt(xx, y + 1);
+      if (hRoad && vRoad) continue;                 // تقاطع: مفيش شرطات
+      if (hRoad) {
+        let y0 = y, y1 = y, g = 0;
+        while (g++ < 3 && roadAt(xx, y0 - 1)) y0--;
+        g = 0; while (g++ < 3 && roadAt(xx, y1 + 1)) y1++;
+        if (y !== Math.floor((y0 + y1) / 2)) continue;
+        const ly = ((y0 + y1 + 1) / 2) * S;
+        if ((xx * S) % PER < DASH) x.fillRect(xx * S, ly - 1.7, S, 3.4);
+      } else {
+        let x0 = xx, x1 = xx, g = 0;
+        while (g++ < 3 && roadAt(x0 - 1, y)) x0--;
+        g = 0; while (g++ < 3 && roadAt(x1 + 1, y)) x1++;
+        if (xx !== Math.floor((x0 + x1) / 2)) continue;
+        const lx = ((x0 + x1 + 1) / 2) * S;
+        if ((y * S) % PER < DASH) x.fillRect(lx - 1.7, y * S, 3.4, S);
+      }
     }
   }
   // أعشاب جافة وحصى على الرمل
