@@ -302,7 +302,7 @@ const G = {
   tickets: [0, 0], obj: null, msgQ: [], errors: [], stats: { kills: 0, losses: 0, rescued: 0 },
   orderMode: 'move', lastTap: 0, hint: '', debug: false,
   drones: [], droneCD: 0, enemyDroneT: 28,
-  supply: 120, buildType: null, buildings: []
+  supply: 840, buildType: null, buildings: []
 };
 
 const TW = 48, TH = 24;      // iso tile
@@ -433,10 +433,10 @@ const ORDERS = {
 
 /* ---------------- المباني ---------------- */
 const BUILD = {
-  fob:     { key: 'fob', name: 'نقطة تمركز', cost: 60, time: 9, icon: '⚑', desc: 'نقطة تجميع وتعزيزات' },
-  barracks:{ key: 'barracks', name: 'ثكنة', cost: 95, time: 13, icon: '🏠', desc: 'تعزيزات أسرع وعدد أكبر' },
-  medtent: { key: 'medtent', name: 'خيمة إسعاف', cost: 80, time: 12, icon: '✚', desc: 'بتعالج الجرحى حوالينها' },
-  ammo:    { key: 'ammo', name: 'مخزن ذخيرة', cost: 50, time: 8, icon: '▤', desc: 'بيموّل الجنود القريبين بالذخيرة' }
+  fob:     { key: 'fob', name: 'نقطة تمركز', cost: 210, time: 9, icon: '⚑', desc: 'نقطة تجميع وتعزيزات' },
+  barracks:{ key: 'barracks', name: 'ثكنة', cost: 170, time: 13, icon: '🏠', desc: 'تعزيزات أسرع وعدد أكبر' },
+  medtent: { key: 'medtent', name: 'خيمة إسعاف', cost: 160, time: 12, icon: '✚', desc: 'بتعالج الجرحى حوالينها' },
+  ammo:    { key: 'ammo', name: 'مخزن ذخيرة', cost: 158, time: 8, icon: '▤', desc: 'بيموّل الجنود القريبين بالذخيرة' }
 };
 
 /* ---------------- نصوص ---------------- */
@@ -1766,7 +1766,7 @@ const DIFF = [
 ];
 
 const MODE = {
-  id: 'skirmish', t: 0, tickets: [260, 260], wave: 0, waveT: 0, nextWave: 20,
+  id: 'skirmish', t: 0, tickets: [150, 150], wave: 0, waveT: 0, nextWave: 20,
   reinf: 0, reinfT: 0, capT: [0, 0], over: false, result: '', reason: '',
   caches: 0, planted: 0, sector: 0, msg: '', msgT: 0
 };
@@ -1774,7 +1774,7 @@ const MODE = {
 function initMode(id) {
   MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.waveT = 0; MODE.nextWave = 22;
   MODE.reinf = 0; MODE.reinfT = 12; MODE.over = false; MODE.result = ''; MODE.reason = '';
-  MODE.tickets = [300, 300];
+  MODE.tickets = [150, 150];
   MODE.caches = W.cache.length;
   MODE.planted = 0;
   MODE.sector = 0;
@@ -4187,7 +4187,7 @@ function startGame(mode, fac, diff) {
   SMOKE.length = 0;
   G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
-  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 120; G.buildType = null;
+  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null;
 
   genMap(G.seed, mode);
   R.buildTerrain();
@@ -4278,7 +4278,7 @@ function loop(t) {
     updateParts(s);
     updateDrones(s);
     updateBuildings(s);
-    G.supply = Math.min(400, G.supply + s * (0.9 + W.zones.filter(z => z.owner === 0).length * 0.5));
+    G.supply = Math.min(16000, G.supply + s * (0.9 + W.zones.filter(z => z.owner === 0).length * 0.5));
     digUpdate(s);
     G.droneCD = Math.max(0, G.droneCD - s);
     G.enemyDroneT -= s;
