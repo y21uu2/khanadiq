@@ -543,31 +543,56 @@ function genMap(seed, modeId) {
 
   // مباني: بيوت مسقوفة أو حوش بمدخل
   const buildings = [];
-  const tryBuilding = (cx, cy, bw, bh, house) => {
+  const tryBuilding = (cx, cy, bw, bh, house, shape) => {
     if (cx < 2 || cy < 2 || cx + bw >= W.w - 2 || cy + bh >= W.h - 2) return false;
     for (let y = cy - 1; y <= cy + bh; y++) for (let x = cx - 1; x <= cx + bw; x++)
       if (!inB(x, y) || matAt(x, y) === MAT.WALL || matAt(x, y) === MAT.ROAD) return false;
-    for (let y = cy; y < cy + bh; y++) for (let x = cx; x < cx + bw; x++) {
-      const edge = (x === cx || y === cy || x === cx + bw - 1 || y === cy + bh - 1);
-      setTile(x, y, edge ? MAT.WALL : MAT.FLOOR);
+    // مسقط المبنى: مستطيل / L / U — الحيطة بتترسم على حدود المسقط نفسه
+    const mask = [];
+    for (let j = 0; j < bh; j++) { const row = []; for (let i = 0; i < bw; i++) row.push(1); mask.push(row); }
+    if (shape === 'L' && bw >= 4 && bh >= 4) {
+      const nw = Math.max(2, Math.floor(bw * 0.5)), nh = Math.max(2, Math.floor(bh * 0.5));
+      const c = Math.floor(R() * 4);
+      for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) {
+        const ii = (c === 0 || c === 3) ? i : bw - 1 - i;
+        const jj = (c < 2) ? j : bh - 1 - j;
+        mask[jj][ii] = 0;
+      }
+    } else if (shape === 'U' && bw >= 5 && bh >= 5) {
+      const nw = Math.max(2, Math.floor(bw / 3)), nh = Math.max(2, Math.floor(bh / 3));
+      for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) { mask[j][i] = 0; mask[j][bw - 1 - i] = 0; }
+      if (R() < 0.5) for (let j = 0; j < bh; j++) mask[j].reverse();
     }
+    const inM = (i, j) => i >= 0 && j >= 0 && i < bw && j < bh && mask[j][i] === 1;
+    let painted = 0;
+    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
+      if (!mask[j][i]) continue;
+      const edge = !inM(i - 1, j) || !inM(i + 1, j) || !inM(i, j - 1) || !inM(i, j + 1);
+      setTile(cx + i, cy + j, edge ? MAT.WALL : MAT.FLOOR);
+      painted++;
+    }
+    if (painted < 6) return false;
     // البيوت المسقوفة ملهاش باب، والحوش له باب
     if (!house) {
-      const doorSide = Math.floor(R() * 4);
-      if (doorSide === 0) setTile(cx + Math.floor(bw / 2), cy, MAT.FLOOR);
-      else if (doorSide === 1) setTile(cx + Math.floor(bw / 2), cy + bh - 1, MAT.FLOOR);
-      else if (doorSide === 2) setTile(cx, cy + Math.floor(bh / 2), MAT.FLOOR);
-      else setTile(cx + bw - 1, cy + Math.floor(bh / 2), MAT.FLOOR);
+      const pw = [];
+      for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++)
+        if (mask[j][i] && (i === 0 || j === 0 || i === bw - 1 || j === bh - 1)) pw.push([i, j]);
+      if (pw.length) {
+        const p = pw[Math.floor(R() * pw.length)];
+        setTile(cx + p[0], cy + p[1], MAT.FLOOR);
+      }
     }
-    buildings.push({ x: cx, y: cy, w: bw, h: bh, house });
+    buildings.push({ x: cx, y: cy, w: bw, h: bh, house, shape: shape || 'rect' });
     return true;
   };
 
   const wantB = modeId === 'squads' ? 9 : 20;
-  for (let n = 0, guard = 0; n < wantB && guard < 500; guard++) {
-    const bw = rndi(3, 6), bh = rndi(3, 6);
+  for (let n = 0, guard = 0; n < wantB && guard < 700; guard++) {
+    const bw = rndi(3, 7), bh = rndi(3, 7);
     const cx = rndi(3, W.w - bw - 3), cy = rndi(3, W.h - bh - 3);
-    if (tryBuilding(cx, cy, bw, bh, R() < 0.62)) n++;
+    const r = R();
+    const shape = r < 0.44 ? 'rect' : (r < 0.80 ? 'L' : 'U');
+    if (tryBuilding(cx, cy, bw, bh, R() < 0.62, shape)) n++;
   }
 
   // أسقف: أي أرضية جوّه مبنى مش موصولة ببرّه بتتسقّف وتتقفل
@@ -2394,6 +2419,126 @@ R.buildTerrain = function () {
     boxM.instanceMatrix.needsUpdate = true;
   }
 
+  // ---- تفاصيل الوجوه الخارجية: سلالم خارجية + مظلات فوق الأبواب + بلكونات
+  {
+    const openAt = (x, y) => {
+      if (!inB(x, y)) return false;
+      const m = W.mat[idx(x, y)];
+      if (m === MAT.WALL || m === MAT.FLOOR) return false;
+      return !(W.roof && W.roof[idx(x, y)]);
+    };
+    const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    const used = new Set();
+
+    // ١) سلالم خارجية طالعة على السطح
+    const stepL = [], railL = [];
+    for (const b of buildings) {
+      if (hash(b.cells[0][0] + 7, b.cells[0][1] + 3) % 3 !== 0) continue;
+      let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+      for (const [x, y] of b.cells) {
+        if (x < minx) minx = x; if (x > maxx) maxx = x;
+        if (y < miny) miny = y; if (y > maxy) maxy = y;
+      }
+      const H = b.storeys * STOREY;
+      const n = Math.max(5, Math.min(14, Math.round(H / 0.2)));
+      const rise = H / n;
+      const sides = [
+        { ax: 'x', sgn: -1, face: minx - 1, from: miny, to: maxy },
+        { ax: 'x', sgn: 1, face: maxx + 1, from: miny, to: maxy },
+        { ax: 'z', sgn: -1, face: miny - 1, from: minx, to: maxx },
+        { ax: 'z', sgn: 1, face: maxy + 1, from: minx, to: maxx }
+      ];
+      for (const s of sides) {
+        if (s.to - s.from + 1 < n * 0.3) continue;
+        let free = true;
+        for (let k = 0; k < n; k++) {
+          const c = s.from + k * 0.3;
+          const ox = Math.floor(s.ax === 'x' ? s.face + s.sgn : c);
+          const oy = Math.floor(s.ax === 'x' ? c : s.face + s.sgn);
+          if (!openAt(ox, oy) || W.mat[idx(ox, oy)] === MAT.ROAD) { free = false; break; }
+        }
+        if (!free) continue;
+        const faceX = s.ax === 'x' ? wx(s.face) + s.sgn * 0.5 : 0;
+        const faceZ = s.ax === 'z' ? wz(s.face) + s.sgn * 0.5 : 0;
+        for (let k = 0; k < n; k++) {
+          const h = (k + 1) * rise;
+          const t = (k + 0.5) * 0.3;
+          const c = s.from + k * 0.3;
+          used.add(s.face + ',' + Math.floor(c));
+          if (s.ax === 'x') {
+            const px = faceX + s.sgn * 0.31, pz = wz(s.from) - 0.5 + t;
+            stepL.push([px, h / 2, pz, 0.62, h, 0.3, [0x9c9384, 0xa79e8d, 0x928a7b][k % 3]]);
+            railL.push([faceX + s.sgn * 0.58, h + 0.16, pz, 0.05, 0.34, 0.3, 0x6f675a]);
+          } else {
+            const pz = faceZ + s.sgn * 0.31, px = wx(s.from) - 0.5 + t;
+            stepL.push([px, h / 2, pz, 0.3, h, 0.62, [0x9c9384, 0xa79e8d, 0x928a7b][k % 3]]);
+            railL.push([px, h + 0.16, faceZ + s.sgn * 0.58, 0.3, 0.34, 0.05, 0x6f675a]);
+          }
+        }
+        if (s.ax === 'x') stepL.push([faceX + s.sgn * 0.55, H + 0.03, wz(s.from) - 0.5 + n * 0.3 + 0.42, 1.05, 0.06, 0.95, 0x8f8776]);
+        else stepL.push([wx(s.from) - 0.5 + n * 0.3 + 0.42, H + 0.03, faceZ + s.sgn * 0.55, 0.95, 0.06, 1.05, 0x8f8776]);
+        break;
+      }
+    }
+
+    // ٢) مظلات صاج فوق أبواب الشوارع
+    const awnL = [], postL = [];
+    for (const [x, y] of walls) {
+      if (hash(x, y) % 11 !== 0) continue;
+      if (used.has(x + ',' + y)) continue;
+      if (hash(x + 13, y + 7) % 4 === 0) continue;
+      let d = null;
+      for (const dd of DIRS) if (openAt(x + dd[0], y + dd[1])) { d = dd; break; }
+      if (!d) continue;
+      const px = wx(x) + d[0] * 0.36, pz = wz(y) + d[1] * 0.36;
+      const tint = [0x7d3f2c, 0x44505c, 0x6d5c3a, 0x5a5340][hash(x, y) % 4];
+      awnL.push([px, 0.9, pz, d[0] ? 0.74 : 0.92, 0.05, d[1] ? 0.74 : 0.92, tint]);
+      if (d[0]) {
+        postL.push([px + d[0] * 0.3, 0.45, pz - 0.36, 0.05, 0.9, 0.05, 0x6f675a]);
+        postL.push([px + d[0] * 0.3, 0.45, pz + 0.36, 0.05, 0.9, 0.05, 0x6f675a]);
+      } else {
+        postL.push([px - 0.36, 0.45, pz + d[1] * 0.3, 0.05, 0.9, 0.05, 0x6f675a]);
+        postL.push([px + 0.36, 0.45, pz + d[1] * 0.3, 0.05, 0.9, 0.05, 0x6f675a]);
+      }
+    }
+
+    // ٣) بلكونات خرسانة بدرابزين
+    const balL = [], balRL = [];
+    for (const [x, y] of walls) {
+      if (used.has(x + ',' + y)) continue;
+      const st = wallStoreys.get(y * W.w + x) || 1;
+      if (st < 2) continue;
+      if (hash(x + 3, y + 17) % 9 !== 0) continue;
+      let d = null;
+      for (const dd of DIRS) if (openAt(x + dd[0], y + dd[1])) { d = dd; break; }
+      if (!d) continue;
+      const levels = st >= 3 ? [STOREY, STOREY * 2] : [STOREY];
+      const tint = [0xbfb6a2, 0xb2a892, 0xc9c0ab][hash(x, y) % 3];
+      for (const lv of levels) {
+        const px = wx(x) + d[0] * 0.3, pz = wz(y) + d[1] * 0.3;
+        balL.push([px, lv - 0.05, pz, d[0] ? 0.62 : 0.84, 0.1, d[1] ? 0.62 : 0.84, tint]);
+        if (d[0]) {
+          balRL.push([px + d[0] * 0.3, lv + 0.15, pz, 0.05, 0.34, 0.82, 0x8d8474]);
+          balRL.push([px, lv + 0.15, pz - 0.4, 0.62, 0.34, 0.05, 0x8d8474]);
+          balRL.push([px, lv + 0.15, pz + 0.4, 0.62, 0.34, 0.05, 0x8d8474]);
+        } else {
+          balRL.push([px, lv + 0.15, pz + d[1] * 0.3, 0.82, 0.34, 0.05, 0x8d8474]);
+          balRL.push([px - 0.4, lv + 0.15, pz, 0.05, 0.34, 0.62, 0x8d8474]);
+          balRL.push([px + 0.4, lv + 0.15, pz, 0.05, 0.34, 0.62, 0x8d8474]);
+        }
+      }
+    }
+
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const mkParts = (list) => {
+      if (!list.length) return;
+      const m = inst(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.02 }), list.length);
+      list.forEach(([px, py, pz, sx, sy, sz, tint]) => put(m, px, py, pz, sx, sy, sz, 0, tint));
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    };
+    mkParts(stepL); mkParts(railL); mkParts(awnL); mkParts(postL); mkParts(balL); mkParts(balRL);
+  }
   // ---- صخور
   if (rocks.length) {
     const rg = new THREE.DodecahedronGeometry(0.5, 0);
