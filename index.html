@@ -2513,7 +2513,7 @@ R.buildTerrain = function () {
   apronN.repeat.set(170, 170);
   const apron = new THREE.Mesh(
     apronGeo,
-    new THREE.MeshStandardMaterial({ color: 0xb29c6e, roughness: 0.99, metalness: 0, normalMap: apronN, normalScale: new THREE.Vector2(0.45, 0.45) })
+    new THREE.MeshStandardMaterial({ color: 0xb6a074, roughness: 0.99, metalness: 0, normalMap: apronN, normalScale: new THREE.Vector2(0.8, 0.8) })
   );
   apron.rotation.x = -Math.PI / 2;
   apron.position.y = -0.06;
@@ -2540,19 +2540,19 @@ R.buildTerrain = function () {
   {
     const duneMat = new THREE.MeshStandardMaterial({ color: 0xc2ab7c, roughness: 1, metalness: 0, flatShading: true });
     const duneGeo = new THREE.ConeGeometry(1, 1, 7, 1);
-    const dunes = new THREE.InstancedMesh(duneGeo, duneMat, 320);
+    const dunes = new THREE.InstancedMesh(duneGeo, duneMat, 460);
     dunes.receiveShadow = true;
     const dd = new THREE.Object3D();
     let dn = 0;
-    for (let ring = 0; ring < 4; ring++) {
-      const R0 = Math.max(W.w, W.h) * (0.70 + ring * 0.14);
-      const cnt = 90 - ring * 12;
-      for (let i = 0; i < cnt && dn < 320; i++) {
+    for (let ring = -1; ring < 4; ring++) {
+      const R0 = ring < 0 ? Math.max(W.w, W.h) * 0.505 : Math.max(W.w, W.h) * (0.70 + ring * 0.14);
+      const cnt = ring < 0 ? 120 : 90 - ring * 12;
+      for (let i = 0; i < cnt && dn < 460; i++) {
         const a = (i / cnt) * Math.PI * 2 + (hash(i + ring, 3) % 100) / 100 * 0.14;
         const rr = R0 + (hash(i + 7, ring + 2) % 100) / 100 * 9;
-        const sx = 2.2 + (hash(i + 3, ring + 1) % 100) / 100 * 5.2;
-        const sy = 0.55 + (hash(i + 11, ring + 5) % 100) / 100 * 1.5;
-        const sz = 2.0 + (hash(i + 5, ring + 7) % 100) / 100 * 5.0;
+        const sx = (ring < 0 ? 1.6 : 2.2) + (hash(i + 3, ring + 1) % 100) / 100 * 5.2;
+        const sy = (ring < 0 ? 0.35 : 0.55) + (hash(i + 11, ring + 5) % 100) / 100 * 1.5;
+        const sz = (ring < 0 ? 1.5 : 2.0) + (hash(i + 5, ring + 7) % 100) / 100 * 5.0;
         dd.position.set(Math.cos(a) * rr, -0.35 + sy * 0.32, Math.sin(a) * rr);
         dd.scale.set(sx, sy, sz);
         dd.rotation.set(0, (hash(i, ring + 9) % 100) / 100 * Math.PI, 0);
