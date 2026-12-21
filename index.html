@@ -305,7 +305,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
 const G = {
   mode: 'skirmish', fac: 0, diff: 1, seed: 1,
   running: false, paused: false, over: false, speed: 1,
-  time: 0, units: [], bullets: [], parts: [], marks: [], decals: [], waveArrows: [],
+  time: 0, units: [], bullets: [], parts: [], marks: [], decals: [], waveArrows: [], wind: { x: 0.55, y: 0.18 },
   sel: new Set(), cam: { x: 0, y: 0, z: 1, vx: 0, vy: 0 },
   fps: 60, frameMs: 16, quality: 2, qualityLock: false,
   lens: false, lensData: null, lensT: 0,
@@ -1535,13 +1535,15 @@ function aimAndFire(u, tgt, dt) {
     if (blind) p *= 0.55;
     if (u.limping > 0) p *= 0.8;
     if (Math.random() < p) {
-      const dmg = w.dmg * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
+      const falloff = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
+      const dmg = w.dmg * falloff * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
       if (w.splash) { explode(tgt.x, tgt.y, w.splash, w.dmg * 0.5); }
       else damageUnit(tgt, dmg, u, 'bullet');
     } else {
       tgt.suppression = Math.min(100, tgt.suppression + w.sup * 3.2);
       // رصاصة قريبة
       if (Math.random() < 0.5) addTracer(u.x, u.y, tgt.x + rnd(-0.6, 0.6), tgt.y + rnd(-0.6, 0.6), w.tracer);
+      if (Math.random() < 0.25) dust(tgt.x + rnd(-0.5, 0.5), tgt.y + rnd(-0.5, 0.5));
     }
     if (Math.random() < 0.7) addTracer(u.x, u.y, tgt.x + rnd(-0.35, 0.35), tgt.y + rnd(-0.35, 0.35), w.tracer);
   }
@@ -1670,6 +1672,12 @@ function throwSmoke(u, tx, ty) {
 
 function explode(x, y, r, dmg) {
   SFX.boom(r);
+  // اهتزاز الكاميرا: أقوى كل ما الانفجار قريب من مركز الكاميرا
+  if (R && R.camera) {
+    const dcam = Math.hypot(x - (G.cam.x / (TW / 2) * 0.5 + G.cam.y / (TH / 2) * 0.5), y - (G.cam.y / (TH / 2) * 0.5 - G.cam.x / (TW / 2) * 0.5));
+    const k = clamp(1 - dcam / 26, 0, 1);
+    if (k > 0) R.shake = Math.min(0.9, (R.shake || 0) + k * Math.min(0.5, r * 0.12));
+  }
   for (let i = 0; i < 26; i++) {
     const a = rnd(0, Math.PI * 2), sp = rnd(0.4, 2.2);
     G.parts.push({ t: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.2, 0.6), max: 0.6 });
@@ -2256,8 +2264,11 @@ R.updateCamera = function () {
   c.aspect = aspect;
   const az = Math.PI / 4, el = 0.82;         // كاميرا مايلة بمنظور حقيقي
   const dist = 46 / zoom;
-  c.position.set(px + Math.cos(az) * Math.cos(el) * dist, Math.sin(el) * dist, pz + Math.sin(az) * Math.cos(el) * dist);
-  c.lookAt(px, 0, pz);
+  const sh = this.shake || 0;
+  const shx = sh ? (Math.random() - 0.5) * sh : 0;
+  const shy = sh ? (Math.random() - 0.5) * sh : 0;
+  c.position.set(px + Math.cos(az) * Math.cos(el) * dist + shx, Math.sin(el) * dist + shy, pz + Math.sin(az) * Math.cos(el) * dist);
+  c.lookAt(px + shx * 0.6, 0, pz + shy * 0.6);
   c.updateProjectionMatrix();
   if (this.sun) {
     this.sun.position.set(px - 26, 46, pz - 20);
@@ -3515,6 +3526,7 @@ R.draw = function (dt) {
   this.drawEffects3D(dt);
   this.drawSelectionRings();
 
+  if (this.shake) this.shake = Math.max(0, this.shake * 0.90 - 0.002);
   this.renderer.render(this.scene, this.camera);
   this.drawOverlay();
   this.drawMini();
@@ -3732,12 +3744,13 @@ R.drawEffects3D = function (dt) {
     const k = clamp(p.life / (p.max || 1), 0, 1);
     if (p.t === 'smoke') {
       const rise = (1 - k) * 2.2;
+      const wdx = G.wind.x * rise * 0.55, wdy = G.wind.y * rise * 0.55;
       const r0 = (p.x * 7.3 + p.y * 3.1) % 6.283;
-      norm(p.x, p.y, 0.5 + rise, (p.s || 1) * 2.9 * (1.5 - k * 0.5), 0x54504a, k * 0.78, r0);
-      norm(p.x + 0.24, p.y - 0.2, 0.9 + rise, (p.s || 1) * 2.0, 0x7d776a, k * 0.6, r0 + 1.7);
-      norm(p.x - 0.26, p.y + 0.2, 1.2 + rise, (p.s || 1) * 1.5, 0x9b9486, k * 0.45, r0 + 3.3);
+      norm(p.x + wdx, p.y + wdy, 0.5 + rise, (p.s || 1) * 2.9 * (1.5 - k * 0.5), 0x54504a, k * 0.78, r0);
+      norm(p.x + wdx + 0.24, p.y + wdy - 0.2, 0.9 + rise, (p.s || 1) * 2.0, 0x7d776a, k * 0.6, r0 + 1.7);
+      norm(p.x + wdx * 1.25 - 0.26, p.y + wdy * 1.25 + 0.2, 1.2 + rise, (p.s || 1) * 1.5, 0x9b9486, k * 0.45, r0 + 3.3);
     } else if (p.t === 'dust') {
-      norm(p.x, p.y, 0.3, (p.s || 1) * 1.6, 0xc0ae8c, k * 0.5);
+      norm(p.x + G.wind.x * (1 - k) * 1.2, p.y + G.wind.y * (1 - k) * 1.2, 0.3, (p.s || 1) * 1.6, 0xc0ae8c, k * 0.5);
     } else if (p.t === 'jet') {
       const kk = 1 - k;
       const d = (kk - 0.5) * p.len;
