@@ -167,11 +167,11 @@
   .ob.off{opacity:.4;filter:grayscale(.85);position:relative}
   .ob.off::after{content:'🔒';position:absolute;top:-6px;left:-5px;font-size:9px;opacity:.95;filter:none}
   #barToggle{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--barH,0px) + 12px + var(--safe-b));
-    width:68px;height:23px;border-radius:12px;background:rgba(12,15,9,.97);border:1px solid rgba(160,148,116,.32);
-    font-size:12px;color:#c8b184;line-height:21px;text-align:center;padding:0;z-index:26;transition:bottom .22s ease}
+    width:64px;height:23px;border-radius:12px;background:rgba(12,15,9,.97);border:1px solid rgba(160,148,116,.32);
+    font-size:17px;color:#c8b184;line-height:19px;text-align:center;padding:0;z-index:26;transition:bottom .22s ease}
   #cardsBtn{position:absolute;left:calc(50% + 42px);transform:translateX(-50%);bottom:calc(var(--barH,0px) + 12px + var(--safe-b));
     width:32px;height:23px;border-radius:12px;background:rgba(12,15,9,.97);border:1px solid rgba(160,148,116,.32);
-    font-size:12px;color:#c8b184;line-height:21px;text-align:center;padding:0;z-index:26;transition:bottom .22s ease}
+    font-size:15px;color:#c8b184;line-height:20px;text-align:center;padding:0;z-index:26;transition:bottom .22s ease}
   #bottom{transition:transform .22s ease}
   #hud.idlebar #bottom{transform:translateY(112%)}
   #bottom.collapsed #cards,#bottom.collapsed #orders{display:none}
@@ -3171,7 +3171,7 @@ R.buildTerrain = function () {
 
   // ---- أكياس رمل: صفين + صف فوق
   if (bags.length) {
-    const bgeo = new THREE.SphereGeometry(0.5, 7, 5);
+    const bgeo = new THREE.BoxGeometry(1, 1, 1);
     const bmat = new THREE.MeshStandardMaterial({ map: this.makeSandbagTexture(), roughness: 0.95 });
     const im = inst(bgeo, bmat, bags.length * 6);
     const bagIdx = new Map();
@@ -3239,9 +3239,9 @@ R.buildTerrain = function () {
     }
     if (spots.length) {
       const bg = new THREE.IcosahedronGeometry(0.26, 0);
-      const bm = new THREE.MeshStandardMaterial({ color: 0x5f7a3a, roughness: 1 });
+      const bm = new THREE.MeshStandardMaterial({ color: 0x44582c, roughness: 1 });
       const bim = inst(bg, bm, spots.length);
-      spots.forEach(([x, y, r]) => put(bim, wx(x) + (r - 0.5) * 0.6, 0.16 + r * 0.1, wz(y) + (r - 0.5) * 0.6, 1 + r * 0.6, 0.7 + r * 0.5, 1 + r * 0.5, r * 3, [0x6b8a41, 0x5c7a37, 0x7d9450][(x + y) % 3]));
+      spots.forEach(([x, y, r]) => put(bim, wx(x) + (r - 0.5) * 0.6, 0.14 + r * 0.07, wz(y) + (r - 0.5) * 0.6, 1.15 + r * 0.9, 0.46 + r * 0.3, 1.15 + r * 0.9, r * 3, [0x415427, 0x4b5f31, 0x37471f][(x + y) % 3]));
       bim.instanceMatrix.needsUpdate = true;
       if (bim.instanceColor) bim.instanceColor.needsUpdate = true;
     }
@@ -3582,7 +3582,7 @@ R.makeGroundTexture = function () {
       }
     } else if (m === MAT.RUBBLE) {
       for (let k = 0; k < 5; k++) {
-        x.fillStyle = `rgba(${140 + r() * 70 | 0},${132 + r() * 60 | 0},${112 + r() * 50 | 0},.55)`;
+        x.fillStyle = `rgba(${104 + r() * 46 | 0},${96 + r() * 40 | 0},${80 + r() * 34 | 0},.5)`;
         x.fillRect(xx * S + r() * S, y * S + r() * S, 2 + r() * 3, 2 + r() * 2);
       }
     } else if (m === MAT.TRENCH) {
@@ -3591,8 +3591,11 @@ R.makeGroundTexture = function () {
       x.fillStyle = gr; x.fillRect(xx * S, y * S, S, S);
     } else if (m === MAT.CRATER) {
       const gr = x.createRadialGradient(cx, cy, 0, cx, cy, S * 0.8);
-      gr.addColorStop(0, 'rgba(20,16,10,.8)'); gr.addColorStop(1, 'rgba(20,16,10,0)');
+      gr.addColorStop(0, 'rgba(14,11,7,.85)'); gr.addColorStop(0.55, 'rgba(26,21,14,.55)'); gr.addColorStop(1, 'rgba(26,21,14,0)');
       x.fillStyle = gr; x.fillRect(xx * S, y * S, S, S);
+      // حافة ترابية فاتحة حوالين الحفرة
+      x.strokeStyle = 'rgba(214,196,158,.26)'; x.lineWidth = 1.6;
+      x.beginPath(); x.ellipse(cx, cy, S * 0.44, S * 0.34, 0, 0, 6.283); x.stroke();
     }
   }
   // (اتشالت) 520 بقعة راديال غامقة كانت بتعمل دوائر غامقة على الرمل — الحبيبات لوحدها كفاية
@@ -4136,6 +4139,7 @@ R.drawSoldiersInst = function () {
     const px = u.x - W.w / 2, pz = u.y - W.h / 2;
     rot.makeRotationY(-(u.faceVis !== undefined ? u.faceVis : (u.facing || 0)));
     base.makeTranslation(px, 0, pz).multiply(rot);
+    if (u.pose === undefined) { let h = 0; for (let k = 0; k < u.id.length; k++) h = (h * 31 + u.id.charCodeAt(k)) | 0; u.pose = Math.abs(h) % 3; }
     const downed = (u.down > 0) || u.corpse;
     if (u.corpse) {
       // سقوط متدرّج: الجندي بيميل للأمام على وشه في نص ثانية
@@ -4149,6 +4153,10 @@ R.drawSoldiersInst = function () {
       base.setPosition(px, 0.12, pz);
     } else if (u.hitFlash > 0) {
       base.setPosition(px, Math.sin(G.time * 60) * 0.02, pz);
+    }
+    if (!downed) {
+      if (u.pose === 1) base.multiply(tmp.makeRotationX(0.13));
+      else if (u.pose === 2) { base.multiply(tmp.makeRotationX(0.24)); base.multiply(new THREE.Matrix4().makeScale(1, 0.84, 1)); }
     }
     const walk = (u.path && u.path.length) ? Math.sin(u.walkPhase) : 0;
     for (let p = 0; p < S.parts.length; p++) {
@@ -4240,8 +4248,8 @@ R.updateFogTex = function () {
     this.seenCtx.putImageData(img, 0, 0);
     ctx.globalCompositeOperation = 'destination-out';
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.34;
-    try { ctx.filter = 'blur(' + (3 * FS) + 'px)'; } catch (e) {}
+    ctx.globalAlpha = 0.24;
+    try { ctx.filter = 'blur(' + (7 * FS) + 'px)'; } catch (e) {}
     ctx.drawImage(this.seenCv, 0, 0, W.w * FS, W.h * FS);
     try { ctx.filter = 'none'; } catch (e) {}
     ctx.globalAlpha = 1;
@@ -4574,10 +4582,11 @@ R.drawOverlay = function () {
   for (const u of G.units) {
     if (u.dead) continue;
     if (!(u.side === 0 || u.hp < u.maxHp * 0.75)) continue;
-    const p = this.project(u.x, u.y);
+    // البارة بتتحسب من موضع الوحدة الحالي كل فريم + من مستوى راسها (مفيش smoothing)
+    const p = this.project(u.x, u.y, u.vehicle ? 1.7 : 1.08);
     if (!p) continue;
-    const w = u.vehicle ? 30 : 18, hp = clamp(u.hp / u.maxHp, 0, 1);
-    const top = p.y - (u.vehicle ? 30 : 26);
+    const w = u.vehicle ? 30 : 16, hp = clamp(u.hp / u.maxHp, 0, 1);
+    const top = p.y - 5;
     c.fillStyle = 'rgba(0,0,0,.55)';
     c.fillRect(p.x - w / 2, top, w, 3);
     c.fillStyle = u.side === 0 ? (hp > 0.5 ? '#8fbf5a' : '#d8a03a') : '#c05a44';
@@ -4632,9 +4641,9 @@ R.drawOverlay = function () {
 
 // تحويل إحداثيات العالم لشاشة
 const _v = { x: 0, y: 0, z: 0 };
-R.project = function (x, y) {
+R.project = function (x, y, hy) {
   if (!this.camera) return null;
-  const v = new THREE.Vector3(x - W.w / 2, 0.6, y - W.h / 2);
+  const v = new THREE.Vector3(x - W.w / 2, hy === undefined ? 0.6 : hy, y - W.h / 2);
   v.project(this.camera);
   return { x: (v.x + 1) / 2 * this.vw, y: (1 - v.y) / 2 * this.vh };
 };
