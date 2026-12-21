@@ -117,7 +117,7 @@
   #ticker.on{opacity:1}
 
   #bottom{position:absolute;left:0;right:0;bottom:0;padding:6px calc(6px + var(--safe-r)) calc(6px + var(--safe-b)) calc(6px + var(--safe-l));
-    background:linear-gradient(0deg,rgba(8,10,6,.97),rgba(8,10,6,.93) 62%,rgba(8,10,6,.8));
+    background:linear-gradient(0deg,rgba(8,10,6,.985),rgba(8,10,6,.96) 62%,rgba(8,10,6,.93));
     backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border-top:1px solid rgba(160,148,116,.22)}
   #cards{display:flex;gap:4px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
   #cards::-webkit-scrollbar{display:none}
@@ -4212,19 +4212,21 @@ R.drawOverlay = function () {
   }
 
   // فقاعات الكلام
+  let bubN = 0;
   for (const u of G.units) {
     if (u.dead || u.bubbleT <= 0) continue;
     const p = this.project(u.x, u.y);
     if (!p) continue;
+    const stagger = (bubN++ % 3) * 14;
     c.save();
     c.globalAlpha = Math.min(1, u.bubbleT / 0.6);
     if (!this._bubbleFont) this._bubbleFont = 'bold 12px ' + ((typeof getComputedStyle === 'function' ? getComputedStyle(document.body).fontFamily : '') || 'system-ui, sans-serif');
     c.font = this._bubbleFont;
-    const w = c.measureText(u.bubble).width + 12;
-    const y = p.y - 42;
+    const w = c.measureText(u.bubble).width + 18;
+    const y = p.y - 42 - stagger;
     c.fillStyle = 'rgba(240,236,222,.95)';
     c.beginPath();
-    c.roundRect(p.x - w / 2, y - 13, w, 16, 5);
+    c.roundRect(p.x - w / 2, y - 14, w, 17, 6);
     c.fill();
     c.beginPath();
     c.moveTo(p.x - 3, y + 3); c.lineTo(p.x, y + 8); c.lineTo(p.x + 3, y + 3);
