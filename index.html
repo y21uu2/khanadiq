@@ -4756,7 +4756,7 @@ function showEnd(win, reason, s) {
   const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60);
   const dur = `${ar(mm)}:${ss < 10 ? '0' : ''}${ar(ss)}`;
   const kd = s.lost ? (s.killed / s.lost).toFixed(1) : s.killed.toFixed(1);
-  const tk = (G.tickets || [0, 0]).map(v => Math.max(0, Math.round(v)));
+  const tk = (MODE.tickets || G.tickets || [0, 0]).map(v => Math.max(0, Math.round(v)));
   const alive = G.units.filter(u => u.side === 0 && !u.dead).length;
   document.getElementById('endRes').innerHTML =
     `${mode.name} · ${FACTIONS[G.fac].name}<br>
