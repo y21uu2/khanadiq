@@ -2612,7 +2612,7 @@ R.loadCar = function () {
       const root = gltf.scene;
       const box = new THREE.Box3().setFromObject(root);
       const size = new THREE.Vector3(); box.getSize(size);
-      const sc = 1.7 / Math.max(size.x, size.z, 0.001);
+      const sc = 1.3 / Math.max(size.x, size.z, 0.001);
       root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       this.carProto = root;
       this.carScale = sc;
@@ -2638,7 +2638,12 @@ R.replaceCars = function () {
   });
   this.carGroup = g;
   this.worldGroup.add(g);
-  if (this.carInst) { this.worldGroup.remove(this.carInst); this.carInst = null; }
+  if (this.carInst) {
+    this.carInst.visible = false;
+    this.carInst.count = 0;
+    try { this.worldGroup.remove(this.carInst); } catch (e) {}
+    this.carInst = null;
+  }
 };
 
 R.makeGroundTexture = function () {
