@@ -2814,12 +2814,12 @@ R.makeRoofTexture = function () {
     x.fillStyle = grd;
     x.beginPath(); x.ellipse(bx, by, br, br * (0.5 + r() * 0.6), r() * 3, 0, 6.283); x.fill();
   }
-  // شقوق رفيعة
-  for (let i = 0; i < 4; i++) {
-    x.strokeStyle = `rgba(52,46,36,${0.18 + r() * 0.16})`; x.lineWidth = 0.8 + r() * 0.6;
-    let cxp = r() * 128, cyp = r() * 128;
+  // شقوق قصيرة باهتة في نص البلاطة (مش على الحواف عشان التكرار ميبنش شبكة)
+  for (let i = 0; i < 2; i++) {
+    x.strokeStyle = `rgba(52,46,36,${0.10 + r() * 0.08})`; x.lineWidth = 0.7;
+    let cxp = 34 + r() * 60, cyp = 34 + r() * 60;
     x.beginPath(); x.moveTo(cxp, cyp);
-    for (let k = 0; k < 5; k++) { cxp += (r() - 0.5) * 34; cyp += (r() - 0.5) * 34; x.lineTo(cxp, cyp); }
+    for (let k = 0; k < 3; k++) { cxp += (r() - 0.5) * 18; cyp += (r() - 0.5) * 18; x.lineTo(cxp, cyp); }
     x.stroke();
   }
   // رمل متكوم على الأطراف
@@ -3021,7 +3021,7 @@ R.buildTerrain = function () {
     };
     roofT.forEach(([x, y]) => {
       const bld = buildings[comp.get(y * W.w + x)];
-      put(im, wx(x), roofY(x, y), wz(y), 0.9, 1, 0.9, 0, [0xffffff, 0xf0e9dc, 0xe4dbc9][hash(x + 11, y + 7) % 3]);
+      put(im, wx(x), roofY(x, y), wz(y), 1.0, 1, 1.0, 0, [0xffffff, 0xf0e9dc, 0xe4dbc9][hash(x + 11, y + 7) % 3]);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -3083,16 +3083,51 @@ R.buildTerrain = function () {
     // أطباق دش على السطح
     const dishes = roofT.filter(([x, y]) => hash(x + 5, y + 3) % 13 === 0);
     if (dishes.length) {
-      const dishG = new THREE.SphereGeometry(0.26, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42);
-      dishG.scale(1, 0.5, 1);
-      const dishM = inst(dishG, new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.7, metalness: 0.1, side: THREE.DoubleSide }), dishes.length);
+      const dishG = new THREE.ConeGeometry(0.26, 0.12, 14, 1, true);
+      dishG.rotateX(Math.PI * 0.62);
+      const dishM = inst(dishG, new THREE.MeshStandardMaterial({ color: 0xb9b5a8, roughness: 0.78, metalness: 0.15, side: THREE.DoubleSide }), dishes.length);
       const poleM = inst(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 5), new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.8 }), dishes.length);
       dishes.forEach(([x, y], i) => {
         put(poleM, wx(x) - 0.24, roofY(x, y) + 0.36, wz(y) + 0.18, 1, 1, 1, 0);
-        put(dishM, wx(x) - 0.24, roofY(x, y) + 0.6, wz(y) + 0.18, 1, 1, 1, i * 0.8);
+        put(dishM, wx(x) - 0.24, roofY(x, y) + 0.58, wz(y) + 0.18, 1, 1, 1, i * 0.8);
       });
       dishM.instanceMatrix.needsUpdate = true; poleM.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  // ---- مكيفات مجسّمة بارزة على الواجهات (٣٠٪ من الشبابيك، ٢٫٥–٣٫٥م)
+  {
+    const wallAt = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && W.mat[idx(x, y)] === MAT.WALL;
+    const openAt2 = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && !wallAt(x, y) && W.mat[idx(x, y)] !== MAT.FLOOR && !(W.roof && W.roof[idx(x, y)]);
+    const DIRS2 = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, -Math.PI / 2], [1, 0, Math.PI / 2]];
+    const acs = [];
+    for (let y = 1; y < W.h - 1; y++) for (let x = 1; x < W.w - 1; x++) {
+      if (!wallAt(x, y)) continue;
+      const st = wallStoreys.get(y * W.w + x) || 1;
+      for (const [dx, dy, rot] of DIRS2) {
+        if (!openAt2(x + dx, y + dy)) continue;
+        if (hash(x * 3 + dx, y * 5 + dy) % 10 >= 3) continue;
+        const hgt = 2.5 + (hash(x, y) % 10) * 0.1;
+        if (hgt > st * STOREY - 0.35) continue;
+        acs.push([x, y, dx, dy, rot, hgt]);
+      }
+    }
+    if (acs.length) {
+      const acM = new THREE.MeshStandardMaterial({ color: 0xc7c2b4, roughness: 0.85 });
+      const im = inst(new THREE.BoxGeometry(0.6, 0.4, 0.3), acM, acs.length);
+      const grM = new THREE.MeshStandardMaterial({ color: 0x3c3c38, roughness: 0.9 });
+      const gr = inst(new THREE.BoxGeometry(0.46, 0.045, 0.02), grM, acs.length);
+      const ppM = new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.85 });
+      const pp = inst(new THREE.CylinderGeometry(0.022, 0.022, 0.5, 5), ppM, acs.length);
+      acs.forEach(([x, y, dx, dy, rot, hgt]) => {
+        const off = 0.55;
+        put(im, wx(x) + dx * off, hgt, wz(y) + dy * off, 1, 1, 1, rot);
+        put(gr, wx(x) + dx * (off + 0.16), hgt + 0.13, wz(y) + dy * (off + 0.16), 1, 1, 1, rot);
+        put(pp, wx(x) + dx * (off + 0.05), hgt - 0.42, wz(y) + dy * (off + 0.05), 1, 1, 1, rot);
+      });
+      im.instanceMatrix.needsUpdate = true; gr.instanceMatrix.needsUpdate = true; pp.instanceMatrix.needsUpdate = true;
+      R._acCount = acs.length;
+    } else R._acCount = 0;
   }
 
   // ---- تفاصيل الوجوه الخارجية: سلالم خارجية + مظلات فوق الأبواب + بلكونات
