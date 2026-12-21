@@ -1183,7 +1183,7 @@ function downUnit(u, from) {
 }
 
 function killUnit(u, from) {
-  u.dead = true; u.corpse = true; u.state = 'dead'; u.down = 0; u.path = null;
+  u.dead = true; u.corpse = true; u.state = 'dead'; u.down = 0; u.path = null; u.deadAt = G.time;
   // تذكرة على القتل (زي الأصل): كل قتيل بياخد تذكرة من فريقه
   if (MODE.id === 'skirmish') {
     MODE.tickets[u.side === 0 ? 0 : 1] -= 1;
@@ -1732,6 +1732,24 @@ function explode(x, y, r, dmg) {
   for (let i = 0; i < 16; i++) G.parts.push({ t: 'smoke', x: x + rnd(-0.7, 0.7), y: y + rnd(-0.7, 0.7), life: rnd(1.8, 3.4), max: 3.4, s: rnd(0.55, 1.5) });
   G.parts.push({ t: 'flash', x, y, life: 0.18, max: 0.18 });
   G.parts.push({ t: 'boom', x, y, life: 0.5, max: 0.5 });
+  // تدمير أكياس الرمل القريبة من الانفجار
+  if (r >= 2.2 && R && R.bagInst && R.bagIdx) {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    let hit = 0;
+    for (const [key, ab] of R.bagIdx) {
+      const tx = key % W.w, ty = (key - tx) / W.w;
+      if (dist(tx + 0.5, ty + 0.5, x, y) > r * 0.9) continue;
+      for (let i = ab[0]; i <= ab[1]; i++) R.bagInst.setMatrixAt(i, zero);
+      R.bagIdx.delete(key);
+      const k = idx(tx, ty);
+      W.mat[k] = MAT.RUBBLE;
+      if (W.cover) W.cover[k] = 0;
+      if (W.block) W.block[k] = 0;
+      for (let i = 0; i < 3; i++) G.parts.push({ t: 'smoke', x: tx + 0.5 + rnd(-0.5, 0.5), y: ty + 0.5 + rnd(-0.5, 0.5), life: rnd(0.7, 1.6), max: 1.6, s: rnd(0.3, 0.7) });
+      hit++;
+    }
+    if (hit) R.bagInst.instanceMatrix.needsUpdate = true;
+  }
   for (const u of G.units) {
     if (u.dead) continue;
     const d = dist(u.x, u.y, x, y);
@@ -2538,22 +2556,25 @@ R.buildTerrain = function () {
 
   // حلقة كثبان حوالين الخريطة عشان الحد يبقى طبيعي مش خط مستقيم
   {
-    const duneMat = new THREE.MeshStandardMaterial({ color: 0xc2ab7c, roughness: 1, metalness: 0, flatShading: true });
-    const duneGeo = new THREE.ConeGeometry(1, 1, 7, 1);
-    const dunes = new THREE.InstancedMesh(duneGeo, duneMat, 460);
+    const duneN = this.makeSandNormal();
+    duneN.wrapS = duneN.wrapT = THREE.RepeatWrapping;
+    duneN.repeat.set(3, 3);
+    const duneMat = new THREE.MeshStandardMaterial({ color: 0xa89a78, roughness: 1, metalness: 0, normalMap: duneN, normalScale: new THREE.Vector2(0.7, 0.7) });
+    const duneGeo = new THREE.ConeGeometry(1, 1, 26, 4);
+    const dunes = new THREE.InstancedMesh(duneGeo, duneMat, 320);
     dunes.receiveShadow = true;
     const dd = new THREE.Object3D();
     let dn = 0;
     for (let ring = -1; ring < 4; ring++) {
       const R0 = ring < 0 ? Math.max(W.w, W.h) * 0.505 : Math.max(W.w, W.h) * (0.70 + ring * 0.14);
-      const cnt = ring < 0 ? 120 : 90 - ring * 12;
-      for (let i = 0; i < cnt && dn < 460; i++) {
+      const cnt = ring < 0 ? 84 : 64 - ring * 10;
+      for (let i = 0; i < cnt && dn < 320; i++) {
         const a = (i / cnt) * Math.PI * 2 + (hash(i + ring, 3) % 100) / 100 * 0.14;
         const rr = R0 + (hash(i + 7, ring + 2) % 100) / 100 * 9;
-        const sx = (ring < 0 ? 1.6 : 2.2) + (hash(i + 3, ring + 1) % 100) / 100 * 5.2;
-        const sy = (ring < 0 ? 0.35 : 0.55) + (hash(i + 11, ring + 5) % 100) / 100 * 1.5;
-        const sz = (ring < 0 ? 1.5 : 2.0) + (hash(i + 5, ring + 7) % 100) / 100 * 5.0;
-        dd.position.set(Math.cos(a) * rr, -0.35 + sy * 0.32, Math.sin(a) * rr);
+        const sx = (ring < 0 ? 1.4 : 2.6) + (hash(i + 3, ring + 1) % 100) / 100 * 5.0;
+        const sy = (ring < 0 ? 0.16 : 0.26) + (hash(i + 11, ring + 5) % 100) / 100 * 0.62;
+        const sz = (ring < 0 ? 1.3 : 2.4) + (hash(i + 5, ring + 7) % 100) / 100 * 4.6;
+        dd.position.set(Math.cos(a) * rr, -0.22 + sy * 0.34, Math.sin(a) * rr);
         dd.scale.set(sx, sy, sz);
         dd.rotation.set(0, (hash(i, ring + 9) % 100) / 100 * Math.PI, 0);
         dd.updateMatrix();
@@ -2863,7 +2884,9 @@ R.buildTerrain = function () {
     const bgeo = new THREE.SphereGeometry(0.5, 7, 5);
     const bmat = new THREE.MeshStandardMaterial({ map: this.makeSandbagTexture(), roughness: 0.95 });
     const im = inst(bgeo, bmat, bags.length * 6);
+    const bagIdx = new Map();
     bags.forEach(([x, y]) => {
+      const i0 = im.count;
       const rot = (hash(x, y) % 4) * 0.12;
       for (let row = 0; row < 2; row++) {
         for (let k = 0; k < 2; k++) {
@@ -2875,9 +2898,11 @@ R.buildTerrain = function () {
       for (let k = 0; k < 2; k++) {
         put(im, wx(x) + (k - 0.5) * 0.36, 0.34, wz(y) + 0.04, 0.5, 0.22, 0.44, rot + 0.35, 0xd2c09b);
       }
+      bagIdx.set(y * W.w + x, [i0, im.count - 1]);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    this.bagInst = im; this.bagIdx = bagIdx;
   }
 
   // ---- نخيل: جذع مايل + سعف + شجيرات
@@ -3731,9 +3756,16 @@ R.drawSoldiersInst = function () {
     rot.makeRotationY(-(u.faceVis !== undefined ? u.faceVis : (u.facing || 0)));
     base.makeTranslation(px, 0, pz).multiply(rot);
     const downed = (u.down > 0) || u.corpse;
-    if (downed) {
+    if (u.corpse) {
+      // سقوط متدرّج: الجندي بيميل للأمام على وشه في نص ثانية
+      const ft = Math.min(1, (G.time - (u.deadAt === undefined ? G.time - 1 : u.deadAt)) / 0.5);
+      const e = 1 - Math.pow(1 - ft, 3);
+      base.multiply(swing.makeRotationX(-Math.PI / 2 * 0.94 * e));
+      base.multiply(tmp.makeRotationZ(0.2 * e));
+      base.setPosition(px, 0.12 + 0.09 * (1 - e), pz);
+    } else if (downed) {
       base.multiply(swing.makeRotationZ(Math.PI / 2));
-      base.setPosition(px, u.corpse ? 0.1 : 0.12, pz);
+      base.setPosition(px, 0.12, pz);
     } else if (u.hitFlash > 0) {
       base.setPosition(px, Math.sin(G.time * 60) * 0.02, pz);
     }
