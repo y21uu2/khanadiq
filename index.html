@@ -4228,7 +4228,8 @@ R.buildSoldiersInst = function () {
 
   const mk = (geo, mat) => {
     const im = new THREE.InstancedMesh(geo, mat, cap);
-    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    // الجنود بيرموا ظل بس مايستقبلوش ظل: الظل الذاتي على الأجزاء الرقيقة كان بيخليهم سود
+    im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.scene.add(im);
     return im;
