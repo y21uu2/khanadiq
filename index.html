@@ -2297,6 +2297,11 @@ function initMode(id) {
 }
 
 /* ---------- نص الهدف في الواجهة ---------- */
+function ticketsNow() {
+  const t = (MODE.tickets || [0, 0]);
+  return [Math.max(0, Math.ceil(t[0])), Math.max(0, Math.ceil(t[1]))];
+}
+
 function modeHUD() {
   const alive = G.units.filter(u => u.side === 0 && !u.dead).length;
   const enemy = G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered).length;
@@ -2305,7 +2310,8 @@ function modeHUD() {
       const mine = W.zones.filter(z => z.owner === 0).length;
       const theirs0 = W.zones.filter(z => z.owner === 1).length;
       const free0 = W.zones.length - mine - theirs0;
-      return { t: 'نقاط السيطرة', v: `إحنا ${ar(mine)} من ${ar(W.zones.length)} · العدو ${ar(theirs0)}${free0 > 0 ? ` · محايدة ${ar(free0)}` : ''}`, s: `تذاكرنا ${ar(Math.ceil(MODE.tickets[0]))} · تذاكرهم ${ar(Math.ceil(MODE.tickets[1]))}` };
+      const tkv = ticketsNow();
+      return { t: 'نقاط السيطرة', v: `إحنا ${ar(mine)} من ${ar(W.zones.length)} · العدو ${ar(theirs0)}${free0 > 0 ? ` · محايدة ${ar(free0)}` : ''}`, s: `تذاكرنا ${ar(tkv[0])} · تذاكرهم ${ar(tkv[1])}` };
     }
     case 'frontlines': {
       const mine = W.zones.filter(z => z.owner === 0).length;
@@ -3320,10 +3326,12 @@ R.buildTerrain = function () {
     this.aidTex = t;
   }
   W.aids.forEach(a => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35),
-      new THREE.MeshStandardMaterial({ map: this.aidTex, transparent: true, roughness: 0.95, depthWrite: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1),
+      new THREE.MeshStandardMaterial({ map: this.aidTex, transparent: true, opacity: 0.72, alphaTest: 0.42,
+        roughness: 0.95, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
     m.position.set(wx(a.x), 0.035, wz(a.y));
+    m.renderOrder = 2;
     m.receiveShadow = false;
     g.add(m);
   });
@@ -4842,7 +4850,7 @@ function updateHUD(dt) {
   const hh = Math.floor(((G.dayT || 0) * 24 + 6) % 24), mm = Math.floor((((G.dayT || 0) * 24 + 6) % 1) * 60);
   const wIcon = (G.storm || 0) > 0.35 ? 'عاصفة' : 'صافي';
   const rate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
-  const tk2 = MODE.tickets || [0, 0];
+  const tk2 = ticketsNow();
   const mp = Math.floor(G.manpower || 0), mcap = Math.round(G.manCap || 0);
   const num = v => ar(v);
   const dec = v => String(Number(v).toFixed(1)).replace(/[0-9]/g, d => AR_D[+d]).replace('.', '٫');
@@ -4853,7 +4861,7 @@ function updateHUD(dt) {
     `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
       `${lowS ? `<s>+${dec(rate)}/ث</s>` : ''}</span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)}</s></span>` +
-    `<span class="sl"><i>تذاكر</i><b class="us">${num(Math.round(tk2[0]))}</b><s class="them">/ ${num(Math.round(tk2[1]))}</s></span>`;
+    `<span class="sl"><i>تذاكر</i><b class="us">${num(tk2[0])}</b><s class="them">/ ${num(tk2[1])}</s></span>`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
