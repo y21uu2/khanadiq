@@ -2755,16 +2755,21 @@ R.makeGroundTexture = function () {
   const x = c.getContext('2d');
   const r = texRand(20261221);
   const cols = {
-    [MAT.SAND]: '#b6a074', [MAT.DIRT]: '#a08a5e', [MAT.GRASS]: '#7c7f4e',
-    [MAT.ROAD]: '#5b574d', [MAT.RUBBLE]: '#8d8478', [MAT.FLOOR]: '#968b7d',
-    [MAT.WALL]: '#8e8271', [MAT.SANDBAG]: '#a4916a', [MAT.TRENCH]: '#453f31',
-    [MAT.CRATER]: '#6f6654', [MAT.ROCK]: '#8a8274'
+    [MAT.SAND]: '#b6a074', [MAT.DIRT]: '#b29b72', [MAT.GRASS]: '#a89a70',
+    [MAT.ROAD]: '#5b574d', [MAT.RUBBLE]: '#a2947f', [MAT.FLOOR]: '#9d9284',
+    [MAT.WALL]: '#8e8271', [MAT.SANDBAG]: '#a4916a', [MAT.TRENCH]: '#4b4436',
+    [MAT.CRATER]: '#8b8069', [MAT.ROCK]: '#8a8274'
   };
+  // نبني البلاطات بدقة صغيرة وبعدين نكبّرها بنعومة عشان الحدود بين البلاطات تختفي
+  const baseC = texCanvas(W.w * 4, W.h * 4);
+  const bx = baseC.getContext('2d');
   for (let y = 0; y < W.h; y++) for (let xx = 0; xx < W.w; xx++) {
     const m = W.mat[idx(xx, y)];
-    x.fillStyle = cols[m] || '#b6a074';
-    x.fillRect(xx * S, y * S, S, S);
+    bx.fillStyle = cols[m] || '#b6a074';
+    bx.fillRect(xx * 4, y * 4, 4, 4);
   }
+  x.imageSmoothingEnabled = true;
+  x.drawImage(baseC, 0, 0, W.w * S, W.h * S);
   // حصى ونقط على كل الأرض
   for (let i = 0; i < W.w * W.h * 7; i++) {
     const px = r() * W.w * S, py = r() * W.h * S;
@@ -2821,7 +2826,7 @@ R.makeGroundTexture = function () {
     }
   }
   // تفاوت لون الرمل: بقع أغمق وأفتح + حبيبات
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 520; i++) {
     const bx = r() * W.w * S, by = r() * W.h * S, br = (6 + r() * 34);
     const dark = r() > 0.45;
     const grd = x.createRadialGradient(bx, by, 0, bx, by, br);
