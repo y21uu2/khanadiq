@@ -295,7 +295,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
 const G = {
   mode: 'skirmish', fac: 0, diff: 1, seed: 1,
   running: false, paused: false, over: false, speed: 1,
-  time: 0, units: [], bullets: [], parts: [], marks: [], decals: [],
+  time: 0, units: [], bullets: [], parts: [], marks: [], decals: [], waveArrows: [],
   sel: new Set(), cam: { x: 0, y: 0, z: 1, vx: 0, vy: 0 },
   fps: 60, frameMs: 16, quality: 2, qualityLock: false,
   lens: false, lensData: null, lensT: 0,
@@ -1025,6 +1025,12 @@ function downUnit(u, from) {
 
 function killUnit(u, from) {
   u.dead = true; u.corpse = true; u.state = 'dead'; u.down = 0; u.path = null;
+  // تذكرة على القتل (زي الأصل): كل قتيل بياخد تذكرة من فريقه
+  if (MODE.id === 'skirmish') {
+    MODE.tickets[u.side === 0 ? 0 : 1] -= 1;
+    if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت');
+    else if (MODE.tickets[1] <= 0) endGame(true, 'تذاكر العدو خلصت');
+  }
   if (u.vehicle) {
     W.decor.push({ t: 'wreck', x: Math.floor(u.x), y: Math.floor(u.y) });
     explode(u.x, u.y, 2.6, 40);
@@ -1849,7 +1855,13 @@ function updateMode(dt) {
     if (MODE.t > MODE.nextWave && MODE.wave < 3) {
       MODE.wave++;
       MODE.nextWave = MODE.t + 45;
-      spawnWave(MODE.wave);
+      const lane = waveLane(MODE.wave);
+      spawnWave(MODE.wave, lane.x, lane.y);
+      G.waveArrows.push({ x: lane.x, y: lane.y, tx: lane.tx, ty: lane.ty, life: 16, max: 16 });
+    }
+    for (let i = G.waveArrows.length - 1; i >= 0; i--) {
+      G.waveArrows[i].life -= dt;
+      if (G.waveArrows[i].life <= 0) G.waveArrows.splice(i, 1);
     }
     if (MODE.wave >= 3 && MODE.t > MODE.nextWave) {
       endGame(true, 'صمدت قدام الموجات التلاتة');
@@ -1915,12 +1927,23 @@ function reinforce(side) {
   }
 }
 
-function spawnWave(n) {
-  const s = W.spawn[1];
+function waveLane(n) {
+  const cx = Math.floor(W.w / 2), cy = Math.floor(W.h / 2);
+  const lanes = [
+    { x: 4, y: cy, tx: cx, ty: cy },
+    { x: W.w - 5, y: cy, tx: cx, ty: cy },
+    { x: cx, y: 4, tx: cx, ty: cy },
+    { x: cx, y: W.h - 5, tx: cx, ty: cy }
+  ];
+  return lanes[(n - 1) % 4];
+}
+
+function spawnWave(n, sx, sy) {
+  const s = (sx === undefined) ? W.spawn[1] : { x: sx, y: sy };
   const mul = DIFF[G.diff].enemyMul;
   const count = Math.round((4 + n * 3) * mul);
   const comp = n === 3 ? ['rifle', 'rifle', 'mg', 'mg', 'medic', 'marks', 'eng'] : ['rifle', 'rifle', 'rifle', 'mg', 'medic'];
-  const squad = spawnSquad(1, G.enemyFac, s.x - rnd(0, 2), s.y + rnd(-4, 4), count, comp);
+  const squad = spawnSquad(1, G.enemyFac, s.x + rnd(-2, 2), s.y + rnd(-3, 3), count, comp);
   squad.forEach(u => { u.xp = n * 40; u.rank = rankOf(u); });
   if (AI.squads.length) AI.squads[0].units.push(...squad);
   AI.assign();
@@ -3708,6 +3731,32 @@ R.drawOverlay = function () {
   if (!c) return;
   c.clearRect(0, 0, this.vw, this.vh);
 
+  // سهام اتجاه الموجات (وضع الدفاع)
+  if (G.waveArrows && G.waveArrows.length) {
+    for (const a of G.waveArrows) {
+      const p0 = this.project(a.x, a.y), p1 = this.project(a.tx, a.ty);
+      if (!p0 || !p1) continue;
+      const pulse = 0.6 + 0.3 * Math.sin(G.time * 5);
+      const fade = Math.min(1, a.life / 1.2);
+      const dx = p1.x - p0.x, dy = p1.y - p0.y, L = Math.hypot(dx, dy) || 1;
+      const ux = dx / L, uy = dy / L;
+      const x0 = p0.x + ux * 14, y0 = p0.y + uy * 14;
+      const ex = p0.x + ux * L * 0.62, ey = p0.y + uy * L * 0.62;
+      const head = Math.max(16, this.vw * 0.024);
+      c.save();
+      c.globalAlpha = pulse * fade;
+      c.strokeStyle = '#d8391f'; c.fillStyle = '#d8391f';
+      c.lineWidth = Math.max(7, this.vw * 0.010); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(ex, ey); c.stroke();
+      c.beginPath();
+      c.moveTo(ex + ux * head, ey + uy * head);
+      c.lineTo(ex - uy * head * 0.6, ey + ux * head * 0.6);
+      c.lineTo(ex + uy * head * 0.6, ey - ux * head * 0.6);
+      c.closePath(); c.fill();
+      c.restore();
+    }
+  }
+
   // العدسة
   if (G.lens && G.lensData) {
     const d = G.lensData;
@@ -4132,7 +4181,7 @@ function startGame(mode, fac, diff) {
   G.enemyFac = (fac + 1 + (Math.random() < 0.5 ? 0 : 1)) % 3;
   if (G.enemyFac === fac) G.enemyFac = (fac + 1) % 3;
   G.seed = Math.floor(Math.random() * 99999);
-  G.units = []; G.bullets = []; G.parts = []; G.decals = []; G.marks = [];
+  G.units = []; G.bullets = []; G.parts = []; G.decals = []; G.marks = []; G.waveArrows = [];
   SMOKE.length = 0;
   G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
