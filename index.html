@@ -3171,9 +3171,13 @@ R.buildTerrain = function () {
 
   // ---- أكياس رمل: صفين + صف فوق
   if (bags.length) {
-    const bgeo = new THREE.BoxGeometry(1, 1, 1);
+    const bgeo = new THREE.CapsuleGeometry(0.17, 0.34, 3, 6);
+    bgeo.rotateZ(Math.PI / 2);
+    bgeo.scale(1, 0.7, 1);
     const bmat = new THREE.MeshStandardMaterial({ map: this.makeSandbagTexture(), roughness: 0.95 });
-    const im = inst(bgeo, bmat, bags.length * 7);
+    const im = inst(bgeo, bmat, bags.length * 6);
+    // شبكة الخط الداكن بين الصفوف
+    const seamIm = inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x4a4232, roughness: 1 }), bags.length);
     const bagIdx = new Map();
     bags.forEach(([x, y]) => {
       const i0 = im.count;
@@ -3184,19 +3188,21 @@ R.buildTerrain = function () {
           const ox = (k - 0.5) * 0.42 + (row ? 0.21 : 0) + (row ? -0.1 : -0.1);
           const oz = (row - 0.5) * 0.42;
           const jit = ((hash(x + k * 3, y + row * 5) % 11) - 5) * 0.019;
-          put(im, wx(x) + ox * 0.95, 0.085 + row * 0.115, wz(y) + oz * 0.95, 0.5, 0.17, 0.44, rot + (k * 0.2) + jit, [0xcdb995, 0xc2ae8b, 0xd6c39f][(k + row) % 3]);
+          // الكيس متدفون ~٣٠٪ في الأرض، الكبسولة ممددة أفقي
+          put(im, wx(x) + ox * 0.95, 0.068 + row * 0.115, wz(y) + oz * 0.95, 0.78, 0.9, 0.92, rot + (k * 0.2) + jit, [0xcdb995, 0xc2ae8b, 0xd6c39f][(k + row) % 3]);
         }
       }
-      // خط داكن بين الصفين
-      put(im, wx(x), 0.163, wz(y), 0.94, 0.022, 0.9, rot, 0x6b5f45);
+      // خط داكن بين الصفين (mesh مستقل رفيع)
+      put(seamIm, wx(x), 0.148, wz(y), 0.9, 0.016, 0.86, rot, 0x4a4232);
       for (let k = 0; k < 2; k++) {
         const jit = ((hash(x + k * 7, y + 9) % 11) - 5) * 0.019;
-        put(im, wx(x) + (k - 0.5) * 0.36, 0.3, wz(y) + 0.04, 0.5, 0.17, 0.44, rot + 0.35 + jit, 0xc6b28e);
+        put(im, wx(x) + (k - 0.5) * 0.36, 0.27, wz(y) + 0.04, 0.78, 0.9, 0.92, rot + 0.35 + jit, 0xc6b28e);
       }
       bagIdx.set(y * W.w + x, [i0, im.count - 1]);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    seamIm.instanceMatrix.needsUpdate = true;
     this.bagInst = im; this.bagIdx = bagIdx;
   }
 
@@ -3255,7 +3261,25 @@ R.buildTerrain = function () {
   const palms = W.decor.filter(d => d.t === 'palm');
   if (palms.length) {
     const trunkG = new THREE.CylinderGeometry(0.055, 0.115, 1, 6);
-    const trunkM = new THREE.MeshStandardMaterial({ color: 0x7a6444, roughness: 1 });
+    const trunkM = new THREE.MeshStandardMaterial({ map: (() => {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 128;
+      const q = c.getContext('2d');
+      q.fillStyle = '#7a6444'; q.fillRect(0, 0, 32, 128);
+      // حلقات لحاء غامقة خفيفة (تباين واطي)
+      for (let i = 0; i < 9; i++) {
+        const y = 6 + i * 13 + ((i * 37) % 5);
+        q.strokeStyle = 'rgba(74,58,38,' + (0.16 + (i % 3) * 0.05).toFixed(2) + ')';
+        q.lineWidth = 1.6 + (i % 2);
+        q.beginPath(); q.moveTo(0, y); q.quadraticCurveTo(16, y + 2.2, 32, y - 1); q.stroke();
+      }
+      // تفتيح بسيط في الأسفل
+      const gr = q.createLinearGradient(0, 128, 0, 74);
+      gr.addColorStop(0, 'rgba(154,132,96,.30)'); gr.addColorStop(1, 'rgba(154,132,96,0)');
+      q.fillStyle = gr; q.fillRect(0, 0, 32, 128);
+      const t2 = new THREE.CanvasTexture(c);
+      t2.colorSpace = THREE.SRGBColorSpace;
+      return t2;
+    })(), roughness: 1 });
     const tim = inst(trunkG, trunkM, palms.length);
     const crownM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
     const cims = [0, 1, 2].map(k => { const im = inst(makePalmCrown(k * 977 + 13), crownM, palms.length); im.receiveShadow = false; return im; });
@@ -3618,15 +3642,7 @@ R.makeGroundTexture = function () {
         for (let k = 0; k < 4; k++) { px += (r() - 0.5) * 14; py += (r() - 0.5) * 14; x.lineTo(px, py); }
         x.stroke();
       }
-      if (r() < 0.12) {
-        // حفرة
-        const rx = 3 + r() * 6, ry = 2 + r() * 4;
-        const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rx);
-        gr.addColorStop(0, 'rgba(18,15,10,.75)'); gr.addColorStop(0.7, 'rgba(30,26,18,.4)'); gr.addColorStop(1, 'rgba(30,26,18,0)');
-        x.fillStyle = gr; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 6.283); x.fill();
-        x.strokeStyle = 'rgba(210,200,175,.22)'; x.lineWidth = 1;
-        x.beginPath(); x.ellipse(cx, cy - 1, rx, ry, 0, 0, 3.14); x.stroke();
-      }
+      // (اتشالت) الحفر كانت بتترسم على الأسفلت — الحفر على رمل بس
       if (r() < 0.08) {
         x.fillStyle = 'rgba(226,216,186,.5)';
         x.fillRect(cx - 4, cy - 1, 8, 1.6);
