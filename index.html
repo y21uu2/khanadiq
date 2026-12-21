@@ -221,6 +221,7 @@
         <button class="ob" data-o="mortar"><span class="g">⌁</span>هاون</button>
         <button class="ob" data-o="arty"><span class="g">⌖</span>مدفعية</button>
         <button class="ob" data-o="rocket"><span class="g">⇉</span>راد</button>
+        <button class="ob" data-o="airstrike"><span class="g">✈</span>ضربة جوية</button>
         <button class="ob" data-o="lens"><span class="g">◉</span>عدسة</button>
         <button class="ob" data-o="pause"><span class="g">❚❚</span>إيقاف</button>
       </div>
@@ -438,7 +439,8 @@ const ORDERS = {
 const FIRE = {
   mortar: { key: 'mortar', name: 'هاون', cost: 120, prep: 8, rounds: 4, spread: 2.6, radius: 1.8, dmg: 46, gap: 1.3, fall: 0.9 },
   arty:   { key: 'arty', name: 'مدفعية', cost: 420, prep: 18, rounds: 6, spread: 4.2, radius: 2.7, dmg: 74, gap: 1.9, fall: 1.5 },
-  rocket: { key: 'rocket', name: 'راد', cost: 900, prep: 26, rounds: 14, spread: 5.5, radius: 2.3, dmg: 58, gap: 0.32, fall: 1.8 }
+  rocket: { key: 'rocket', name: 'راد', cost: 900, prep: 26, rounds: 14, spread: 5.5, radius: 2.3, dmg: 58, gap: 0.32, fall: 1.8 },
+  airstrike: { key: 'airstrike', name: 'ضربة جوية', cost: 2000, prep: 22, rounds: 10, spread: 0, radius: 3.0, dmg: 95, gap: 0.45, fall: 1.1, lane: 16, jet: true }
 };
 
 const BUILD = {
@@ -1833,10 +1835,11 @@ function updateMode(dt) {
     updateZones(dt);
     const mine = W.zones.filter(z => z.owner === 0).length;
     const theirs = W.zones.filter(z => z.owner === 1).length;
-    if (mine > theirs) MODE.tickets[1] -= dt * 2.2 * (mine - theirs);
-    if (theirs > mine) MODE.tickets[0] -= dt * 2.2 * (theirs - mine);
-    if (mine === 3) MODE.tickets[1] -= dt * 1.5;
-    if (theirs === 3) MODE.tickets[0] -= dt * 1.5;
+    // نزيف الأصل: 150 تذكرة تخلص في 30 دقيقة (1800 ث) لو ماسك كل الأعلام
+    const flagN = Math.max(1, W.zones.length);
+    const bleedRate = (150 / 1800) / flagN;
+    if (mine > theirs) MODE.tickets[1] -= dt * bleedRate * (mine - theirs);
+    if (theirs > mine) MODE.tickets[0] -= dt * bleedRate * (theirs - mine);
     if (MODE.tickets[1] <= 0) endGame(true, 'العدو خسر تذاكره — النقاط كانت معانا');
     else if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت — العدو مسك النقاط');
     else checkElimination();
@@ -3615,6 +3618,13 @@ R.drawEffects3D = function (dt) {
       norm(p.x - 0.26, p.y + 0.2, 1.2 + rise, (p.s || 1) * 1.5, 0x9b9486, k * 0.45, r0 + 3.3);
     } else if (p.t === 'dust') {
       norm(p.x, p.y, 0.3, (p.s || 1) * 1.6, 0xc0ae8c, k * 0.5);
+    } else if (p.t === 'jet') {
+      const kk = 1 - k;
+      const d = (kk - 0.5) * p.len;
+      const jx = p.x + Math.cos(p.angle) * d, jy = p.y + Math.sin(p.angle) * d;
+      add(jx, jy, 7.6, 2.2, 0xdfe8ff, 0.95);
+      add(jx - Math.cos(p.angle) * 1.1, jy - Math.sin(p.angle) * 1.1, 7.4, 1.3, 0x9fc4ff, 0.7);
+      norm(jx - Math.cos(p.angle) * 2.4, jy - Math.sin(p.angle) * 2.4, 7.2, 1.6, 0x9a9385, 0.3);
     } else if (p.t === 'shell') {
       const h = k;
       add(p.x, p.y, 0.35 + h * 9.5, 1.15, 0xffd9a0, 0.9 * (1 - h * 0.45));
@@ -4105,12 +4115,14 @@ function callFire(type, x, y) {
   const f = FIRE[type];
   if (!f) return;
   if (G.supply < f.cost) { hint('الإمداد مش كفاية — ' + f.name + ' محتاج ' + ar(f.cost), 2400); return; }
+  if (f.jet && G.missions.some(m => FIRE[m.type].jet && m.side === 0)) { hint('فيه طائرة في الهوا بالفعل — استنى ترجع', 2400); return; }
   if (G.missions.some(m => m.type === type && m.side === 0)) { hint(f.name + ' شغالة بالفعل — استنى تخلص', 2200); return; }
   G.supply -= f.cost;
-  G.missions.push({ type, x, y, t: f.prep, i: 0, fireT: 0, side: 0, angle: Math.random() * Math.PI * 2 });
+  const ang = Math.random() * Math.PI * 2;
+  G.missions.push({ type, x, y, t: f.prep, i: 0, fireT: 0, side: 0, angle: ang, len: f.lane || 0 });
   addMark(x, y, '#ffb347');
   toast(f.name + ': التحضير ' + ar(f.prep) + ' ث');
-  ticker(f.name + ' في الطريق — ' + ar(f.rounds) + ' قذيفة');
+  ticker(f.name + ' في الطريق — ' + ar(f.rounds) + ' قذائف');
 }
 
 function updateMissions(dt) {
@@ -4119,12 +4131,23 @@ function updateMissions(dt) {
     const f = FIRE[m.type];
     m.t -= dt;
     if (m.t > 0) continue;
-    if (!m.started) { m.started = true; toast(f.name + ': ضرب!'); }
+    if (!m.started) {
+      m.started = true;
+      toast(f.name + ': ضرب!');
+      if (f.jet) G.parts.push({ t: 'jet', x: m.x, y: m.y, angle: m.angle, len: f.lane, life: f.rounds * f.gap + 0.7, max: f.rounds * f.gap + 0.7 });
+    }
     m.fireT -= dt;
     if (m.fireT > 0) continue;
     m.fireT = f.gap;
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * f.spread;
-    const px = m.x + Math.cos(a) * r, py = m.y + Math.sin(a) * r;
+    let px, py;
+    if (f.lane) {
+      const t0 = (m.i / Math.max(1, f.rounds - 1) - 0.5) * f.lane;
+      px = m.x + Math.cos(m.angle) * t0;
+      py = m.y + Math.sin(m.angle) * t0;
+    } else {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * f.spread;
+      px = m.x + Math.cos(a) * r; py = m.y + Math.sin(a) * r;
+    }
     G.parts.push({ t: 'shell', x: px, y: py, life: f.fall, max: f.fall, radius: f.radius, dmg: f.dmg });
     m.i++;
     if (m.i >= f.rounds) G.missions.splice(i, 1);
