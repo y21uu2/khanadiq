@@ -2850,7 +2850,9 @@ function makeSoldierMesh(u) {
   // جسم + سترة + جيوب + شنطة: قطعتين
   const body = new THREE.Mesh(mergeBoxes([
     { w: 0.27, h: 0.33, d: 0.17, y: 0.62 },
-    { w: 0.29, h: 0.19, d: 0.2, y: 0.63 }
+    { w: 0.29, h: 0.19, d: 0.2, y: 0.63 },
+    { w: 0.075, h: 0.28, d: 0.08, x: 0.17, y: 0.6, z: 0.06, rx: -0.9 },
+    { w: 0.075, h: 0.26, d: 0.08, x: -0.15, y: 0.6, z: 0.1, rx: -1.15 }
   ]), camoM);
   body.castShadow = true; body.receiveShadow = true;
   g.add(body);
@@ -2864,12 +2866,6 @@ function makeSoldierMesh(u) {
   gear.castShadow = true;
   g.add(gear);
   // دراعات
-  const armR = new THREE.Mesh(mergeBoxes([{ w: 0.075, h: 0.28, d: 0.08 }]), camoM);
-  armR.position.set(0.17, 0.6, 0.06); armR.rotation.x = -0.9; armR.castShadow = true;
-  g.add(armR);
-  const armL = new THREE.Mesh(mergeBoxes([{ w: 0.075, h: 0.26, d: 0.08 }]), camoM);
-  armL.position.set(-0.15, 0.6, 0.1); armL.rotation.x = -1.15; armL.castShadow = true;
-  g.add(armL);
   // رأس
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), skinM);
   head.position.y = 0.845; head.castShadow = true;
@@ -2902,7 +2898,7 @@ function makeSoldierMesh(u) {
     cross.position.set(0, 0.63, 0.16);
     g.add(cross);
   }
-  g.userData = { legs, rifle, head, helmet, torso: body, armR, armL };
+  g.userData = { legs, rifle, head, helmet, torso: body };
   return g;
 }
 
