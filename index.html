@@ -109,15 +109,23 @@
   #objPanel .t{color:var(--accent2);font-size:10px;letter-spacing:.5px}
   #objPanel .v{font-weight:700;font-size:12.5px;margin-top:1px}
   #objPanel .s{color:var(--dim);font-size:10px;margin-top:1px}
-  #statLine{position:absolute;top:calc(106px + var(--safe-t));left:calc(6px + var(--safe-l));display:flex;gap:5px;
-    flex-wrap:wrap;max-width:calc(100% - 12px);font-variant-numeric:tabular-nums}
-  #statLine .sl{display:flex;align-items:baseline;gap:3px;background:rgba(10,13,8,.74);
-    border:1px solid rgba(214,182,120,.22);border-radius:7px;padding:2px 7px;font-size:10.5px;line-height:1.5}
-  #statLine .sl i{font-style:normal;color:#8b8570;font-size:9.5px}
-  #statLine .sl b{color:#e8dcc0;font-size:11.5px}
-  #statLine .sl s{text-decoration:none;color:#8d7c58;font-size:9.5px}
+  #statLine{position:absolute;top:calc(104px + var(--safe-t));left:calc(6px + var(--safe-l));display:flex;gap:6px;
+    max-width:calc(100% - 12px);font-variant-numeric:tabular-nums}
+  #statLine .sl{display:flex;align-items:baseline;gap:4px;background:rgba(10,13,8,.8);
+    border:1px solid rgba(214,182,120,.28);border-radius:9px;padding:4px 10px;line-height:1.25}
+  #statLine .sl i{font-style:normal;color:#9d9070;font-size:11.5px}
+  #statLine .sl b{color:#f0e6cd;font-size:17px;font-weight:700}
+  #statLine .sl s{text-decoration:none;color:#9d8a62;font-size:11px}
   #statLine .sl.low b{color:#e0705a}
-  @media (max-width:760px){ #statLine{gap:4px} #statLine .sl{padding:1px 5px;font-size:10px} }
+  #statLine .sl.rate{border-color:rgba(224,112,90,.5)}
+  #clock{position:absolute;top:calc(84px + var(--safe-t));left:calc(8px + var(--safe-l));
+    font-size:10px;color:#9d9070;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+  @media (max-width:760px){
+    #statLine{gap:5px;top:calc(100px + var(--safe-t))}
+    #statLine .sl{padding:5px 11px;border-radius:10px}
+    #statLine .sl i{font-size:12px} #statLine .sl b{font-size:18px} #statLine .sl s{font-size:11.5px}
+    #clock{font-size:10.5px}
+  }
   #ticker{position:absolute;top:calc(6px + var(--safe-t));left:50%;transform:translateX(-50%);
     font-size:11.5px;color:#ffe4bd;background:rgba(16,11,6,.94);padding:5px 14px;border-radius:999px;
     border:1px solid rgba(214,178,110,.55);box-shadow:0 2px 12px rgba(0,0,0,.55);
@@ -242,6 +250,7 @@
 
   <div id="hud" class="hidden">
     <div id="miniWrap" class="pe"><canvas id="mini" width="236" height="236"></canvas></div>
+    <div id="clock" class="pe"></div>
     <div id="statLine" class="pe">—</div>
     <div id="objPanel">
       <div class="t" id="objTitle">المهمة</div>
@@ -4755,11 +4764,14 @@ function updateHUD(dt) {
   const mp = Math.floor(G.manpower || 0), mcap = Math.round(G.manCap || 0);
   const num = v => ar(v);
   const dec = v => String(Number(v).toFixed(1)).replace(/[0-9]/g, d => AR_D[+d]).replace('.', '٫');
+  document.getElementById('clock').textContent =
+    `${num(hh)}:${num(String(mm).padStart(2, '0'))} · ${wIcon}`;
+  const lowS = G.supply < 200;
   document.getElementById('statLine').innerHTML =
-    `<span class="sl${G.supply < 150 ? ' low' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b><s>+${dec(rate)}/ث</s></span>` +
+    `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
+      `${lowS ? `<s>+${dec(rate)}/ث</s>` : ''}</span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)}</s></span>` +
-    `<span class="sl"><i>تذاكر</i><b>${num(Math.round(tk2[0]))}</b><s>×${num(Math.round(tk2[1]))}</s></span>` +
-    `<span class="sl"><i>${num(hh)}:${num(String(mm).padStart(2, '0'))}</i><b>${wIcon}</b></span>`;
+    `<span class="sl"><i>تذاكر</i><b>${num(Math.round(tk2[0]))}</b><s>×${num(Math.round(tk2[1]))}</s></span>`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
