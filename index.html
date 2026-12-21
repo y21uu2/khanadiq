@@ -3738,6 +3738,7 @@ R.makeGroundTexture = function () {
       }
       // (اتشالت) الحفر كانت بتترسم على الأسفلت — الحفر على رمل بس
       // خط منتصف الطريق: شرطة كل ٣ بلاطات على اتجاه الشارع
+      const dirH = (xx > 0 && W.mat[idx(xx - 1, y)] === MAT.ROAD) || (xx < W.w - 1 && W.mat[idx(xx + 1, y)] === MAT.ROAD);
       x.fillStyle = 'rgba(226,216,186,.55)';
       if (dirH) { if (xx % 3 === 0) x.fillRect(px, py + S / 2 - 1, S, 2); }
       else { if (y % 3 === 0) x.fillRect(px + S / 2 - 1, py, 2, S); }
