@@ -1862,10 +1862,10 @@ function updateSky(s) {
       0.42 + 0.58 * day,
       0.56 + 0.34 * day,
       1.0 - 0.28 * day);
-    R.hemi.intensity = 0.62 + 0.52 * day;
+    R.hemi.intensity = 0.62 + 1.08 * day;
     if (R.hemi.color) R.hemi.color.setRGB(0.36 + 0.49 * day, 0.44 + 0.38 * day, 0.78 - 0.03 * day);
-    if (R.hemi.groundColor) R.hemi.groundColor.setRGB(0.20 + 0.28 * day, 0.22 + 0.17 * day, 0.34 - 0.18 * day);
-    R.fill.intensity = 0.24 + 0.36 * day;
+    if (R.hemi.groundColor) R.hemi.groundColor.setRGB(0.22 + 0.40 * day, 0.24 + 0.29 * day, 0.34 - 0.12 * day);
+    R.fill.intensity = 0.24 + 0.64 * day;
     const nf = [0.16, 0.19, 0.28], df = [0.78, 0.69, 0.44];
     if (R.scene.fog) {
       const c = R.scene.fog.color;
@@ -2778,6 +2778,13 @@ R.makeWallTexture = function (storeys, withDoor, variant) {
       if (variant === 1) { x.strokeStyle = 'rgba(236,229,210,.95)'; x.lineWidth = 2.4; x.beginPath(); x.moveTo((wl + wr) / 2, wy); x.lineTo((wr + wl) / 2, wy + wh); x.stroke(); }
       // حافة سفلية (سيل) + مكيف أحياناً
       x.fillStyle = 'rgba(226,216,192,.75)'; x.fillRect(wl - 5, wy + wh + 1, (wr - wl) + 10, 3);
+      if (r() < 0.78) {
+        const sg = x.createLinearGradient(0, wy + wh + 3, 0, wy + wh + 3 + wh * 0.9);
+        sg.addColorStop(0, 'rgba(84,70,50,.32)'); sg.addColorStop(0.5, 'rgba(84,70,50,.16)'); sg.addColorStop(1, 'rgba(84,70,50,0)');
+        x.fillStyle = sg;
+        x.fillRect(wl + 2, wy + wh + 3, (wr - wl) * 0.62, wh * 0.9);
+        x.fillRect(wr - 8, wy + wh + 3, 6, wh * 0.6);
+      }
       if (r() < 0.4) {
         const ax = wl + 12, ay = wy + wh + 4, aw = 32, ah = 16;
         // مسندين
@@ -2795,11 +2802,17 @@ R.makeWallTexture = function (storeys, withDoor, variant) {
       }
     }
   }
-  // قاعدة متسخة ورمل متكوم
-  const gr2 = x.createLinearGradient(0, H - 26, 0, H);
-  gr2.addColorStop(0, 'rgba(120,96,62,0)'); gr2.addColorStop(1, 'rgba(140,116,74,.55)');
-  x.fillStyle = gr2; x.fillRect(0, H - 26, 128, 26);
-  x.fillStyle = 'rgba(60,48,32,.5)'; x.fillRect(0, H - 3, 128, 3);
+  // قاعدة متسخة (آخر ٠٫٩م) + رمل متكوم
+  const bh = Math.max(14, Math.round(H * Math.min(0.40, 0.9 / (storeys * 3))));
+  const gr2 = x.createLinearGradient(0, H - bh, 0, H);
+  gr2.addColorStop(0, 'rgba(112,92,60,0)'); gr2.addColorStop(0.55, 'rgba(108,88,58,.30)'); gr2.addColorStop(1, 'rgba(126,102,64,.72)');
+  x.fillStyle = gr2; x.fillRect(0, H - bh, 128, bh);
+  for (let i = 0; i < 22; i++) {
+    const sx = r() * 128, sw = 3 + r() * 10, sh = 4 + r() * (bh * 0.55);
+    x.fillStyle = `rgba(78,62,40,${0.05 + r() * 0.10})`;
+    x.fillRect(sx, H - sh, sw, sh);
+  }
+  x.fillStyle = 'rgba(60,48,32,.55)'; x.fillRect(0, H - 3, 128, 3);
 
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
@@ -2809,7 +2822,7 @@ R.makeRoofTexture = function () {
   const c = texCanvas(128, 128), x = c.getContext('2d');
   const r = texRand(555);
   // سطح خرسانة: لون رمادي-بيج فاتح من غير أي شبكة بلاط
-  x.fillStyle = '#b3aa97'; x.fillRect(0, 0, 128, 128);
+  x.fillStyle = '#9c9482'; x.fillRect(0, 0, 128, 128);
   // حبيبات وتدرّج خفيف
   for (let i = 0; i < 900; i++) {
     const a = 0.03 + r() * 0.07;
@@ -2963,7 +2976,7 @@ R.buildTerrain = function () {
     }
     const hh = hash(cells[0][0], cells[0][1]);
     const storeys = [1, 2, 2, 3][hh % 4];
-    const WALL_PAL = [0xffffff, 0xf3e6cc, 0xe9dcc0, 0xdfd3bb, 0xe4d3b4, 0xd9d2c4, 0xeddcc4, 0xd6cbb6];
+    const WALL_PAL = [0xffffff, 0xf3e6cc, 0xe9dcc0, 0xdfd3bb, 0xe4d3b4, 0xd9d2c4, 0xeddcc4, 0xd6cbb6, 0xc9bda4, 0xcfc0a6, 0xe6d6b8, 0xc3b79e];
     const ROOF_PAL = [0xf2ecdf, 0xe3d9c6, 0xd3c9b4, 0xc4baa6, 0xb9ab8e, 0xdcd2bd, 0xcabfa9];
     buildings.push({
       cells, storeys,
@@ -3037,7 +3050,7 @@ R.buildTerrain = function () {
     };
     roofT.forEach(([x, y]) => {
       const bld = buildings[comp.get(y * W.w + x)];
-      put(im, wx(x), roofY(x, y), wz(y), 1.0, 1, 1.0, 0, [0xffffff, 0xf0e9dc, 0xe4dbc9][hash(x + 11, y + 7) % 3]);
+      put(im, wx(x), roofY(x, y), wz(y), 1.0, 1, 1.0, 0, [0xf7f2e8, 0xffffff, 0xece4d4][hash(x + 11, y + 7) % 3]);
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -3050,7 +3063,7 @@ R.buildTerrain = function () {
       if (!isRoof(x - 1, y)) edges.push([x, y, 2]);
       if (!isRoof(x + 1, y)) edges.push([x, y, 3]);
     }
-    const par = inst(new THREE.BoxGeometry(1, 0.34, 0.2), new THREE.MeshStandardMaterial({ color: 0xb7ae9c, roughness: 0.95 }), edges.length);
+    const par = inst(new THREE.BoxGeometry(1, 0.34, 0.2), new THREE.MeshStandardMaterial({ color: 0x9e9684, roughness: 0.95 }), edges.length);
     for (const [x, y, d] of edges) {
       const yb = roofY(x, y) + 0.2, off = 0.42;
       if (d === 0) put(par, wx(x), yb, wz(y) - off, 1, 1, 1, 0);
@@ -3214,21 +3227,34 @@ R.buildTerrain = function () {
       const shut = inst(new THREE.BoxGeometry(2.5, 2.0, 0.1), new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.65, metalness: 0.35 }), shops.length);
       const frame = inst(new THREE.BoxGeometry(2.7, 2.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x4b4438, roughness: 0.9 }), shops.length);
       const sign = inst(new THREE.BoxGeometry(2.5, 0.46, 0.12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), shops.length);
-      const awnGeo = new THREE.BoxGeometry(2.6, 0.05, 1.0);
+      const ac2 = document.createElement('canvas'); ac2.width = 64; ac2.height = 8;
+      const aq = ac2.getContext('2d');
+      aq.fillStyle = '#7d3524'; aq.fillRect(0, 0, 64, 8);
+      aq.fillStyle = '#ddd2b6';
+      for (let i = 0; i < 4; i++) aq.fillRect(i * 16 + 8, 0, 8, 8);
+      const awnTex = new THREE.CanvasTexture(ac2);
+      awnTex.colorSpace = THREE.SRGBColorSpace;
+      const awnGeo = new THREE.BoxGeometry(2.6, 0.05, 0.72);
       awnGeo.rotateX(-0.35);
-      const awn = inst(awnGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
+      const awn = inst(awnGeo, new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.95 }), shops.length);
+      const val = inst(new THREE.BoxGeometry(2.6, 0.2, 0.05), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
+      const step = inst(new THREE.BoxGeometry(2.7, 0.1, 0.42), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
       const SIGN_COLS = [0xb8452f, 0x2f5d7a, 0x3f6b3a, 0x8a6a2f, 0x6a3f6b];
-      const AWN_COLS = [0xd8cfb4, 0xc9a06a, 0x9fb0a2, 0xcfc0a0];
+      const AWN_COLS = [0xffffff, 0xe9e2d2, 0xd8e0d8, 0xf0e8d8];
       shops.forEach(([x, y, dx, dy, rot], i) => {
         const px = wx(x) + dx * 0.56, pz = wz(y) + dy * 0.56;
         const hh = hash(x, y);
         put(frame, px, 1.1, pz, 1, 1, 1, rot);
         put(shut, px + dx * 0.03, 1.05, pz + dy * 0.03, 1, 1, 1, rot);
         put(sign, px + dx * 0.04, 2.72, pz + dy * 0.04, 1, 1, 1, rot, SIGN_COLS[hh % SIGN_COLS.length]);
-        put(awn, px + dx * 0.46, 2.32, pz + dy * 0.46, 1, 1, 1, rot, AWN_COLS[(hh >>> 3) % AWN_COLS.length]);
+        const acol = AWN_COLS[(hh >>> 3) % AWN_COLS.length];
+        put(awn, px + dx * 0.34, 2.34, pz + dy * 0.34, 1, 1, 1, rot, acol);
+        put(val, px + dx * 0.68, 2.12, pz + dy * 0.68, 1, 1, 1, rot, acol);
+        put(step, px + dx * 0.22, 0.05, pz + dy * 0.22, 1, 1, 1, rot, [0xa9a190, 0x9c9484, 0xb3aa98][hh % 3]);
       });
       shut.instanceMatrix.needsUpdate = true; frame.instanceMatrix.needsUpdate = true;
-      sign.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true;
+      sign.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true; val.instanceMatrix.needsUpdate = true;
+      step.instanceMatrix.needsUpdate = true; if (step.instanceColor) step.instanceColor.needsUpdate = true;
     }
     R._shopCount = shops.length;
   }
@@ -3549,15 +3575,19 @@ R.buildTerrain = function () {
     }
     if (spots.length) {
       const bg = new THREE.IcosahedronGeometry(0.3, 1);
-      const bm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-      const bim = inst(bg, bm, spots.length * 6);
+      const bm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
+      const bim = inst(bg, bm, spots.length * 9);
+      const BUSH = [0x4a5c33, 0x54683c, 0x3f4f2b, 0x5d6b41, 0x455630];
       spots.forEach(([x, y, r]) => {
         const cx0 = wx(x) + (r - 0.5) * 0.5, cz0 = wz(y) + (r - 0.5) * 0.5;
-        for (let k = 0; k < 6; k++) {
-          const a = (k / 6) * Math.PI * 2 + r * 3;
-          const rad = 0.15 + ((hash(x + k, y) % 100) / 100) * 0.15;
-          const s = 0.5 + ((hash(x, y + k) % 100) / 100) * 0.35;
-          put(bim, cx0 + Math.cos(a) * rad, 0.1 + s * 0.12 + (k === 5 ? 0.09 : 0), cz0 + Math.sin(a) * rad, s, s * 0.78, s, a, [0x3e5228, 0x4a5f31, 0x35461f][k % 3]);
+        const wide = 0.8 + ((hash(x + 9, y + 4) % 100) / 100) * 0.55;
+        for (let k = 0; k < 9; k++) {
+          const a = (k / 9) * Math.PI * 2 + r * 3;
+          const ring = k < 6 ? 1 : 0.4;
+          const rad = (0.2 + ((hash(x + k, y) % 100) / 100) * 0.26) * wide * ring;
+          const s = (0.4 + ((hash(x, y + k) % 100) / 100) * 0.28) * wide;
+          const yy = k === 8 ? 0.05 + s * 0.5 : 0.07 + s * 0.2;
+          put(bim, cx0 + Math.cos(a) * rad, yy, cz0 + Math.sin(a) * rad, s * 1.2, s * 0.5, s * 1.2, a, BUSH[(hash(x + k * 7, y + k * 3) % BUSH.length)]);
         }
       });
       bim.instanceMatrix.needsUpdate = true;
