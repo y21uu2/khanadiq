@@ -1806,8 +1806,9 @@ function updateSky(s) {
   const tgt = G.weather === 'storm' ? 1 : 0;
   G.storm += (tgt - G.storm) * Math.min(1, s * 0.55);
   if (R && R.scene.fog) {
-    R.scene.fog.near = 62 * (1 - G.storm * 0.55);
-    R.scene.fog.far = 178 * (1 - G.storm * 0.66);
+    const zs = Math.max(0.85, Math.min(2.8, 1.05 / (G.cam.z || 1.05)));
+    R.scene.fog.near = 62 * (1 - G.storm * 0.55) * zs;
+    R.scene.fog.far = 178 * (1 - G.storm * 0.66) * zs;
     if (R.scene.fog.color) {
       const st = G.storm;
       R.scene.fog.color.setRGB(
