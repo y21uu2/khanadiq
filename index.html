@@ -3740,8 +3740,8 @@ R.makeGroundTexture = function () {
       // خط منتصف الطريق: شرطة كل ٣ بلاطات على اتجاه الشارع
       const dirH = (xx > 0 && W.mat[idx(xx - 1, y)] === MAT.ROAD) || (xx < W.w - 1 && W.mat[idx(xx + 1, y)] === MAT.ROAD);
       x.fillStyle = 'rgba(226,216,186,.55)';
-      if (dirH) { if (xx % 3 === 0) x.fillRect(px, py + S / 2 - 1, S, 2); }
-      else { if (y % 3 === 0) x.fillRect(px + S / 2 - 1, py, 2, S); }
+      if (dirH) { if (xx % 3 === 0) x.fillRect(xx * S, cy - 1, S, 2); }
+      else { if (y % 3 === 0) x.fillRect(cx - 1, y * S, 2, S); }
     } else if (m === MAT.SAND || m === MAT.DIRT) {
       if (r() < 0.14) {
         x.strokeStyle = 'rgba(255,246,215,.10)'; x.lineWidth = 2;
