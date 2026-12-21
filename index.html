@@ -2117,17 +2117,47 @@ R.makeWallTexture = function (storeys, withDoor) {
       x.beginPath(); x.moveTo(64, H - dh + 3); x.lineTo(64, H - 1); x.stroke();
       x.fillStyle = '#c9b98d'; x.fillRect(72, H - dh * 0.5, 3, 3);
     } else {
-      const wy = top + band * 0.22, wh = band * 0.42;
-      x.fillStyle = '#6d6350'; x.fillRect(30, wy - 2, 68, wh + 4);
-      x.fillStyle = '#20242a'; x.fillRect(33, wy, 62, wh);
-      x.fillStyle = 'rgba(140,160,175,.26)'; x.fillRect(35, wy + 2, 26, wh * 0.45);
-      x.strokeStyle = '#8b8170'; x.lineWidth = 2;
-      x.beginPath(); x.moveTo(64, wy); x.lineTo(64, wy + wh); x.moveTo(33, wy + wh / 2); x.lineTo(95, wy + wh / 2); x.stroke();
-      x.strokeStyle = 'rgba(40,34,26,.5)'; x.lineWidth = 1;
-      for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(37 + i * 14, wy + 1); x.lineTo(37 + i * 14, wy + wh - 1); x.stroke(); }
-      x.fillStyle = 'rgba(240,232,210,.32)'; x.fillRect(28, wy + wh, 72, 4);
-      // ستارة/خشب على الشباك
-      if (r() < 0.35) { x.fillStyle = 'rgba(120,96,64,.85)'; x.fillRect(33, wy, 30, wh); }
+      const wy = top + band * 0.24, wh = band * 0.4;
+      const wl = 34, wr = 94;
+      // عتبة وبروز حول الشباك
+      x.fillStyle = 'rgba(150,140,120,.55)'; x.fillRect(wl - 4, wy - 5, (wr - wl) + 8, wh + 10);
+      x.fillStyle = '#b7ad97'; x.fillRect(wl - 4, wy - 5, (wr - wl) + 8, 3);
+      // الفتحة الغاطسة (ضل داخلي)
+      const inner = x.createLinearGradient(0, wy, 0, wy + wh);
+      inner.addColorStop(0, '#14171c'); inner.addColorStop(0.55, '#1d2126'); inner.addColorStop(1, '#2a2f36');
+      x.fillStyle = inner; x.fillRect(wl, wy, wr - wl, wh);
+      const kind = r();
+      if (kind < 0.3) {
+        // ستارة قماش
+        x.fillStyle = 'rgba(196,180,150,.9)'; x.fillRect(wl, wy, (wr - wl) * 0.34, wh);
+        x.fillStyle = 'rgba(178,160,130,.9)'; x.fillRect(wl + (wr - wl) * 0.34, wy, (wr - wl) * 0.2, wh);
+        x.strokeStyle = 'rgba(120,104,78,.5)'; x.lineWidth = 1;
+        for (let i = 1; i < 5; i++) { x.beginPath(); x.moveTo(wl + i * 4, wy); x.lineTo(wl + i * 4, wy + wh); x.stroke(); }
+      } else if (kind < 0.55) {
+        // شباك مفتوح بضلفة
+        x.fillStyle = 'rgba(70,56,38,.92)';
+        x.beginPath(); x.moveTo(wl, wy); x.lineTo(wl + 16, wy + 3); x.lineTo(wl + 16, wy + wh - 3); x.lineTo(wl, wy + wh); x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(40,32,22,.7)'; x.lineWidth = 1; x.stroke();
+        x.fillStyle = 'rgba(150,170,185,.16)'; x.fillRect(wl + 16, wy, wr - wl - 16, wh);
+      } else {
+        // انعكاس زجاج
+        const gl = x.createLinearGradient(wl, wy, wr, wy + wh);
+        gl.addColorStop(0, 'rgba(168,188,204,.30)'); gl.addColorStop(0.5, 'rgba(120,140,158,.12)'); gl.addColorStop(1, 'rgba(196,212,226,.24)');
+        x.fillStyle = gl; x.fillRect(wl, wy, wr - wl, wh);
+      }
+      // قوائم رأسية + شيش
+      x.strokeStyle = 'rgba(52,46,36,.85)'; x.lineWidth = 1.6;
+      for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(wl + i * (wr - wl) / 4, wy); x.lineTo(wl + i * (wr - wl) / 4, wy + wh); x.stroke(); }
+      x.strokeStyle = 'rgba(60,54,42,.7)'; x.lineWidth = 1;
+      for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(wl + 2 + i * 9, wy + 1); x.lineTo(wl + 2 + i * 9, wy + wh - 1); x.stroke(); }
+      x.beginPath(); x.moveTo(wl, wy + wh * 0.5); x.lineTo(wr, wy + wh * 0.5); x.stroke();
+      // حافة سفلية (سيل) + مكيف أحياناً
+      x.fillStyle = 'rgba(226,216,192,.75)'; x.fillRect(wl - 5, wy + wh + 1, (wr - wl) + 10, 3);
+      if (r() < 0.22) {
+        x.fillStyle = '#cfcabb'; x.fillRect(wl + 18, wy + wh + 5, 24, 11);
+        x.strokeStyle = 'rgba(70,64,52,.6)'; x.lineWidth = 1; x.strokeRect(wl + 18, wy + wh + 5, 24, 11);
+        x.fillStyle = 'rgba(70,64,52,.35)'; x.fillRect(wl + 20, wy + wh + 9, 20, 1.4);
+      }
     }
   }
   // قاعدة متسخة ورمل متكوم
@@ -2473,34 +2503,6 @@ R.buildTerrain = function () {
     });
     bim.instanceMatrix.needsUpdate = true; cim.instanceMatrix.needsUpdate = true;
     if (bim.instanceColor) bim.instanceColor.needsUpdate = true;
-  }
-
-  // تموّجات رملية خفيفة (ديكور فقط، مابتأثرش على الحركة)
-  {
-    const spots = [];
-    for (let i = 0; i < 90 && spots.length < 46; i++) {
-      const x = 2 + (hash(i, 31) % (W.w - 4)), y = 2 + (hash(i, 37) % (W.h - 4));
-      const m = W.mat[idx(x, y)];
-      if (m !== MAT.SAND && m !== MAT.DIRT) continue;
-      let ok = true;
-      for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const mm = W.mat[idx(x + dx, y + dy)];
-        if (mm === MAT.ROAD || mm === MAT.WALL || mm === MAT.TRENCH || mm === MAT.FLOOR) { ok = false; break; }
-      }
-      if (ok) spots.push([x, y]);
-    }
-    if (spots.length) {
-      const dg = new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.5);
-      const dm = new THREE.MeshStandardMaterial({ color: 0xb8a274, roughness: 1 });
-      const dim = inst(dg, dm, spots.length);
-      spots.forEach(([x, y], i) => {
-        const w = 1.1 + (hash(x, y) % 7) * 0.22, h = 0.1 + (hash(y, x) % 5) * 0.035;
-        put(dim, wx(x) + (hash(x, y) % 10) * 0.03, 0.02, wz(y), w, h, w * 0.85, hash(x, y) % 6, 0xffffff);
-      });
-      dim.receiveShadow = true;
-      dim.instanceMatrix.needsUpdate = true;
-      if (dim.instanceColor) dim.instanceColor.needsUpdate = true;
-    }
   }
 
   // مخازن وأسعاف
