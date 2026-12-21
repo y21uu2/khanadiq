@@ -3182,11 +3182,11 @@ R.buildTerrain = function () {
         for (let k = 0; k < 2; k++) {
           const ox = (k - 0.5) * 0.42 + (row ? 0.1 : -0.1);
           const oz = (row - 0.5) * 0.42;
-          put(im, wx(x) + ox * 0.95, 0.1 + row * 0.14, wz(y) + oz * 0.95, 0.5, 0.22, 0.44, rot + (k * 0.2), [0xd9c7a2, 0xcab894, 0xe2d0ac][(k + row) % 3]);
+          put(im, wx(x) + ox * 0.95, 0.085 + row * 0.115, wz(y) + oz * 0.95, 0.5, 0.17, 0.44, rot + (k * 0.2), [0xcdb995, 0xc2ae8b, 0xd6c39f][(k + row) % 3]);
         }
       }
       for (let k = 0; k < 2; k++) {
-        put(im, wx(x) + (k - 0.5) * 0.36, 0.34, wz(y) + 0.04, 0.5, 0.22, 0.44, rot + 0.35, 0xd2c09b);
+        put(im, wx(x) + (k - 0.5) * 0.36, 0.3, wz(y) + 0.04, 0.5, 0.17, 0.44, rot + 0.35, 0xc6b28e);
       }
       bagIdx.set(y * W.w + x, [i0, im.count - 1]);
     });
@@ -3241,7 +3241,7 @@ R.buildTerrain = function () {
       const bg = new THREE.IcosahedronGeometry(0.26, 0);
       const bm = new THREE.MeshStandardMaterial({ color: 0x44582c, roughness: 1 });
       const bim = inst(bg, bm, spots.length);
-      spots.forEach(([x, y, r]) => put(bim, wx(x) + (r - 0.5) * 0.6, 0.14 + r * 0.07, wz(y) + (r - 0.5) * 0.6, 1.15 + r * 0.9, 0.46 + r * 0.3, 1.15 + r * 0.9, r * 3, [0x415427, 0x4b5f31, 0x37471f][(x + y) % 3]));
+      spots.forEach(([x, y, r]) => put(bim, wx(x) + (r - 0.5) * 0.6, 0.14 + r * 0.07, wz(y) + (r - 0.5) * 0.6, 1.15 + r * 0.9, 0.46 + r * 0.3, 1.15 + r * 0.9, r * 3, [0x4e6233, 0x56693a, 0x455229][(x + y) % 3]));
       bim.instanceMatrix.needsUpdate = true;
       if (bim.instanceColor) bim.instanceColor.needsUpdate = true;
     }
