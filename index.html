@@ -3595,16 +3595,7 @@ R.makeGroundTexture = function () {
       x.fillStyle = gr; x.fillRect(xx * S, y * S, S, S);
     }
   }
-  // تفاوت لون الرمل: بقع أغمق وأفتح + حبيبات
-  for (let i = 0; i < 520; i++) {
-    const bx = r() * W.w * S, by = r() * W.h * S, br = (6 + r() * 34);
-    const dark = r() > 0.45;
-    const grd = x.createRadialGradient(bx, by, 0, bx, by, br);
-    grd.addColorStop(0, dark ? 'rgba(96,80,54,.16)' : 'rgba(228,214,180,.14)');
-    grd.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = grd;
-    x.beginPath(); x.arc(bx, by, br, 0, 7); x.fill();
-  }
+  // (اتشالت) 520 بقعة راديال غامقة كانت بتعمل دوائر غامقة على الرمل — الحبيبات لوحدها كفاية
   for (let i = 0; i < W.w * W.h * 26; i++) {
     const px = r() * W.w * S, py = r() * W.h * S;
     const a = 0.05 + r() * 0.16;
