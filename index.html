@@ -4103,11 +4103,11 @@ R.buildFog = function () {
   tex.needsUpdate = true;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(W.w, W.h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.96, color: 0x0a0f1a })
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.96, color: 0x0a0f1a })
   );
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.16;
-  m.renderOrder = 2;
+  m.renderOrder = 3;
   this.scene.add(m);
   this.fogMesh = m; this.fogTex = tex;
   // فرشة الرمل اللي بره الخريطة بتتغطى بنفس الظلمة
@@ -4117,20 +4117,20 @@ R.buildFog = function () {
   ax.fillStyle = 'rgba(4,7,14,0.93)';
   ax.fillRect(0, 0, 200, 200);
   ax.globalCompositeOperation = 'destination-out';
-  try { ax.filter = 'blur(1.2px)'; } catch (e) {}
+  try { ax.filter = 'blur(1.5px)'; } catch (e) {}
   ax.fillStyle = 'rgba(0,0,0,1)';
-  ax.fillRect(94, 94, 12, 12);
+  ax.fillRect(90, 90, 20, 20);
   try { ax.filter = 'none'; } catch (e) {}
   ax.globalCompositeOperation = 'source-over';
   const at = new THREE.CanvasTexture(ac);
   at.minFilter = THREE.LinearFilter; at.magFilter = THREE.LinearFilter;
   const am = new THREE.Mesh(
     new THREE.PlaneGeometry(W.w * 10, W.h * 10),
-    new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, opacity: 0.96, color: 0x0a0f1a })
+    new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, depthTest: false, opacity: 0.96, color: 0x0a0f1a })
   );
   am.rotation.x = -Math.PI / 2;
-  am.position.set(0, 8, 0);
-  am.renderOrder = 1;
+  am.position.set(0, 0.15, 0);
+  am.renderOrder = 2;
   this.scene.add(am);
   this.apronFog = am;
 };
