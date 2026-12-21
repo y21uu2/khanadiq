@@ -1783,16 +1783,16 @@ function updateSky(s) {
   const day = Math.max(0, Math.min(1, 0.5 + k * 0.85));
   G.dayF = day;
   if (R && R.sun) {
-    R.sun.intensity = 0.28 + 2.25 * day;
+    R.sun.intensity = 0.46 + 2.05 * day;
     R.sun.color.setRGB(1.0, 0.62 + 0.28 * day, 0.42 + 0.3 * day);
-    R.hemi.intensity = 0.18 + 0.78 * day;
-    R.fill.intensity = 0.18 + 0.42 * day;
+    R.hemi.intensity = 0.32 + 0.64 * day;
+    R.fill.intensity = 0.24 + 0.36 * day;
     const nf = [0.16, 0.19, 0.28], df = [0.78, 0.69, 0.44];
     if (R.scene.fog) {
       const c = R.scene.fog.color;
       c.setRGB(nf[0] + (df[0] - nf[0]) * day, nf[1] + (df[1] - nf[1]) * day, nf[2] + (df[2] - nf[2]) * day);
     }
-    if (R.renderer) R.renderer.toneMappingExposure = 0.55 + 0.42 * day;
+    if (R.renderer) R.renderer.toneMappingExposure = 0.7 + 0.28 * day;
   }
   // الطقس
   G.weatherT -= s;
@@ -1801,8 +1801,8 @@ function updateSky(s) {
   const tgt = G.weather === 'storm' ? 1 : 0;
   G.storm += (tgt - G.storm) * Math.min(1, s * 0.55);
   if (R && R.scene.fog) {
-    R.scene.fog.near = 62 * (1 - G.storm * 0.72);
-    R.scene.fog.far = 178 * (1 - G.storm * 0.76);
+    R.scene.fog.near = 62 * (1 - G.storm * 0.46);
+    R.scene.fog.far = 178 * (1 - G.storm * 0.52);
   }
 }
 
@@ -4094,7 +4094,7 @@ R.updateFogTex = function () {
   if (!ctx) return;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, W.w, W.h);
-  ctx.fillStyle = 'rgba(0,0,0,0.88)';
+  ctx.fillStyle = 'rgba(0,0,0,0.78)';
   ctx.fillRect(0, 0, W.w, W.h);
   ctx.globalCompositeOperation = 'destination-out';
   const clear = (cx, cy, r) => {
@@ -4436,7 +4436,7 @@ R.drawOverlay = function () {
   // تظليل العاصفة
   if ((G.storm || 0) > 0.02) {
     c.save();
-    c.fillStyle = `rgba(196,164,110,${(G.storm * 0.30).toFixed(3)})`;
+    c.fillStyle = `rgba(196,164,110,${(G.storm * 0.15).toFixed(3)})`;
     c.fillRect(0, 0, this.vw, this.vh);
     c.restore();
   }
