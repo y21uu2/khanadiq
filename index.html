@@ -33,8 +33,8 @@
   #menu{position:absolute;inset:0;z-index:40;overflow:hidden;
     background:
       radial-gradient(120% 70% at 50% 0%, rgba(200,177,132,.10), transparent 60%),
-      radial-gradient(90% 60% at 20% 100%, rgba(200,84,46,.10), transparent 65%),
-      linear-gradient(180deg,#141a12 0%, #0d1109 100%);
+      radial-gradient(90% 60% at 20% 100%, rgba(200,84,46,.12), transparent 65%),
+      linear-gradient(180deg, rgba(12,16,10,.58) 0%, rgba(8,11,7,.74) 100%);
     padding:calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l));
     display:grid;gap:6px 16px;align-content:center;justify-items:stretch}
   #menu::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.3;
@@ -77,15 +77,17 @@
   .foot b{color:var(--sand-dim);font-weight:600}
 
   @media (orientation:landscape){
-    #menu{grid-template-columns:minmax(190px,30%) 1fr;grid-template-rows:auto auto auto 1fr;
-      align-content:center;gap:4px 16px}
-    .brand{grid-column:1;grid-row:1 / span 3}
+    #menu{grid-template-columns:minmax(210px,32%) minmax(0,1fr);grid-template-rows:auto auto auto auto auto;
+      align-content:center;align-items:start;gap:7px 22px;padding:10px 5%}
+    .brand{grid-column:1;grid-row:1 / span 3;align-self:center}
     #secMode{grid-column:2;grid-row:1}
     #secFac{grid-column:2;grid-row:2}
     #secDiff{grid-column:2;grid-row:3}
-    #startBtn{grid-column:2;grid-row:4;align-self:start}
-    .foot{grid-column:1 / span 2;grid-row:5;margin-top:4px}
+    #startBtn{grid-column:2;grid-row:4;align-self:stretch}
+    .foot{grid-column:1 / span 2;grid-row:5;margin-top:2px}
     .brand h1{font-size:34px}
+    .modes{grid-template-columns:repeat(5,1fr)}
+    .mode .d{height:24px}
   }
   @media (orientation:portrait){
     #menu{grid-template-columns:1fr;overflow-y:auto}
@@ -3478,6 +3480,13 @@ function drawSelBoxOld() {
 /* ---------- الإقلاع ---------- */
 function boot() {
   R.init();
+  // خلفية حية للقائمة: خريطة كاملة بكاميرا على الميدان
+  try {
+    genMap(4242, 'skirmish');
+    R.buildTerrain();
+    centerOn(W.spawn[0].x + 6, W.spawn[0].y - 3, true);
+    G.cam.z = 1.1;
+  } catch (e) { console.warn('menu backdrop', e); }
   setupInput();
   initUI();
   checkOrientation();
