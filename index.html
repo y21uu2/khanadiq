@@ -143,6 +143,17 @@
   .ob:active{transform:scale(.95)}
   .ob.off{opacity:.4;filter:grayscale(.85);position:relative}
   .ob.off::after{content:'🔒';position:absolute;top:-6px;left:-5px;font-size:9px;opacity:.95;filter:none}
+  #barToggle{position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:46px;height:15px;
+    border-radius:8px 8px 0 0;background:rgba(12,15,9,.96);border:1px solid rgba(160,148,116,.28);border-bottom:0;
+    font-size:9px;color:#c8b184;line-height:13px;text-align:center;padding:0}
+  #bottom.collapsed #cards,#bottom.collapsed #orders{display:none}
+  @media (max-width:560px){
+    #cards{padding:1px 0 7px;gap:3px}
+    .card{width:44px}
+    .ob{min-width:38px;font-size:8.5px;padding:2px 3px;gap:0}
+    .ob .g{font-size:11px}
+    #orders{gap:4px;row-gap:4px}
+  }
   #buildPanel{position:absolute;left:50%;bottom:calc(120px + var(--safe-b));transform:translateX(-50%);
     z-index:22;background:rgba(10,13,8,.94);border:1px solid var(--line2);border-radius:11px;
     padding:8px 10px;pointer-events:auto;box-shadow:0 10px 26px -10px #000}
@@ -211,6 +222,7 @@
       <div class="bpRow" id="bpRow"></div>
     </div>
     <div id="bottom">
+      <button id="barToggle" class="pe">⌄</button>
       <div id="cards"></div>
       <div id="orders" class="pe">
         <button class="ob" data-o="move"><span class="g">➤</span>تحرك</button>
@@ -1745,6 +1757,38 @@ function updateSupply(s) {
       const sp = spots[Math.floor(Math.random() * spots.length)];
       G.crates.push({ x: sp[0], y: sp[1], v: rnd(350, 700), y0: 9, t: 0, kind: 'map', life: 9999, cap: 0 });
       toast('نقطة إمداد نزلت على الخريطة');
+    }
+  }
+  // عربيات الإمداد: بتروح الخط الأمامي، تفرّغ 3.2 ث، تستنى 18 ث، ترجع
+  const hq = W.spawn[0];
+  const front = W.zones.find(z => z.owner === 0) || { x: hq.x + 8, y: hq.y + 2 };
+  G.lorryT -= s;
+  if (G.lorryT <= 0 && G.lorries.length < 2) {
+    G.lorryT = rnd(65, 90);
+    G.lorries.push({ x: hq.x, y: hq.y, tx: front.x + rnd(-2, 2), ty: front.y + rnd(-2, 2), st: 'out', t: 0, load: Math.round(rnd(90, 150)), facing: 0 });
+  }
+  for (let i = G.lorries.length - 1; i >= 0; i--) {
+    const L = G.lorries[i];
+    L.t += s;
+    if (L.st === 'out' || L.st === 'back') {
+      const tx = L.st === 'out' ? L.tx : hq.x, ty = L.st === 'out' ? L.ty : hq.y;
+      const dx = tx - L.x, dy = ty - L.y, d = Math.hypot(dx, dy);
+      if (d < 0.25) { L.st = L.st === 'out' ? 'unload' : 'gone'; L.t = 0; }
+      else {
+        L.x += dx / d * 1.7 * s; L.y += dy / d * 1.7 * s;
+        L.facing = Math.atan2(dy, dx);
+      }
+    } else if (L.st === 'unload') {
+      if (L.t >= 3.2) {
+        L.st = 'wait'; L.t = 0;
+        G.supply = Math.min(16000, G.supply + L.load);
+        toast('عربية إمداد فرّغت +' + ar(L.load));
+        if (typeof SFX !== 'undefined' && SFX.ui) SFX.ui();
+      }
+    } else if (L.st === 'wait') {
+      if (L.t >= 18) { L.st = 'back'; L.t = 0; }
+    } else if (L.st === 'gone') {
+      G.lorries.splice(i, 1);
     }
   }
   for (let i = G.crates.length - 1; i >= 0; i--) {
@@ -3669,6 +3713,33 @@ function makeTankMesh(u) {
   return g;
 }
 
+function makeTruckMesh() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x5c6b46, roughness: 0.88, metalness: 0.05 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2b23, roughness: 0.95 });
+  const tarpMat = new THREE.MeshStandardMaterial({ color: 0x8a7d54, roughness: 1 });
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.82), bodyMat);
+  cab.position.set(0.62, 0.5, 0);
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.88), bodyMat);
+  bed.position.set(-0.45, 0.46, 0);
+  const tarp = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.24, 0.84), tarpMat);
+  tarp.position.set(-0.45, 0.78, 0);
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.8), darkMat);
+  bumper.position.set(1.06, 0.32, 0);
+  g.add(cab, bed, tarp, bumper);
+  const wheels = [];
+  for (const sx of [0.62, -0.2, -0.92]) for (const sz of [0.44, -0.44]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 10), darkMat);
+    w.rotation.x = Math.PI / 2;
+    w.position.set(sx, 0.16, sz);
+    g.add(w);
+    wheels.push(w);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.wheels = wheels;
+  return g;
+}
+
 function makeDroneMesh(d) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.16), new THREE.MeshStandardMaterial({ color: d.side === 0 ? 0x8fb2c9 : 0xb5765c }));
@@ -3767,6 +3838,28 @@ R.draw = function (dt) {
   }
   for (const [c, m] of this.crateMap) {
     if (!seenC.has(c)) { this.scene.remove(m); this.crateMap.delete(c); }
+  }
+
+  // عربيات الإمداد
+  if (!this.truckMap) this.truckMap = new Map();
+  const seenL = new Set();
+  for (const L of (G.lorries || [])) {
+    seenL.add(L);
+    let m = this.truckMap.get(L);
+    if (!m) { m = makeTruckMesh(); this.scene.add(m); this.truckMap.set(L, m); }
+    const lp = m.userData.lx, ly = m.userData.ly;
+    const moved = (lp === undefined) ? 0 : Math.hypot(L.x - lp, L.y - ly);
+    m.userData.lx = L.x; m.userData.ly = L.y;
+    if (moved > 0.002) for (const w of m.userData.wheels) w.rotateY(moved * 7);
+    m.position.set(L.x - W.w / 2, 0, L.y - W.h / 2);
+    m.rotation.y = -(L.facing || 0);
+    if (L.st === 'unload' || L.st === 'wait') {
+      m.position.y = Math.sin(t * 3) * 0.01;
+      if (Math.random() < 0.05 && typeof dust === 'function') dust(L.x + rnd(-0.6, 0.6), L.y + rnd(-0.6, 0.6));
+    }
+  }
+  for (const [L, m] of this.truckMap) {
+    if (!seenL.has(L)) { this.scene.remove(m); this.truckMap.delete(L); }
   }
   this.drawSoldiersInst(dt);
   this.drawBlobs();
@@ -4615,6 +4708,13 @@ function initUI() {
   document.getElementById('resumeBtn').onclick = () => togglePause(false);
   document.getElementById('restartBtn').onclick = () => { togglePause(false); startGame(G.mode, G.fac, G.diff); };
   document.getElementById('quitBtn').onclick = () => { togglePause(false); showMenu(); };
+  document.getElementById('barToggle').onclick = (e) => {
+    e.stopPropagation();
+    const bt = document.getElementById('bottom');
+    bt.classList.toggle('collapsed');
+    document.getElementById('barToggle').textContent = bt.classList.contains('collapsed') ? '⌃' : '⌄';
+    if (R && R.resize) R.resize();
+  };
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
     b.onclick = (e) => {
@@ -4672,6 +4772,7 @@ function startGame(mode, fac, diff) {
   G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
   G.manpower = 60; G.manCap = 60; G.airT = rnd(26, 42); G.dropT = rnd(55, 85); G.crates = [];
+  G.lorries = []; G.lorryT = rnd(30, 45);
   G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null;
 
   genMap(G.seed, mode);
