@@ -4209,10 +4209,12 @@ R.drawSoldiersInst = function () {
 };
 
 R.buildFog = function () {
+  const FOGS = 4;   // دقة الضباب = ٤ أضعاف البلاطة عشان حدود البلاطات تختفي
   const c = document.createElement('canvas');
-  c.width = W.w; c.height = W.h;
+  c.width = W.w * FOGS; c.height = W.h * FOGS;
   const sc = document.createElement('canvas');
   sc.width = W.w; sc.height = W.h;
+  this.fogScale = FOGS;
   this.seenCtx = sc.getContext('2d');
   this.seenCv = sc;
   this.fogCtx = c.getContext('2d');
@@ -4257,10 +4259,11 @@ R.buildFog = function () {
 R.updateFogTex = function () {
   const ctx = this.fogCtx;
   if (!ctx) return;
+  const FS = this.fogScale || 1;
   ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(0, 0, W.w, W.h);
+  ctx.clearRect(0, 0, W.w * FS, W.h * FS);
   ctx.fillStyle = 'rgba(4,7,14,0.93)';
-  ctx.fillRect(0, 0, W.w, W.h);
+  ctx.fillRect(0, 0, W.w * FS, W.h * FS);
   // الذكري: المناطق اللي اتشافت قبل كده بتبقى نصف مظلمة (مش سودة)
   if (G.seen && this.seenCtx) {
     const img = this.seenCtx.createImageData(W.w, W.h);
@@ -4272,8 +4275,8 @@ R.updateFogTex = function () {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.imageSmoothingEnabled = true;
     ctx.globalAlpha = 0.34;
-    try { ctx.filter = 'blur(3px)'; } catch (e) {}
-    ctx.drawImage(this.seenCv, 0, 0, W.w, W.h);
+    try { ctx.filter = 'blur(' + (3 * FS) + 'px)'; } catch (e) {}
+    ctx.drawImage(this.seenCv, 0, 0, W.w * FS, W.h * FS);
     try { ctx.filter = 'none'; } catch (e) {}
     ctx.globalAlpha = 1;
   }
@@ -4286,10 +4289,10 @@ R.updateFogTex = function () {
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
   };
   const vr = 9.5 * (1 - (G.storm || 0) * 0.42);
-  for (const u of G.units) if (!u.dead && u.side === 0) clear(u.x, u.y, vr);
-  for (const z of W.zones) if (z.owner === 0) clear(z.x + 0.5, z.y + 0.5, 7);
+  for (const u of G.units) if (!u.dead && u.side === 0) clear(u.x * FS, u.y * FS, vr * FS);
+  for (const z of W.zones) if (z.owner === 0) clear((z.x + 0.5) * FS, (z.y + 0.5) * FS, 7 * FS);
   const hq = W.spawn[0];
-  if (hq) clear(hq.x, hq.y, 10);
+  if (hq) clear(hq.x * FS, hq.y * FS, 10 * FS);
   ctx.globalCompositeOperation = 'source-over';
   this.fogTex.needsUpdate = true;
 };
