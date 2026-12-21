@@ -2731,11 +2731,11 @@ R.makeWallTexture = function (storeys, withDoor) {
       const wy = top + band * 0.24, wh = band * 0.4;
       const wl = 34, wr = 94;
       // عتبة وبروز حول الشباك
-      x.fillStyle = 'rgba(150,140,120,.55)'; x.fillRect(wl - 4, wy - 5, (wr - wl) + 8, wh + 10);
-      x.fillStyle = '#b7ad97'; x.fillRect(wl - 4, wy - 5, (wr - wl) + 8, 3);
-      // الفتحة الغاطسة (ضل داخلي)
+      x.fillStyle = 'rgba(196,186,164,.75)'; x.fillRect(wl - 5, wy - 6, (wr - wl) + 10, wh + 12);
+      x.fillStyle = '#cfc5ad'; x.fillRect(wl - 5, wy - 6, (wr - wl) + 10, 3);
+      // الفتحة الغاطسة (زجاج رمادي مزرق مش أسود)
       const inner = x.createLinearGradient(0, wy, 0, wy + wh);
-      inner.addColorStop(0, '#14171c'); inner.addColorStop(0.55, '#1d2126'); inner.addColorStop(1, '#2a2f36');
+      inner.addColorStop(0, '#54646f'); inner.addColorStop(0.5, '#3f4d57'); inner.addColorStop(1, '#62727d');
       x.fillStyle = inner; x.fillRect(wl, wy, wr - wl, wh);
       const kind = r();
       if (kind < 0.3) {
@@ -2757,8 +2757,10 @@ R.makeWallTexture = function (storeys, withDoor) {
         x.fillStyle = gl; x.fillRect(wl, wy, wr - wl, wh);
       }
       // قوائم رأسية + شيش
-      x.strokeStyle = 'rgba(52,46,36,.85)'; x.lineWidth = 1.6;
+      x.strokeStyle = 'rgba(236,229,210,.9)'; x.lineWidth = 2;
       for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(wl + i * (wr - wl) / 4, wy); x.lineTo(wl + i * (wr - wl) / 4, wy + wh); x.stroke(); }
+      x.strokeStyle = 'rgba(40,34,26,.75)'; x.lineWidth = 1.2;
+      x.strokeRect(wl, wy, wr - wl, wh);
       x.strokeStyle = 'rgba(60,54,42,.7)'; x.lineWidth = 1;
       for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(wl + 2 + i * 9, wy + 1); x.lineTo(wl + 2 + i * 9, wy + wh - 1); x.stroke(); }
       x.beginPath(); x.moveTo(wl, wy + wh * 0.5); x.lineTo(wr, wy + wh * 0.5); x.stroke();
@@ -3018,6 +3020,13 @@ R.buildTerrain = function () {
     const tankM = inst(new THREE.CylinderGeometry(0.17, 0.17, 0.44, 8), new THREE.MeshStandardMaterial({ color: 0x8d9499, roughness: 0.7, metalness: 0.2 }), tanks.length);
     tanks.forEach(([x, y]) => put(tankM, wx(x) + 0.2, roofY(x, y) + 0.3, wz(y) - 0.2, 1, 1, 1, 0));
     tankM.instanceMatrix.needsUpdate = true;
+    // قاعدة خرسانية + ماسورة نازلة للحيطة
+    const baseM = inst(new THREE.BoxGeometry(0.44, 0.1, 0.44), new THREE.MeshStandardMaterial({ color: 0x9c9382, roughness: 0.95 }), tanks.length);
+    tanks.forEach(([x, y]) => put(baseM, wx(x) + 0.2, roofY(x, y) + 0.12, wz(y) - 0.2, 1, 1, 1, 0, 0x9c9382));
+    baseM.instanceMatrix.needsUpdate = true;
+    const pipeM = inst(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.8, metalness: 0.25 }), tanks.length);
+    tanks.forEach(([x, y]) => put(pipeM, wx(x) + 0.42, roofY(x, y) + 0.1, wz(y) - 0.2, 1, 1, 1, 0));
+    pipeM.instanceMatrix.needsUpdate = true;
     // مكيفات
     const acs = roofT.filter(([x, y]) => hash(x, y) % 9 === 0);
     const acM = inst(new THREE.BoxGeometry(0.42, 0.28, 0.34), new THREE.MeshStandardMaterial({ color: 0xa8a294, roughness: 0.8 }), acs.length);
@@ -3101,15 +3110,22 @@ R.buildTerrain = function () {
       let d = null;
       for (const dd of DIRS) if (openAt(x + dd[0], y + dd[1])) { d = dd; break; }
       if (!d) continue;
+      const stW = wallStoreys.get(y * W.w + x) || 1;
+      if (stW >= 2 && hash(x + 3, y + 17) % 9 === 0) continue; // بلاطة عليها بلكونة: مفيش مظلة فوقها
       const px = wx(x) + d[0] * 0.36, pz = wz(y) + d[1] * 0.36;
-      const tint = [0x7d3f2c, 0x44505c, 0x6d5c3a, 0x5a5340][hash(x, y) % 4];
-      awnL.push([px, 0.9, pz, d[0] ? 0.74 : 0.92, 0.05, d[1] ? 0.74 : 0.92, tint]);
+      const tint = [0x8a6a52, 0x7d5f4a, 0x6f6a5c, 0x8f7a5e][hash(x, y) % 4];
+      // بلاطة المظلة ٤ سم
+      awnL.push([px, 0.95, pz, d[0] ? 0.78 : 0.94, 0.04, d[1] ? 0.78 : 0.94, tint]);
+      // فاشيا على الحد الأمامي
+      if (d[0]) awnL.push([px + d[0] * 0.39, 0.87, pz, 0.035, 0.2, 0.94, 0x6f757b]);
+      else awnL.push([px, 0.87, pz + d[1] * 0.39, 0.94, 0.2, 0.035, 0x6f757b]);
+      // عمودين ستيل واصلين الأرض
       if (d[0]) {
-        postL.push([px + d[0] * 0.3, 0.45, pz - 0.36, 0.05, 0.9, 0.05, 0x6f675a]);
-        postL.push([px + d[0] * 0.3, 0.45, pz + 0.36, 0.05, 0.9, 0.05, 0x6f675a]);
+        postL.push([px + d[0] * 0.33, 0.475, pz - 0.37, 0.06, 0.95, 0.06, 0x8a9096]);
+        postL.push([px + d[0] * 0.33, 0.475, pz + 0.37, 0.06, 0.95, 0.06, 0x8a9096]);
       } else {
-        postL.push([px - 0.36, 0.45, pz + d[1] * 0.3, 0.05, 0.9, 0.05, 0x6f675a]);
-        postL.push([px + 0.36, 0.45, pz + d[1] * 0.3, 0.05, 0.9, 0.05, 0x6f675a]);
+        postL.push([px - 0.37, 0.475, pz + d[1] * 0.33, 0.06, 0.95, 0.06, 0x8a9096]);
+        postL.push([px + 0.37, 0.475, pz + d[1] * 0.33, 0.06, 0.95, 0.06, 0x8a9096]);
       }
     }
 
@@ -3294,6 +3310,22 @@ R.buildTerrain = function () {
       im.setColorAt(im.count, col);
       im.count++;
     });
+    // ظل تاج النخلة: دايرة ناعمة على الأرض (ظل السعف الرقيق بيتوه في الـshadow map)
+    const shTex = (() => {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const q = c.getContext('2d');
+      const g2 = q.createRadialGradient(32, 32, 2, 32, 32, 31);
+      g2.addColorStop(0, 'rgba(0,0,0,.42)'); g2.addColorStop(0.55, 'rgba(0,0,0,.22)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+      q.fillStyle = g2; q.beginPath(); q.arc(32, 32, 31, 0, 6.283); q.fill();
+      const t3 = new THREE.CanvasTexture(c);
+      return t3;
+    })();
+    const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.85 });
+    const shGeo = new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2);
+    const shIm = inst(shGeo, shMat, palms.length);
+    shIm.castShadow = false; shIm.receiveShadow = false;
+    palms.forEach(d => { put(shIm, wx(d.x) + 0.45, 0.025, wz(d.y) + 0.32, 1, 1, 1, 0); });
+    shIm.instanceMatrix.needsUpdate = true;
     tim.receiveShadow = false; tim.castShadow = true;
     tim.instanceMatrix.needsUpdate = true;
     cims.forEach(im => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
