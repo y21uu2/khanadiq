@@ -112,9 +112,12 @@
   #statLine{position:absolute;top:calc(106px + var(--safe-t));left:calc(6px + var(--safe-l));font-size:9.5px;
     color:#8b8570;background:rgba(10,13,8,.6);padding:2px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
   #ticker{position:absolute;top:calc(6px + var(--safe-t));left:50%;transform:translateX(-50%);
-    font-size:11px;color:#ffd9a8;background:rgba(20,14,8,.85);padding:4px 12px;border-radius:999px;
-    border:1px solid rgba(200,84,46,.35);opacity:0;transition:opacity .3s;white-space:nowrap}
+    font-size:11.5px;color:#ffe4bd;background:rgba(16,11,6,.94);padding:5px 14px;border-radius:999px;
+    border:1px solid rgba(214,178,110,.55);box-shadow:0 2px 12px rgba(0,0,0,.55);
+    opacity:0;transition:opacity .3s;white-space:nowrap;max-width:calc(100% - 24px);
+    overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
   #ticker.on{opacity:1}
+  @media (max-width:760px){ #ticker{font-size:10.5px;padding:4px 10px} }
 
   #bottom{position:absolute;left:0;right:0;bottom:0;padding:6px calc(6px + var(--safe-r)) calc(6px + var(--safe-b)) calc(6px + var(--safe-l));
     background:linear-gradient(0deg,rgba(8,10,6,.985),rgba(8,10,6,.96) 62%,rgba(8,10,6,.93));
@@ -5067,7 +5070,7 @@ function startGame(mode, fac, diff) {
   G.running = true;
   updateHUD(0);
   const m = MODES.find(x => x.id === mode);
-  ticker(`${m.name} · ${FACTIONS[fac].name} ضد ${FACTIONS[G.enemyFac].name}`);
+  ticker(`⚔ ${m.name} — ${FACTIONS[fac].name} ضد ${FACTIONS[G.enemyFac].name}`);
   toast(m.long.slice(0, 46) + '…');
   setTimeout(() => hint('اختار جندي بالضغط عليه، ودوس على الأرض عشان يتحرك', 4200), 900);
   R.resize();
