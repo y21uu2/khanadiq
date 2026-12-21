@@ -4288,14 +4288,15 @@ R.drawSoldiersInst = function () {
     const walk = (u.path && u.path.length) ? Math.sin(u.walkPhase) : 0;
     // variant + فرق طول ٤-٦ سم
     if (u.variant === undefined) {
+      const ids = String(u.id);
       let h2 = 0;
-      for (let k = 0; k < u.id.length; k++) h2 = (h2 * 37 + u.id.charCodeAt(k)) | 0;
+      for (let k = 0; k < ids.length; k++) h2 = (h2 * 37 + ids.charCodeAt(k) * (k + 3)) | 0;
       u.variant = Math.abs(h2) % 4;
-      u.hScale = 0.94 + ((Math.abs(h2) >> 4) % 100) / 100 * 0.12;
+      u.hScale = 0.94 + ((Math.abs(h2) >> 3) % 100) / 100 * 0.12;
     }
     if (!downed && u.hScale) base.multiply(tmp.makeScale(1, u.hScale, 1));
     // فصيلين بلونين واضحين: فصيلي زيتي، العدو أحمر باهت
-    col.setHex(u.side === 0 ? 0xdfe6c4 : 0xe3c3b6);
+    col.setHex(u.side === 0 ? 0xf4f6e6 : 0xecc9b8);
     for (let p = 0; p < S.parts.length; p++) {
       const part = S.parts[p];
       if (part.v >= 0 && part.v !== u.variant) continue;
