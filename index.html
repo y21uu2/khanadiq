@@ -3176,8 +3176,7 @@ R.buildTerrain = function () {
     bgeo.scale(1, 0.7, 1);
     const bmat = new THREE.MeshStandardMaterial({ map: this.makeSandbagTexture(), roughness: 0.95 });
     const im = inst(bgeo, bmat, bags.length * 6);
-    // شبكة الخط الداكن بين الصفوف
-    const seamIm = inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x4a4232, roughness: 1 }), bags.length);
+    // (اتشال) مستطيل الخط الداكن — كان بيبان بلاطة سودا تحت الأكياس
     const bagIdx = new Map();
     bags.forEach(([x, y]) => {
       const i0 = im.count;
@@ -3192,8 +3191,6 @@ R.buildTerrain = function () {
           put(im, wx(x) + ox * 0.95, 0.068 + row * 0.115, wz(y) + oz * 0.95, 0.78, 0.9, 0.92, rot + (k * 0.2) + jit, [0xcdb995, 0xc2ae8b, 0xd6c39f][(k + row) % 3]);
         }
       }
-      // خط داكن بين الصفين (mesh مستقل رفيع)
-      put(seamIm, wx(x), 0.148, wz(y), 0.9, 0.016, 0.86, rot, 0x4a4232);
       for (let k = 0; k < 2; k++) {
         const jit = ((hash(x + k * 7, y + 9) % 11) - 5) * 0.019;
         put(im, wx(x) + (k - 0.5) * 0.36, 0.27, wz(y) + 0.04, 0.78, 0.9, 0.92, rot + 0.35 + jit, 0xc6b28e);
@@ -3202,7 +3199,6 @@ R.buildTerrain = function () {
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    seamIm.instanceMatrix.needsUpdate = true;
     this.bagInst = im; this.bagIdx = bagIdx;
   }
 
@@ -3281,8 +3277,8 @@ R.buildTerrain = function () {
       return t2;
     })(), roughness: 1 });
     const tim = inst(trunkG, trunkM, palms.length);
-    const crownM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
-    const cims = [0, 1, 2].map(k => { const im = inst(makePalmCrown(k * 977 + 13), crownM, palms.length); im.receiveShadow = false; return im; });
+    const crownM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
+    const cims = [0, 1, 2].map(k => { const im = inst(makePalmCrown(k * 977 + 13), crownM, palms.length); im.receiveShadow = false; im.castShadow = true; im.frustumCulled = false; return im; });
     const mm = new THREE.Matrix4(), sc3 = new THREE.Vector3();
     palms.forEach(d => {
       const px = wx(d.x), pz = wz(d.y);
@@ -3298,7 +3294,7 @@ R.buildTerrain = function () {
       im.setColorAt(im.count, col);
       im.count++;
     });
-    tim.receiveShadow = false;
+    tim.receiveShadow = false; tim.castShadow = true;
     tim.instanceMatrix.needsUpdate = true;
     cims.forEach(im => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
   }
@@ -3664,12 +3660,12 @@ R.makeGroundTexture = function () {
       gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,.2)');
       x.fillStyle = gr; x.fillRect(xx * S, y * S, S, S);
     } else if (m === MAT.CRATER) {
-      const gr = x.createRadialGradient(cx, cy, 0, cx, cy, S * 0.8);
-      gr.addColorStop(0, 'rgba(14,11,7,.85)'); gr.addColorStop(0.55, 'rgba(26,21,14,.55)'); gr.addColorStop(1, 'rgba(26,21,14,0)');
+      const gr = x.createRadialGradient(cx, cy, 0, cx, cy, S * 0.4);
+      gr.addColorStop(0, 'rgba(60,48,36,.72)'); gr.addColorStop(0.3, 'rgba(70,56,42,.45)'); gr.addColorStop(0.45, 'rgba(74,60,44,0)'); gr.addColorStop(1, 'rgba(74,60,44,0)');
       x.fillStyle = gr; x.fillRect(xx * S, y * S, S, S);
       // حافة ترابية فاتحة حوالين الحفرة
-      x.strokeStyle = 'rgba(214,196,158,.26)'; x.lineWidth = 1.6;
-      x.beginPath(); x.ellipse(cx, cy, S * 0.44, S * 0.34, 0, 0, 6.283); x.stroke();
+      x.strokeStyle = 'rgba(206,188,150,.20)'; x.lineWidth = 1.2;
+      x.beginPath(); x.ellipse(cx, cy, S * 0.3, S * 0.24, 0, 0, 6.283); x.stroke();
     }
   }
   // (اتشالت) 520 بقعة راديال غامقة كانت بتعمل دوائر غامقة على الرمل — الحبيبات لوحدها كفاية
