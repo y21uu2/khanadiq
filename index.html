@@ -172,6 +172,7 @@
   #cardsBtn{position:absolute;left:calc(50% + 42px);transform:translateX(-50%);bottom:calc(var(--barH,0px) + 12px + var(--safe-b));
     width:32px;height:23px;border-radius:12px;background:rgba(12,15,9,.97);border:1px solid rgba(160,148,116,.32);
     font-size:15px;color:#c8b184;line-height:20px;text-align:center;padding:0;z-index:26;transition:bottom .22s ease}
+  @media (hover:hover) and (pointer:fine){ #barToggle,#cardsBtn{display:none} }
   #bottom{transition:transform .22s ease}
   #hud.idlebar #bottom{transform:translateY(112%)}
   #bottom.collapsed #cards,#bottom.collapsed #orders{display:none}
@@ -3180,18 +3181,25 @@ R.buildTerrain = function () {
     const wallAt3 = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && W.mat[idx(x, y)] === MAT.WALL;
     const roadAt3 = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && W.mat[idx(x, y)] === MAT.ROAD;
     const DIRS3 = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, -Math.PI / 2], [1, 0, Math.PI / 2]];
-    const shops = [];
-    for (let y = 1; y < W.h - 1; y++) for (let x = 1; x < W.w - 1; x++) {
-      if (!wallAt3(x, y)) continue;
-      for (const [dx, dy, rot] of DIRS3) {
-        if (wallAt3(x + dx, y + dy)) continue;
-        let nr = false;
-        for (let k = 1; k <= 4; k++) { if (roadAt3(x + dx * k, y + dy * k)) { nr = true; break; } }
-        if (!nr) continue;
-        if (hash(x * 11 + dx, y * 13 + dy) % 3 !== 0) continue;
-        shops.push([x, y, dx, dy, rot]);
+    // بنجمع المحلات على مراحل: مدى ٤ بلاطات الأول، ولو أقل من ١٢ نوسّع
+    const collectShops = (range, mod) => {
+      const out = [];
+      for (let y = 1; y < W.h - 1; y++) for (let x = 1; x < W.w - 1; x++) {
+        if (!wallAt3(x, y)) continue;
+        for (const [dx, dy, rot] of DIRS3) {
+          if (wallAt3(x + dx, y + dy)) continue;
+          let nr = false;
+          for (let k = 1; k <= range; k++) { if (roadAt3(x + dx * k, y + dy * k)) { nr = true; break; } }
+          if (!nr) continue;
+          if (hash(x * 11 + dx, y * 13 + dy) % mod !== 0) continue;
+          out.push([x, y, dx, dy, rot]);
+        }
       }
-    }
+      return out;
+    };
+    let shops = collectShops(4, 3);
+    if (shops.length < 12) shops = collectShops(8, 2);
+    if (shops.length < 12) shops = collectShops(14, 1);
     if (shops.length) {
       // تكستشر شرائح الباب الحديد
       const sc = document.createElement('canvas'); sc.width = 8; sc.height = 64;
