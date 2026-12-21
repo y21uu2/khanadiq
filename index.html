@@ -3535,7 +3535,7 @@ function makeTankMesh(u) {
   ant.position.set(-0.24, 0.32, -0.22);
   turret.add(ant);
 
-  g.userData = { turret, barrel };
+  g.userData = { turret, barrel, wheels: g.userData.wheels || [], lastPos: null };
   return g;
 }
 
