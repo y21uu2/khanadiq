@@ -1784,8 +1784,13 @@ function updateSky(s) {
   G.dayF = day;
   if (R && R.sun) {
     R.sun.intensity = 0.46 + 2.05 * day;
-    R.sun.color.setRGB(1.0, 0.62 + 0.28 * day, 0.42 + 0.3 * day);
+    R.sun.color.setRGB(
+      0.42 + 0.58 * day,
+      0.56 + 0.34 * day,
+      1.0 - 0.28 * day);
     R.hemi.intensity = 0.32 + 0.64 * day;
+    if (R.hemi.color) R.hemi.color.setRGB(0.36 + 0.49 * day, 0.44 + 0.38 * day, 0.78 - 0.03 * day);
+    if (R.hemi.groundColor) R.hemi.groundColor.setRGB(0.20 + 0.28 * day, 0.22 + 0.17 * day, 0.34 - 0.18 * day);
     R.fill.intensity = 0.24 + 0.36 * day;
     const nf = [0.16, 0.19, 0.28], df = [0.78, 0.69, 0.44];
     if (R.scene.fog) {
