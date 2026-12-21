@@ -4152,7 +4152,7 @@ R.updateFogTex = function () {
     this.seenCtx.putImageData(img, 0, 0);
     ctx.globalCompositeOperation = 'destination-out';
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.46;
+    ctx.globalAlpha = 0.34;
     try { ctx.filter = 'blur(3px)'; } catch (e) {}
     ctx.drawImage(this.seenCv, 0, 0, W.w, W.h);
     try { ctx.filter = 'none'; } catch (e) {}
