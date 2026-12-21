@@ -4377,7 +4377,7 @@ R.drawSoldiersInst = function () {
     const px = u.x - W.w / 2, pz = u.y - W.h / 2;
     rot.makeRotationY(-(u.faceVis !== undefined ? u.faceVis : (u.facing || 0)));
     base.makeTranslation(px, 0, pz).multiply(rot);
-    if (u.pose === undefined) { let h = 0; for (let k = 0; k < u.id.length; k++) h = (h * 31 + u.id.charCodeAt(k)) | 0; u.pose = Math.abs(h) % 4; }
+    if (u.pose === undefined) { const nid = (typeof u.id === 'number') ? u.id : (String(u.id).length * 7919 + (parseInt(u.id, 10) || 0)); u.pose = ((nid * 2654435761) >>> 0) % 4; }
     const downed = (u.down > 0) || u.corpse;
     if (u.corpse) {
       // سقوط متدرّج: الجندي بيميل للأمام على وشه في نص ثانية
