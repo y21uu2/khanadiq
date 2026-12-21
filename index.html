@@ -4231,6 +4231,8 @@ R.buildSoldiersInst = function () {
     // الجنود بيرموا ظل بس مايستقبلوش ظل: الظل الذاتي على الأجزاء الرقيقة كان بيخليهم سود
     im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // كل الـindices بتبدأ أبيض: أي index مش مكتوب ليه لون بيفضل أسود في الشيدر
+    im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
     this.scene.add(im);
     return im;
   };
