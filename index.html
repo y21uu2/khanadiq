@@ -222,6 +222,10 @@
   #end .btns button.p{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border:0}
   #pause{position:absolute;inset:0;z-index:45;display:grid;place-items:center;background:rgba(6,8,5,.82)}
   #pause .box{width:100%;max-width:320px;padding:16px;border-radius:12px;text-align:center;
+  #qRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
+  #qRow .qbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
+    background:rgba(30,36,24,.9);color:#c9bb95}
+  #qRow .qbtn.on{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border-color:transparent;font-weight:700}
   #keysHelp{font-size:9.5px;color:#8d7c58;line-height:1.6;margin:6px 0 10px;padding:6px 8px;border:1px solid rgba(214,182,120,.18);border-radius:8px;background:rgba(0,0,0,.22)}
     background:linear-gradient(180deg,rgba(38,44,30,.98),rgba(18,22,15,.98));border:1px solid var(--line2)}
   #pause h3{margin:0 0 10px;font-size:16px}
@@ -339,6 +343,12 @@
     <h3>إيقاف مؤقت</h3>
     <div id="keysHelp">WASD أو الأسهم تحريك الكاميرا · Tab يلفّ على رجالتك<br>
       مسافة أو P إيقاف · B بناء · H ثبت · X هجوم · C احفر · F ركّز على المختار · L العدسة · + و − تقريب</div>
+    <div id="qRow"><span>الجودة</span>
+      <button class="qbtn" data-q="auto">تلقائي</button>
+      <button class="qbtn" data-q="0">منخفضة</button>
+      <button class="qbtn" data-q="1">متوسطة</button>
+      <button class="qbtn" data-q="2">عالية</button>
+    </div>
     <button id="resumeBtn">كمّل</button>
     <button id="restartBtn">ابدأ من الأول</button>
     <button id="quitBtn">القائمة الرئيسية</button>
@@ -375,6 +385,30 @@ const G = {
   drones: [], droneCD: 0, enemyDroneT: 28, missions: [], mines: [], rounds: [], dustT: 0,
   supply: 840, buildType: null, buildings: []
 };
+
+/* ---------- جودة الجرافيك: كشف الجهاز + حفظ اختيار اللاعب ---------- */
+const QUALITY_KEY = 'khanadiq_q';
+function readQualityPref() {
+  try { const v = localStorage.getItem(QUALITY_KEY); return v === null ? null : clamp(+v, 0, 2); }
+  catch (e) { return null; }
+}
+function saveQualityPref(q) {
+  try { localStorage.setItem(QUALITY_KEY, String(q)); } catch (e) {}
+}
+function detectQuality() {
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = navigator.deviceMemory || 4;
+  const short = Math.min(window.innerWidth || 999, window.innerHeight || 999);
+  let q = 2;
+  if (cores <= 4 || mem <= 3 || short <= 420) q = 1;
+  if (cores <= 2 || mem <= 2 || short <= 360) q = 0;
+  return q;
+}
+G.quality = readQualityPref();
+G.qualityAuto = G.quality === null;
+if (G.quality === null) G.quality = detectQuality();
+G.maxParts = 400;
+G.qualityLock = !G.qualityAuto;
 
 const TW = 48, TH = 24;      // iso tile
 const MAPW = 64, MAPH = 64;
@@ -1949,11 +1983,11 @@ function explode(x, y, r, dmg) {
     const k = clamp(1 - dcam / 26, 0, 1);
     if (k > 0) R.shake = Math.min(0.9, (R.shake || 0) + k * Math.min(0.5, r * 0.12));
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0, n = Math.max(4, Math.round(26 * partScale())); i < n; i++) {
     const a = rnd(0, Math.PI * 2), sp = rnd(0.4, 2.2);
     G.parts.push({ t: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.2, 0.6), max: 0.6 });
   }
-  for (let i = 0; i < 16; i++) G.parts.push({ t: 'smoke', x: x + rnd(-0.7, 0.7), y: y + rnd(-0.7, 0.7), life: rnd(1.8, 3.4), max: 3.4, s: rnd(0.55, 1.5) });
+  for (let i = 0, n = Math.max(3, Math.round(16 * partScale())); i < n; i++) G.parts.push({ t: 'smoke', x: x + rnd(-0.7, 0.7), y: y + rnd(-0.7, 0.7), life: rnd(1.8, 3.4), max: 3.4, s: rnd(0.55, 1.5) });
   G.parts.push({ t: 'flash', x, y, life: 0.18, max: 0.18 });
   G.parts.push({ t: 'boom', x, y, life: 0.5, max: 0.5 });
   // تدمير أكياس الرمل القريبة من الانفجار
@@ -2002,7 +2036,16 @@ function explode(x, y, r, dmg) {
   }
 }
 
+function partScale() { return G.quality >= 2 ? 1 : G.quality === 1 ? 0.6 : 0.35; }
+
 function updateParts(dt) {
+  if (G.parts.length > G.maxParts) {
+    let over = G.parts.length - G.maxParts;
+    for (let i = 0; i < G.parts.length && over > 0; i++) {
+      const t = G.parts[i].t;
+      if (t === 'smoke' || t === 'spark' || t === 'flash') { G.parts.splice(i, 1); i--; over--; }
+    }
+  }
   for (let i = G.parts.length - 1; i >= 0; i--) {
     const p = G.parts[i];
     if (p.t === 'grenade' || p.t === 'smokeG') {
@@ -2491,6 +2534,7 @@ R.init = function () {
   this.overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5';
   document.getElementById('app').insertBefore(this.overlay, document.getElementById('hud'));
   this.octx = this.overlay.getContext('2d');
+  this.applyQuality();
 
   this.mini = document.getElementById('mini');
   this.mctx = this.mini.getContext('2d');
@@ -2554,6 +2598,25 @@ R.makeGlow = function () {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+};
+
+R.applyQuality = function () {
+  const q = G.quality;
+  const sm = this.renderer.shadowMap;
+  sm.enabled = q >= 1;
+  sm.type = q >= 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  if (this.sun) {
+    const size = q >= 2 ? 2048 : q === 1 ? 1024 : 512;
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size);
+      if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
+    }
+    this.sun.castShadow = q >= 1;
+    this.sun.shadow.radius = q >= 2 ? 4.5 : 2.2;
+  }
+  this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q >= 2 ? 2 : q === 1 ? 1.25 : 1));
+  G.maxParts = q >= 2 ? 400 : q === 1 ? 240 : 120;
+  this.resize();
 };
 
 R.resize = function () {
@@ -5003,6 +5066,22 @@ function initUI() {
   };
   ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach(ev => window.addEventListener(ev, wakeBar, { passive: true }));
   wakeBar();
+  const syncQualityBtns = () => {
+    const cur = G.qualityAuto ? 'auto' : String(G.quality);
+    document.querySelectorAll('#qRow .qbtn').forEach(q => q.classList.toggle('on', q.dataset.q === cur));
+  };
+  document.querySelectorAll('#qRow .qbtn').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const v = b.dataset.q;
+      if (v === 'auto') { G.qualityAuto = true; G.qualityLock = false; try { localStorage.removeItem(QUALITY_KEY); } catch (err) {} G.quality = detectQuality(); }
+      else { G.quality = +v; G.qualityAuto = false; G.qualityLock = true; saveQualityPref(+v); }
+      R.applyQuality(); syncQualityBtns(); SFX.ui();
+      hint(G.qualityAuto ? 'الجودة تلقائي — تتظبط لوحدها حسب سرعة الجهاز' : 'الجودة اتثبتت على ' + (G.quality === 0 ? 'منخفضة' : G.quality === 1 ? 'متوسطة' : 'عالية'), 2200);
+    };
+  });
+  syncQualityBtns();
+
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
     b.onclick = (e) => {
@@ -5141,8 +5220,8 @@ function loop(t) {
     qT += 0.5;
     if (qT > 3 && G.running && !G.qualityLock) {
       qT = 0;
-      if (G.fps < 26 && G.quality > 0) { G.quality--; R.resize(); }
-      else if (G.fps > 52 && G.quality < 2) { G.quality++; R.resize(); }
+      if (G.fps < 26 && G.quality > 0) { G.quality--; R.applyQuality(); hint('الجودة نزلت تلقائي عشان اللعب يبقى سلس', 1800); }
+      else if (G.fps > 52 && G.quality < 2) { G.quality++; R.applyQuality(); }
     }
   }
   if (G.running && !G.paused && !G.over) {
@@ -5402,6 +5481,7 @@ function boot() {
     selectAll() { G.units.filter(u => u.side === 0 && !u.dead).forEach(u => G.sel.add(u.id)); updateCards(1); },
     order(o, x, y) { G.orderMode = o; applyOrder(x, y); },
     speed(s) { G.speed = s; },
+    quality(q) { if (q === undefined) return { q: G.quality, auto: G.qualityAuto, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled, maxParts: G.maxParts }; G.quality = q; G.qualityAuto = false; G.qualityLock = true; R.applyQuality(); return { q: G.quality, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled }; },
     lens(v) { G.lens = v; if (v) R.computeLens(); },
     cam(x, y, z) { G.cam.x = x; G.cam.y = y; if (z) G.cam.z = z; clampCam(); },
     centerOn,
