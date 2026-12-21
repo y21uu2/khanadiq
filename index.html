@@ -212,7 +212,8 @@
     border:1px solid var(--line2);background:rgba(48,56,38,.95)}
   #end .btns button.p{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border:0}
   #pause{position:absolute;inset:0;z-index:45;display:grid;place-items:center;background:rgba(6,8,5,.82)}
-  #pause .box{width:100%;max-width:280px;padding:16px;border-radius:12px;text-align:center;
+  #pause .box{width:100%;max-width:320px;padding:16px;border-radius:12px;text-align:center;
+  #keysHelp{font-size:9.5px;color:#8d7c58;line-height:1.6;margin:6px 0 10px;padding:6px 8px;border:1px solid rgba(214,182,120,.18);border-radius:8px;background:rgba(0,0,0,.22)}
     background:linear-gradient(180deg,rgba(38,44,30,.98),rgba(18,22,15,.98));border:1px solid var(--line2)}
   #pause h3{margin:0 0 10px;font-size:16px}
   #pause button{display:block;width:100%;margin-top:6px;padding:10px;border-radius:9px;font-size:13px;
@@ -326,6 +327,8 @@
 
   <div id="pause" class="hidden"><div class="box">
     <h3>إيقاف مؤقت</h3>
+    <div id="keysHelp">WASD أو الأسهم تحريك الكاميرا · Tab يلفّ على رجالتك<br>
+      مسافة أو P إيقاف · B بناء · H ثبت · X هجوم · C احفر · F ركّز على المختار · L العدسة · + و − تقريب</div>
     <button id="resumeBtn">كمّل</button>
     <button id="restartBtn">ابدأ من الأول</button>
     <button id="quitBtn">القائمة الرئيسية</button>
@@ -5251,13 +5254,34 @@ function setupInput() {
   // كيبورد للتجربة على الكمبيوتر
   window.addEventListener('keydown', e => {
     if (!G.running) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     const sp = 60 / G.cam.z;
-    if (e.key === 'w' || e.key === 'ArrowUp') G.cam.y -= sp;
-    if (e.key === 's' || e.key === 'ArrowDown') G.cam.y += sp;
-    if (e.key === 'a' || e.key === 'ArrowLeft') G.cam.x -= sp;
-    if (e.key === 'd' || e.key === 'ArrowRight') G.cam.x += sp;
-    if (e.key === ' ') { e.preventDefault(); togglePause(); }
-    if (e.key === 'l' || e.key === 'L') { G.lens = !G.lens; if (G.lens) R.computeLens(); }
+    if (k === 'w' || k === 'ArrowUp') G.cam.y -= sp;
+    if (k === 's' || k === 'ArrowDown') G.cam.y += sp;
+    if (k === 'a' || k === 'ArrowLeft') G.cam.x -= sp;
+    if (k === 'd' || k === 'ArrowRight') G.cam.x += sp;
+    if (k === ' ') { e.preventDefault(); togglePause(); }
+    if (k === 'Escape') { e.preventDefault(); if (!document.getElementById('buildPanel').classList.contains('hidden')) toggleBuildPanel(); else togglePause(); }
+    if (k === 'p') { e.preventDefault(); togglePause(); }
+    if (k === 'l') { G.lens = !G.lens; if (G.lens) R.computeLens(); hint(G.lens ? 'عدسة الديفيلاد شغالة' : 'العدسة اتقفلت', 1500); }
+    if (k === 'b') { e.preventDefault(); toggleBuildPanel(); }
+    if (k === 'h') { setOrder('hold'); SFX.ui(); }
+    if (k === 'x') { setOrder('attack'); SFX.ui(); }
+    if (k === 'c') { setOrder('dig'); SFX.ui(); }
+    if (k === 'Tab') {
+      e.preventDefault();
+      const mine = G.units.filter(u => u.side === 0 && !u.dead && !u.captured);
+      if (!mine.length) return;
+      G._tabIx = ((G._tabIx === undefined ? -1 : G._tabIx) + 1) % mine.length;
+      const u = mine[G._tabIx];
+      G.sel.clear(); G.sel.add(u.id); centerOn(u.x, u.y, true); updateCards(1); SFX.ui();
+    }
+    if (k === 'f') {
+      const sel = G.units.filter(u => u.side === 0 && G.sel.has(u.id) && !u.dead);
+      if (sel.length) { const c = sel[0]; centerOn(c.x, c.y, true); }
+    }
+    if (k === '+' || k === '=') { G.cam.z = clamp(G.cam.z * 1.12, 0.45, 1.9); }
+    if (k === '-') { G.cam.z = clamp(G.cam.z * 0.89, 0.45, 1.9); }
     clampCam();
   });
 }
