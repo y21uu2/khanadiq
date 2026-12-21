@@ -1801,8 +1801,21 @@ function updateSky(s) {
   const tgt = G.weather === 'storm' ? 1 : 0;
   G.storm += (tgt - G.storm) * Math.min(1, s * 0.55);
   if (R && R.scene.fog) {
-    R.scene.fog.near = 62 * (1 - G.storm * 0.5);
-    R.scene.fog.far = 178 * (1 - G.storm * 0.6);
+    R.scene.fog.near = 62 * (1 - G.storm * 0.55);
+    R.scene.fog.far = 178 * (1 - G.storm * 0.66);
+    if (R.scene.fog.color) {
+      const st = G.storm;
+      R.scene.fog.color.setRGB(
+        R.scene.fog.color.r * (1 - st * 0.12) + 0.62 * st * 0.12,
+        R.scene.fog.color.g * (1 - st * 0.12) + 0.50 * st * 0.12,
+        R.scene.fog.color.b * (1 - st * 0.12) + 0.31 * st * 0.12);
+    }
+  }
+  if (R && R.sun) {
+    const st = G.storm;
+    R.sun.intensity *= (1 - st * 0.38);
+    R.hemi.intensity *= (1 - st * 0.22);
+    if (R.renderer) R.renderer.toneMappingExposure = Math.max(0.42, R.renderer.toneMappingExposure * (1 - st * 0.18));
   }
 }
 
@@ -4436,7 +4449,7 @@ R.drawOverlay = function () {
   // تظليل العاصفة
   if ((G.storm || 0) > 0.02) {
     c.save();
-    c.fillStyle = `rgba(198,166,112,${(G.storm * 0.22).toFixed(3)})`;
+    c.fillStyle = `rgba(176,142,94,${(G.storm * 0.34).toFixed(3)})`;
     c.fillRect(0, 0, this.vw, this.vh);
     c.restore();
   }
