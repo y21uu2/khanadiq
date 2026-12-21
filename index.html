@@ -3827,11 +3827,11 @@ function mergeBoxes(specs) {
 function makeSoldierMesh(u) {
   const f = FACTIONS[u.fac];
   const g = new THREE.Group();
-  const camoM = new THREE.MeshStandardMaterial({ map: camoTex('olive'), roughness: 0.97, metalness: 0 });
-  const sandM = new THREE.MeshStandardMaterial({ map: camoTex('sand'), roughness: 0.97, metalness: 0 });
-  const gearM = new THREE.MeshStandardMaterial({ color: 0x6a6446, roughness: 0.95 });
+  const camoM = new THREE.MeshStandardMaterial({ map: camoTex('olive'), roughness: 0.97, metalness: 0, emissive: 0x24281c, emissiveIntensity: 1 });
+  const sandM = new THREE.MeshStandardMaterial({ map: camoTex('sand'), roughness: 0.97, metalness: 0, emissive: 0x2a2a20, emissiveIntensity: 1 });
+  const gearM = new THREE.MeshStandardMaterial({ color: 0x8a8258, roughness: 0.95, emissive: 0x22241a, emissiveIntensity: 1 });
   const darkM = new THREE.MeshStandardMaterial({ color: 0x33332c, roughness: 0.62, metalness: 0.4 });
-  const skinM = new THREE.MeshStandardMaterial({ color: 0xb08a63, roughness: 0.85 });
+  const skinM = new THREE.MeshStandardMaterial({ color: 0xc39a70, roughness: 0.85, emissive: 0x2a2018, emissiveIntensity: 1 });
   const bandM = new THREE.MeshStandardMaterial({ color: new THREE.Color(f.col).multiplyScalar(0.75), roughness: 0.9 });
 
   // رجلين (كل رجل قطعة واحدة: بنطلون + جزمة)
