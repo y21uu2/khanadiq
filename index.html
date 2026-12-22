@@ -1245,7 +1245,8 @@ function seekLosAll(dt) {
     if (vis.length) {
       u.noSeeT = 0;
       if (G.time < (u.restUntil || 0)) continue;
-      if (G.time - (u.lastCoverMove || -99) < 2) continue;
+      if (G.time - (u.lastCoverMove || -99) < 3) continue;
+      if ((u.suppression || 0) > 10) continue;
       const q0 = fireQ(u.x, u.y, vis);
       const cx0 = Math.floor(u.x), cy0 = Math.floor(u.y);
       let best = null, bq = q0;
@@ -1257,13 +1258,14 @@ function seekLosAll(dt) {
         let sep = 99;
         for (const o of G.units) { if (o === u || o.side !== u.side || o.dead) continue; const dd = Math.hypot(o.x - (tx + 0.5), o.y - (ty + 0.5)); if (dd < sep) sep = dd; }
         if (sep < 2.0) continue;
+        if (coverAt(tx + 0.5, ty + 0.5, fx, fy) < 1) continue;
         const q = fireQ(tx + 0.5, ty + 0.5, vis);
         if (q > bq) { bq = q; best = { x: tx + 0.5, y: ty + 0.5, q }; }
       }
       if (best && q0 < bq * 0.7) {
         const bp = findPath(u.x, u.y, best.x, best.y, 3000);
         if (bp && bp.length > 1) {
-          u.path = bp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.restUntil = G.time + 1.5;
+          u.path = bp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.restUntil = G.time + 3;
           if (u.side === 0) aiLog('repos', u, { q0: +q0.toFixed(1), q: +best.q.toFixed(1) });
         }
       }
@@ -1325,7 +1327,8 @@ function seekLosAll(dt) {
         }
         continue;
       }
-      // مفيش غطا في الطريق: يتقدّم خطوة قصيرة ناحية العدو
+      // مفيش غطا في الطريق: يتقدّم خطوة قصيرة ناحية العدو (بس لو مش تحت نار)
+      if ((u.suppression || 0) > 10) continue;
       const gx = u.x + (fx - u.x) * 0.25, gy = u.y + (fy - u.y) * 0.25;
       const pp = findPath(u.x, u.y, gx, gy, 4000);
       if (pp && pp.length > 1) {
