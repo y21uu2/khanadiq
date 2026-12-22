@@ -2070,6 +2070,16 @@ function placeBuilding(type, x, y) {
   return true;
 }
 
+// تنظيف أي مجسم (ميش أو مجموعة) بنفس الطريقة: الهندسة والخامات بتاعته هو بس
+function disposeObj(o) {
+  if (!o || !o.traverse) return;
+  o.traverse(x => {
+    if (x.geometry && x.geometry.dispose) x.geometry.dispose();
+    const mm = x.material;
+    if (mm) (Array.isArray(mm) ? mm : [mm]).forEach(m => { if (m && m.dispose) m.dispose(); });
+  });
+}
+
 function makeBuildingMesh(type) {
   const g = new THREE.Group();
   const box = (w, h, d, color, y, x = 0, z = 0) => {
@@ -4470,7 +4480,7 @@ R.buildMini = function () {
 /* ---------- نماذج الجنود والمركبات ---------- */
 R.buildUnitPool = function () {
   // نُنشئ النماذج عند الطلب في draw
-  this.units.forEach(g => { this.scene.remove(g); });
+  this.units.forEach(g => { this.scene.remove(g); disposeObj(g); });
   this.units.clear();
 };
 
@@ -4778,7 +4788,7 @@ R.draw = function (dt) {
   }
   // تنظيف
   for (const [id, g] of this.units) {
-    if (!seen.has(id)) { this.scene.remove(g); this.units.delete(id); }
+    if (!seen.has(id)) { this.scene.remove(g); disposeObj(g); this.units.delete(id); }
   }
 
   // ضباب الحرب
@@ -4801,7 +4811,7 @@ R.draw = function (dt) {
     for (const [b, m] of this.bldMeshes) {
       if (bseen.has(b)) continue;
       this.bldGroup.remove(m);
-      m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      disposeObj(m);
       this.bldMeshes.delete(b);
     }
   }
@@ -4849,7 +4859,7 @@ R.draw = function (dt) {
     }
   }
   for (const [c, m] of this.crateMap) {
-    if (!seenC.has(c)) { this.scene.remove(m); this.crateMap.delete(c); }
+    if (!seenC.has(c)) { this.scene.remove(m); disposeObj(m); this.crateMap.delete(c); }
   }
 
   // عربيات الإمداد
@@ -4871,7 +4881,7 @@ R.draw = function (dt) {
     }
   }
   for (const [L, m] of this.truckMap) {
-    if (!seenL.has(L)) { this.scene.remove(m); this.truckMap.delete(L); }
+    if (!seenL.has(L)) { this.scene.remove(m); disposeObj(m); this.truckMap.delete(L); }
   }
   this.drawSoldiersInst(dt);
   this.drawBlobs();
@@ -5217,7 +5227,7 @@ R.drawDrones3D = function (dt) {
     m.rotation.y = d.rot || 0;
     if (m.userData.rotors) m.userData.rotors.forEach(r => r.rotation.z += dt * 40);
   });
-  for (const [k, m] of this.droneMeshes) if (!seen.has(k)) { this.scene.remove(m); this.droneMeshes.delete(k); }
+  for (const [k, m] of this.droneMeshes) if (!seen.has(k)) { this.scene.remove(m); disposeObj(m); this.droneMeshes.delete(k); }
 };
 
 R.drawEffects3D = function (dt) {
