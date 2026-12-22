@@ -2538,7 +2538,7 @@ R.init = function () {
 
   this.sun = new THREE.DirectionalLight(0xffd9a0, 2.5);
   this.sun.castShadow = true;
-  this.sun.shadow.mapSize.set(2048, 2048);
+  this.sun.shadow.mapSize.set(1024, 1024);
   this.sun.shadow.camera.left = -68;
   this.sun.shadow.camera.right = 68;
   this.sun.shadow.camera.top = 68;
@@ -2547,7 +2547,7 @@ R.init = function () {
   this.sun.shadow.camera.far = 260;
   this.sun.shadow.bias = -0.0004;
   this.sun.shadow.normalBias = 0.09;
-  this.sun.shadow.radius = 4.5;
+  this.sun.shadow.radius = 6.5;
   this.scene.add(this.sun);
   this.scene.add(this.sun.target);
 
@@ -4629,7 +4629,7 @@ R.buildFog = function () {
   tex.needsUpdate = true;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(W.w, W.h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.96, color: 0x0a0f1a })
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.88, color: 0xffffff })
   );
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.16;
@@ -4640,7 +4640,7 @@ R.buildFog = function () {
   const ac = document.createElement('canvas');
   ac.width = ac.height = 200;
   const ax = ac.getContext('2d');
-  ax.fillStyle = 'rgba(4,7,14,0.93)';
+  ax.fillStyle = 'rgba(62,50,33,0.88)';
   ax.fillRect(0, 0, 200, 200);
   ax.globalCompositeOperation = 'destination-out';
   try { ax.filter = 'blur(1.5px)'; } catch (e) {}
@@ -4652,7 +4652,7 @@ R.buildFog = function () {
   at.minFilter = THREE.LinearFilter; at.magFilter = THREE.LinearFilter;
   const am = new THREE.Mesh(
     new THREE.PlaneGeometry(W.w * 10, W.h * 10),
-    new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, depthTest: false, opacity: 0.96, color: 0x0a0f1a })
+    new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, depthTest: false, opacity: 0.9, color: 0xffffff })
   );
   am.rotation.x = -Math.PI / 2;
   am.position.set(0, 0.15, 0);
@@ -4667,7 +4667,7 @@ R.updateFogTex = function () {
   const FS = this.fogScale || 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, W.w * FS, W.h * FS);
-  ctx.fillStyle = 'rgba(4,7,14,0.93)';
+  ctx.fillStyle = 'rgba(62,50,33,0.88)';
   ctx.fillRect(0, 0, W.w * FS, W.h * FS);
   // الذكري: المناطق اللي اتشافت قبل كده بتبقى نصف مظلمة (مش سودة)
   if (G.seen && this.seenCtx) {
@@ -4679,7 +4679,7 @@ R.updateFogTex = function () {
     this.seenCtx.putImageData(img, 0, 0);
     ctx.globalCompositeOperation = 'destination-out';
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.24;
+    ctx.globalAlpha = 0.34;
     try { ctx.filter = 'blur(' + (7 * FS) + 'px)'; } catch (e) {}
     ctx.drawImage(this.seenCv, 0, 0, W.w * FS, W.h * FS);
     try { ctx.filter = 'none'; } catch (e) {}
