@@ -714,7 +714,8 @@ const DEF = {
   traps:  { key: 'traps', name: 'حواجز دبابات', cost: 7, icon: '⩓', desc: 'المركبات مش بتعديها، الرجالة بتعدي' },
   mine:   { key: 'mine', name: 'ألغام', cost: 4, icon: '✷', desc: 'مدفونة — بتنفجر في أول عدو بيعدي' },
   mg:     { key: 'mg', name: 'رشاش', cost: 34, icon: '⁛', desc: 'رشاش ثابت — لازم جندي يمسكه' },
-  bunker: { key: 'bunker', name: 'بنكر', cost: 72, icon: '⌂', desc: 'سقف على خندق — المدفعية والدرون مش بتوصله' }
+  bunker: { key: 'bunker', name: 'بنكر', cost: 72, icon: '⌂', desc: 'سقف على خندق — المدفعية والدرون مش بتوصله' },
+  tt:     { key: 'tt', name: 'خندق دبابة', cost: 26, icon: '⊓', desc: 'خندق مفتوح للمركبات — الدبابة بتنزل فيه' }
 };
 
 /* ---------------- نصوص ---------------- */
@@ -751,7 +752,7 @@ window.addEventListener('unhandledrejection', e => {
    الجزء 2: الخريطة، التضاريس، خط النظر، المسارات
    ============================================================ */
 
-const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10, WIRE: 11, TRAPS: 12, BUNKER: 13 };
+const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10, WIRE: 11, TRAPS: 12, BUNKER: 13, TT: 14 };
 
 function mulberry32(a) {
   return function () {
@@ -790,11 +791,11 @@ function setTile(x, y, m) {
   W.mat[i] = m;
   W.cover[i] = (m === MAT.WALL || m === MAT.SANDBAG || m === MAT.ROCK) ? 3
     : m === MAT.RUBBLE ? 2 : m === MAT.TRENCH ? 3 : m === MAT.CRATER ? 1
-    : (m === MAT.WIRE || m === MAT.TRAPS) ? 1 : m === MAT.BUNKER ? 3 : 0;
+    : (m === MAT.WIRE || m === MAT.TRAPS) ? 1 : (m === MAT.BUNKER || m === MAT.TT) ? 3 : 0;
   W.los[i] = (m === MAT.WALL || m === MAT.ROCK) ? 1 : 0;
   W.block[i] = (m === MAT.WALL || m === MAT.ROCK || m === MAT.SANDBAG) ? 1 : 0;
   W.cost[i] = m === MAT.ROAD ? 0.85 : m === MAT.RUBBLE ? 1.9 : m === MAT.CRATER ? 1.35
-    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : m === MAT.WIRE ? 2.4 : m === MAT.BUNKER ? 1.15 : 1.0;
+    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : m === MAT.WIRE ? 2.4 : (m === MAT.BUNKER || m === MAT.TT) ? 1.15 : 1.0;
 }
 
 /* ---------- توليد الخريطة ---------- */
@@ -2107,6 +2108,14 @@ function placeDefence(type, x, y) {
     const p = pathFor(u, tx + 0.5, ty + 0.5);
     if (p) { u.path = p; u.pi = 0; u.state = 'move'; }
     toast('جنودنا بيحفروا خندق');
+    return true;
+  }
+  if (type === 'tt') {
+    if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
+    if (W.mat[idx(tx, ty)] === MAT.TT) { hint('فيه خندق دبابة هنا', 1600); return false; }
+    G.supply -= d.cost; G.stats.spent += d.cost;
+    setTile(tx, ty, MAT.TT);
+    toast('خندق دبابة اتحفر');
     return true;
   }
   if (type === 'bunker') {
@@ -4442,7 +4451,7 @@ R.makeGroundTexture = function () {
     [MAT.SAND]: '#b6a074', [MAT.DIRT]: '#b29b72', [MAT.GRASS]: '#a89a70',
     [MAT.ROAD]: '#5b574d', [MAT.RUBBLE]: '#a2947f', [MAT.FLOOR]: '#9d9284',
     [MAT.WALL]: '#8e8271', [MAT.SANDBAG]: '#a4916a', [MAT.TRENCH]: '#4b4436',
-    [MAT.CRATER]: '#8b8069', [MAT.ROCK]: '#8a8274', [MAT.BUNKER]: '#3a3a33'
+    [MAT.CRATER]: '#8b8069', [MAT.ROCK]: '#8a8274', [MAT.BUNKER]: '#3a3a33', [MAT.TT]: '#4f4636'
   };
   // نبني البلاطات بدقة صغيرة وبعدين نكبّرها بنعومة عشان الحدود بين البلاطات تختفي
   const baseC = texCanvas(W.w * 4, W.h * 4);
@@ -4605,6 +4614,7 @@ R.buildMini = function () {
     const m = W.mat[idx(tx, ty)];
     x.fillStyle = m === MAT.WALL ? '#8a7d63' : m === MAT.TRENCH ? '#3c372a'
       : m === MAT.BUNKER ? '#2f2f29'
+      : m === MAT.TT ? '#40392c'
       : m === MAT.ROAD ? '#4f4c45' : m === MAT.RUBBLE ? '#736b60'
         : m === MAT.SANDBAG ? '#9d8a63' : m === MAT.CRATER ? '#5f5748'
           : m === MAT.FLOOR ? '#7b7266' : '#8d7f5f';
