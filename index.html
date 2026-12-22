@@ -5624,11 +5624,15 @@ function updateHUD(dt) {
   document.getElementById('clock').textContent =
     `${(G.storm || 0) > 0.35 ? '⟿' : '☀'} ${num(hh)}:${num(String(mm).padStart(2, '0'))}`;
   const lowS = G.supply < 200;
+  // شيب التذاكر في وضع السيطرة بس: البحث والتدمير إقصاء ومفيهوش تذاكر في الأصل
+  const tkChip = MODE.id === 'skirmish'
+    ? `<span class="sl"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>`
+    : '';
   document.getElementById('statLine').innerHTML =
     `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
       `<s>+${dec(rate)}/د</s></span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)} +${dec(mrate)}/د</s></span>` +
-    `<span class="sl"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>`;
+    tkChip;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
