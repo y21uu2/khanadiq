@@ -713,7 +713,8 @@ const DEF = {
   wall:   { key: 'wall', name: 'حيطة خرسانة', cost: 11, icon: '▮', desc: 'بتوقف الرصاص والمشي' },
   traps:  { key: 'traps', name: 'حواجز دبابات', cost: 7, icon: '⩓', desc: 'المركبات مش بتعديها، الرجالة بتعدي' },
   mine:   { key: 'mine', name: 'ألغام', cost: 4, icon: '✷', desc: 'مدفونة — بتنفجر في أول عدو بيعدي' },
-  mg:     { key: 'mg', name: 'رشاش', cost: 34, icon: '⁛', desc: 'رشاش ثابت — لازم جندي يمسكه' }
+  mg:     { key: 'mg', name: 'رشاش', cost: 34, icon: '⁛', desc: 'رشاش ثابت — لازم جندي يمسكه' },
+  bunker: { key: 'bunker', name: 'بنكر', cost: 72, icon: '⌂', desc: 'سقف على خندق — المدفعية والدرون مش بتوصله' }
 };
 
 /* ---------------- نصوص ---------------- */
@@ -750,7 +751,7 @@ window.addEventListener('unhandledrejection', e => {
    الجزء 2: الخريطة، التضاريس، خط النظر، المسارات
    ============================================================ */
 
-const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10, WIRE: 11, TRAPS: 12 };
+const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10, WIRE: 11, TRAPS: 12, BUNKER: 13 };
 
 function mulberry32(a) {
   return function () {
@@ -789,11 +790,11 @@ function setTile(x, y, m) {
   W.mat[i] = m;
   W.cover[i] = (m === MAT.WALL || m === MAT.SANDBAG || m === MAT.ROCK) ? 3
     : m === MAT.RUBBLE ? 2 : m === MAT.TRENCH ? 3 : m === MAT.CRATER ? 1
-    : (m === MAT.WIRE || m === MAT.TRAPS) ? 1 : 0;
+    : (m === MAT.WIRE || m === MAT.TRAPS) ? 1 : m === MAT.BUNKER ? 3 : 0;
   W.los[i] = (m === MAT.WALL || m === MAT.ROCK) ? 1 : 0;
   W.block[i] = (m === MAT.WALL || m === MAT.ROCK || m === MAT.SANDBAG) ? 1 : 0;
   W.cost[i] = m === MAT.ROAD ? 0.85 : m === MAT.RUBBLE ? 1.9 : m === MAT.CRATER ? 1.35
-    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : m === MAT.WIRE ? 2.4 : 1.0;
+    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : m === MAT.WIRE ? 2.4 : m === MAT.BUNKER ? 1.15 : 1.0;
 }
 
 /* ---------- توليد الخريطة ---------- */
@@ -2108,6 +2109,14 @@ function placeDefence(type, x, y) {
     toast('جنودنا بيحفروا خندق');
     return true;
   }
+  if (type === 'bunker') {
+    if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
+    if (W.mat[idx(tx, ty)] === MAT.BUNKER) { hint('فيه بنكر هنا', 1600); return false; }
+    G.supply -= d.cost; G.stats.spent += d.cost;
+    setTile(tx, ty, MAT.BUNKER);
+    toast('بنكر اتحط');
+    return true;
+  }
   if (type === 'mg') {
     if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
     if ((G.mgs || []).some(m => Math.abs(m.x - (tx + 0.5)) < 0.1 && Math.abs(m.y - (ty + 0.5)) < 0.1)) { hint('فيه رشاش هنا', 1600); return false; }
@@ -2543,9 +2552,12 @@ function explode(x, y, r, dmg) {
     if (u.dead) continue;
     const d = dist(u.x, u.y, x, y);
     if (d > r) continue;
-    const inTrench = matAt(Math.floor(u.x), Math.floor(u.y)) === MAT.TRENCH;
+    const tileMat = matAt(Math.floor(u.x), Math.floor(u.y));
+    const inTrench = tileMat === MAT.TRENCH;
+    const inBunker = tileMat === MAT.BUNKER;
     let mul = u.stance === 'prone' ? 0.4 : u.stance === 'crouch' ? 0.62 : 1;
     if (inTrench) mul *= 0.32;
+    if (inBunker) mul *= 0.12;
     if (d > r * 0.55) mul *= 0.5;
     damageUnit(u, dmg * mul, null, 'blast');
     // ارتداد فيزيائي: الوحدة بتتزق بعيد عن الانفجار
@@ -4430,7 +4442,7 @@ R.makeGroundTexture = function () {
     [MAT.SAND]: '#b6a074', [MAT.DIRT]: '#b29b72', [MAT.GRASS]: '#a89a70',
     [MAT.ROAD]: '#5b574d', [MAT.RUBBLE]: '#a2947f', [MAT.FLOOR]: '#9d9284',
     [MAT.WALL]: '#8e8271', [MAT.SANDBAG]: '#a4916a', [MAT.TRENCH]: '#4b4436',
-    [MAT.CRATER]: '#8b8069', [MAT.ROCK]: '#8a8274'
+    [MAT.CRATER]: '#8b8069', [MAT.ROCK]: '#8a8274', [MAT.BUNKER]: '#3a3a33'
   };
   // نبني البلاطات بدقة صغيرة وبعدين نكبّرها بنعومة عشان الحدود بين البلاطات تختفي
   const baseC = texCanvas(W.w * 4, W.h * 4);
@@ -4592,6 +4604,7 @@ R.buildMini = function () {
   for (let ty = 0; ty < W.h; ty++) for (let tx = 0; tx < W.w; tx++) {
     const m = W.mat[idx(tx, ty)];
     x.fillStyle = m === MAT.WALL ? '#8a7d63' : m === MAT.TRENCH ? '#3c372a'
+      : m === MAT.BUNKER ? '#2f2f29'
       : m === MAT.ROAD ? '#4f4c45' : m === MAT.RUBBLE ? '#736b60'
         : m === MAT.SANDBAG ? '#9d8a63' : m === MAT.CRATER ? '#5f5748'
           : m === MAT.FLOOR ? '#7b7266' : '#8d7f5f';
