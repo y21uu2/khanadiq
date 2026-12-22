@@ -2245,11 +2245,15 @@ function updateSupply(s) {
   G.airT -= s;
   if (G.airT <= 0) {
     G.airT = rnd(105, 135);
-    const hq = W.spawn[0];
+    // الإنزال بينزل عند الفرقة الحيّة مش عند القاعدة الفاضية
+    const mates = G.units.filter(u => u.side === 0 && !u.dead && u.down <= 0 && !u.captured && !u.vehicle);
+    const hq = mates.length
+      ? { x: mates.reduce((a, u) => a + u.x, 0) / mates.length, y: mates.reduce((a, u) => a + u.y, 0) / mates.length }
+      : W.spawn[0];
     for (let i = 0; i < 3; i++) {
-      G.crates.push({ x: hq.x + rnd(-2.6, 2.6), y: hq.y + rnd(-2.6, 2.6), v: rnd(20, 40), y0: 7 + i * 1.3, t: 0, kind: 'air', life: 30 });
+      G.crates.push({ x: hq.x + rnd(-2.6, 2.6), y: hq.y + rnd(-2.6, 2.6), v: rnd(20, 40), y0: 7 + i * 1.3, t: 0, kind: 'air', life: 45 });
     }
-    toast('إنزال إمداد على القاعدة');
+    toast('إنزال إمداد على الفرقة');
   }
   G.dropT -= s;
   if (G.dropT <= 0) {
