@@ -1634,7 +1634,7 @@ function updateUnits(dt) {
 
     // عقل الجندي: تغطية محسوبة + نداء
     if (u.side === 0) { updateSquadRoles(dt); updateFlank(dt); }
-    callOut(u); if (u.side === 0) thinkCover(u, dt);
+    callOut(u); if (u.side === 0) thinkCover(u, dt); else if ((u.suppression || 0) > 0) thinkCover(u, dt);
 
     // ستانس
     if (u.vehicle) { u.stance = 'stand'; u.turret = lerp(u.turret || 0, u.facing, Math.min(1, dt * 3)); }
