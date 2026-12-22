@@ -3235,13 +3235,13 @@ R.buildTerrain = function () {
       for (let i = 0; i < 4; i++) aq.fillRect(i * 16 + 8, 0, 8, 8);
       const awnTex = new THREE.CanvasTexture(ac2);
       awnTex.colorSpace = THREE.SRGBColorSpace;
-      const awnGeo = new THREE.BoxGeometry(2.6, 0.05, 0.72);
+      const awnGeo = new THREE.BoxGeometry(2.0, 0.05, 0.62);
       awnGeo.rotateX(-0.35);
       const awn = inst(awnGeo, new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.95 }), shops.length);
-      const val = inst(new THREE.BoxGeometry(2.6, 0.2, 0.05), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
+      const val = inst(new THREE.BoxGeometry(2.0, 0.16, 0.05), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
       const step = inst(new THREE.BoxGeometry(2.7, 0.1, 0.42), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
       const SIGN_COLS = [0xb8452f, 0x2f5d7a, 0x3f6b3a, 0x8a6a2f, 0x6a3f6b];
-      const AWN_COLS = [0x9c3527, 0x2f5f8a, 0x3f6b3a, 0xd8cbb0];
+      const AWN_COLS = [0x8f4a3c, 0x46647d, 0x4d6b48, 0xcfc3aa];
       shops.forEach(([x, y, dx, dy, rot], i) => {
         const px = wx(x) + dx * 0.56, pz = wz(y) + dy * 0.56;
         const hh = hash(x, y);
