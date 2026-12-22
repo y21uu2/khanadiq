@@ -1862,10 +1862,10 @@ function updateSky(s) {
       0.42 + 0.58 * day,
       0.56 + 0.34 * day,
       1.0 - 0.28 * day);
-    R.hemi.intensity = 0.62 + 1.08 * day;
+    R.hemi.intensity = 0.62 + 0.43 * day;
     if (R.hemi.color) R.hemi.color.setRGB(0.36 + 0.49 * day, 0.44 + 0.38 * day, 0.78 - 0.03 * day);
     if (R.hemi.groundColor) R.hemi.groundColor.setRGB(0.22 + 0.40 * day, 0.24 + 0.29 * day, 0.34 - 0.12 * day);
-    R.fill.intensity = 0.24 + 0.64 * day;
+    R.fill.intensity = 0.24 + 0.31 * day;
     const nf = [0.16, 0.19, 0.28], df = [0.78, 0.69, 0.44];
     if (R.scene.fog) {
       const c = R.scene.fog.color;
@@ -2538,7 +2538,7 @@ R.init = function () {
 
   this.sun = new THREE.DirectionalLight(0xffd9a0, 2.5);
   this.sun.castShadow = true;
-  this.sun.shadow.mapSize.set(1024, 1024);
+  this.sun.shadow.mapSize.set(2048, 2048);
   this.sun.shadow.camera.left = -68;
   this.sun.shadow.camera.right = 68;
   this.sun.shadow.camera.top = 68;
@@ -2547,7 +2547,7 @@ R.init = function () {
   this.sun.shadow.camera.far = 260;
   this.sun.shadow.bias = -0.0004;
   this.sun.shadow.normalBias = 0.09;
-  this.sun.shadow.radius = 6.5;
+  this.sun.shadow.radius = 3;
   this.scene.add(this.sun);
   this.scene.add(this.sun.target);
 
@@ -3229,8 +3229,8 @@ R.buildTerrain = function () {
       const sign = inst(new THREE.BoxGeometry(2.5, 0.46, 0.12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), shops.length);
       const ac2 = document.createElement('canvas'); ac2.width = 64; ac2.height = 8;
       const aq = ac2.getContext('2d');
-      aq.fillStyle = '#7d3524'; aq.fillRect(0, 0, 64, 8);
-      aq.fillStyle = '#ddd2b6';
+      aq.fillStyle = '#8a2b20'; aq.fillRect(0, 0, 64, 8);
+      aq.fillStyle = '#e8e4dc';
       for (let i = 0; i < 4; i++) aq.fillRect(i * 16 + 8, 0, 8, 8);
       const awnTex = new THREE.CanvasTexture(ac2);
       awnTex.colorSpace = THREE.SRGBColorSpace;
@@ -4629,7 +4629,7 @@ R.buildFog = function () {
   tex.needsUpdate = true;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(W.w, W.h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.88, color: 0xffffff })
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.85, color: 0xffffff })
   );
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.16;
@@ -4640,7 +4640,7 @@ R.buildFog = function () {
   const ac = document.createElement('canvas');
   ac.width = ac.height = 200;
   const ax = ac.getContext('2d');
-  ax.fillStyle = 'rgba(62,50,33,0.88)';
+  ax.fillStyle = 'rgba(74,60,40,0.55)';
   ax.fillRect(0, 0, 200, 200);
   ax.globalCompositeOperation = 'destination-out';
   try { ax.filter = 'blur(1.5px)'; } catch (e) {}
@@ -4652,7 +4652,7 @@ R.buildFog = function () {
   at.minFilter = THREE.LinearFilter; at.magFilter = THREE.LinearFilter;
   const am = new THREE.Mesh(
     new THREE.PlaneGeometry(W.w * 10, W.h * 10),
-    new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, depthTest: false, opacity: 0.9, color: 0xffffff })
+    new THREE.MeshBasicMaterial({ map: at, transparent: true, depthWrite: false, depthTest: false, opacity: 0.6, color: 0xffffff })
   );
   am.rotation.x = -Math.PI / 2;
   am.position.set(0, 0.15, 0);
@@ -4667,7 +4667,7 @@ R.updateFogTex = function () {
   const FS = this.fogScale || 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, W.w * FS, W.h * FS);
-  ctx.fillStyle = 'rgba(62,50,33,0.88)';
+  ctx.fillStyle = 'rgba(20,20,15,1)';
   ctx.fillRect(0, 0, W.w * FS, W.h * FS);
   // الذكري: المناطق اللي اتشافت قبل كده بتبقى نصف مظلمة (مش سودة)
   if (G.seen && this.seenCtx) {
@@ -4679,7 +4679,7 @@ R.updateFogTex = function () {
     this.seenCtx.putImageData(img, 0, 0);
     ctx.globalCompositeOperation = 'destination-out';
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.34;
+    ctx.globalAlpha = 0.53;
     try { ctx.filter = 'blur(' + (7 * FS) + 'px)'; } catch (e) {}
     ctx.drawImage(this.seenCv, 0, 0, W.w * FS, W.h * FS);
     try { ctx.filter = 'none'; } catch (e) {}
