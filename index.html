@@ -711,8 +711,7 @@ const DEF = {
   trench: { key: 'trench', name: 'خندق', cost: 0, icon: '⌄', desc: 'جنودك بيحفروه — ستر ٣' },
   wire:   { key: 'wire', name: 'سلك', cost: 2, icon: '≋', desc: 'بيبطّأ أي حد بيعديه' },
   wall:   { key: 'wall', name: 'حيطة خرسانة', cost: 11, icon: '▮', desc: 'بتوقف الرصاص والمشي' },
-  traps:  { key: 'traps', name: 'حواجز دبابات', cost: 7, icon: '⩓', desc: 'المركبات مش بتعديها، الرجالة بتعدي' },
-  mine:   { key: 'mine', name: 'ألغام', cost: 4, icon: '✷', desc: 'مدفونة — بتنفجر في أول عدو بيعدي' }
+  traps:  { key: 'traps', name: 'حواجز دبابات', cost: 7, icon: '⩓', desc: 'المركبات مش بتعديها، الرجالة بتعدي' }
 };
 
 /* ---------------- نصوص ---------------- */
@@ -2107,14 +2106,6 @@ function placeDefence(type, x, y) {
     toast('جنودنا بيحفروا خندق');
     return true;
   }
-  if (type === 'mine') {
-    if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
-    if ((G.mines || []).some(m => m.x === tx + 0.5 && m.y === ty + 0.5)) { hint('فيه لغم هنا', 1600); return false; }
-    G.supply -= d.cost; G.stats.spent += d.cost;
-    (G.mines = G.mines || []).push({ x: tx + 0.5, y: ty + 0.5, side: 0 });
-    toast('لغم اتحط');
-    return true;
-  }
   const dmat = type === 'wire' ? MAT.WIRE : type === 'wall' ? MAT.WALL : MAT.TRAPS;
   if (W.mat[idx(tx, ty)] === dmat) { hint('موجود هنا بالفعل', 1600); return false; }
   if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
@@ -2173,21 +2164,6 @@ function destroyBuilding(b) {
     MODE.tickets[0] = Math.max(0, MODE.tickets[0] - 25);
     toast('خسرنا القاعدة الأمامية — ٢٥ تذكرة');
     if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت — القاعدة والتذاكر');
-  }
-}
-
-function updateDefences(dt) {
-  // الألغام: مدفونة ومش ظاهرة، وبتنفجر في أول عدو بيدوس عليها
-  if (G.mines && G.mines.length) {
-    for (let i = G.mines.length - 1; i >= 0; i--) {
-      const m = G.mines[i];
-      const foe = G.units.find(u => u.side !== m.side && !u.dead && dist(u.x, u.y, m.x, m.y) < 0.75);
-      if (foe) {
-        G.mines.splice(i, 1);
-        explode(m.x, m.y, 1.8, 95);
-        toast('لغم انفجر');
-      }
-    }
   }
 }
 
@@ -2528,7 +2504,6 @@ function explode(x, y, r, dmg) {
     if (inTrench) mul *= 0.32;
     if (d > r * 0.55) mul *= 0.5;
     damageUnit(u, dmg * mul, null, 'blast');
-    if (!isFinite(u.hp) && !G.dbg) G.dbg = { dmg: dmg, mul: mul, d: d, stance: u.stance, type: u.type, hp: String(u.hp), r: r };
     // ارتداد فيزيائي: الوحدة بتتزق بعيد عن الانفجار
     if (d > 0.35 && !u.dead) {
       const kb = (1 - d / (r * 1.5)) * 0.85;
@@ -6213,7 +6188,7 @@ function startGame(mode, fac, diff) {
   G.lorries = []; G.lorryT = rnd(30, 45);
   G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); G.visT = 0; G.visDirty = true;
   G.dayT = 0.28; G.weather = 'clear'; G.weatherT = rnd(70, 120); G.storm = 0;
-  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null; G.defType = null; G.mines = [];
+  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null;
 
   genMap(G.seed, mode);
   R.buildTerrain();
@@ -6308,7 +6283,6 @@ function loop(t) {
     updateParts(s);
     updateDrones(s);
     updateBuildings(s);
-    updateDefences(s);
     G.supRate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
     G.supply = Math.min(16000, G.supply + s * G.supRate);
     updateSupply(s); updateVisibility(s); updateSky(s);
@@ -6572,7 +6546,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateDefences(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
