@@ -1234,11 +1234,11 @@ function seekLosAll(dt) {
     const w = WEAPONS[UTYPES[u.type].w];
     const cx = Math.floor(u.x), cy = Math.floor(u.y);
     let bestT = null, bestS = -1e9;
-    for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
+    for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) {
       const tx = cx + dx, ty = cy + dy;
       if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
       const dSelf = Math.hypot(dx, dy);
-      if (dSelf < 1.5 || dSelf > 8) continue;
+      if (dSelf < 1.5 || dSelf > 12) continue;
       let los = 0, dmin = 1e9;
       for (const f of foes) {
         if (!hasLOS(tx + 0.5, ty + 0.5, f.x, f.y)) continue;
@@ -1255,7 +1255,16 @@ function seekLosAll(dt) {
       const sc = los * 4 + inR * 6 + c * 2 - dSelf * 0.7 - dmin * 0.15;
       if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, los, dmin: +dmin.toFixed(1) }; }
     }
-    if (!bestT) continue;
+    if (!bestT) {
+      // مفيش بلاطة ليها خط نظر: يتقدّم ناحية العدو لحد ما يشوفه
+      const gx = u.x + (fx - u.x) * 0.4, gy = u.y + (fy - u.y) * 0.4;
+      const pp = findPath(u.x, u.y, gx, gy, 4000);
+      if (pp && pp.length > 1) {
+        u.path = pp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
+        if (u.side === 0) aiLog('losMove', u, { to: [+gx.toFixed(1), +gy.toFixed(1)] });
+      }
+      continue;
+    }
     const p = findPath(u.x, u.y, bestT.x, bestT.y, 4000);
     if (p && p.length > 1) {
       u.path = p; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
