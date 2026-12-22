@@ -761,7 +761,16 @@ const idx = (x, y) => (y * W.w + x);
 const inB = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h;
 const matAt = (x, y) => inB(x, y) ? W.mat[idx(x, y)] : MAT.ROCK;
 const blocksLos = (x, y) => inB(x, y) ? W.los[idx(x, y)] === 1 : true;
-const blocksMove = (x, y) => inB(x, y) ? W.block[idx(x, y)] === 1 : true;
+// المباني بتمنع الحركة: مبنى جاهز بيقفل البلاطة اللي هو فيها واللي حواليها
+const blocksMove = (x, y) => {
+  if (!inB(x, y)) return true;
+  if (W.block[idx(x, y)] === 1) return true;
+  for (const b of W.buildings) {
+    if (!b.done) continue;
+    if (Math.abs(Math.floor(b.x) - x) <= 1 && Math.abs(Math.floor(b.y) - y) <= 1) return true;
+  }
+  return false;
+};
 
 function setTile(x, y, m) {
   if (!inB(x, y)) return;
@@ -6410,6 +6419,7 @@ function boot() {
     kill(u) { killUnit(u); },
     reinforce(s) { reinforce(s || 0); },
     build(t, x, y) { return placeBuilding(t, x, y); },
+    blocked(x, y) { return blocksMove(x, y); },
     boom(x, y, r, d) { explode(x, y, r, d); },
     selectAll() { G.units.filter(u => u.side === 0 && !u.dead).forEach(u => G.sel.add(u.id)); updateCards(1); },
     order(o, x, y) { G.orderMode = o; applyOrder(x, y); },
