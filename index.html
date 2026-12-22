@@ -277,6 +277,7 @@
     <div id="buildPanel" class="hidden">
       <div class="bpTitle">اختار اللي تبنيه — وتدوس على الأرض</div>
       <div class="bpRow" id="bpRow"></div>
+      <div class="bpRow" id="bpRow2" style="margin-top:6px"></div>
     </div>
     <button id="barToggle" class="pe">⌄</button>
   <button id="cardsBtn" class="pe">▤</button>
@@ -705,6 +706,15 @@ const BUILD = {
   ammo:    { key: 'ammo', name: 'مخزن ذخيرة', cost: 158, time: 8, icon: '▤', desc: 'بيموّل الجنود القريبين بالذخيرة' }
 };
 
+// دفاعات: نفس أسعار ديفيلاد (خندق ببلاش، سلك ٢، حيطة خرسانة ١١، حواجز دبابات ٧)
+const DEF = {
+  trench: { key: 'trench', name: 'خندق', cost: 0, icon: '⌄', desc: 'جنودك بيحفروه — ستر ٣' },
+  wire:   { key: 'wire', name: 'سلك', cost: 2, icon: '≋', desc: 'بيبطّأ أي حد بيعديه' },
+  wall:   { key: 'wall', name: 'حيطة خرسانة', cost: 11, icon: '▮', desc: 'بتوقف الرصاص والمشي' },
+  traps:  { key: 'traps', name: 'حواجز دبابات', cost: 7, icon: '⩓', desc: 'المركبات مش بتعديها، الرجالة بتعدي' }
+};
+const DEF_MAT = { wire: MAT.WIRE, wall: MAT.WALL, traps: MAT.TRAPS };
+
 /* ---------------- نصوص ---------------- */
 const TXT = {
   medic: ['مسعف!', 'أنا مصاب!', 'محتاج مسعف', 'جاي لك!'],
@@ -739,7 +749,7 @@ window.addEventListener('unhandledrejection', e => {
    الجزء 2: الخريطة، التضاريس، خط النظر، المسارات
    ============================================================ */
 
-const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10 };
+const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10, WIRE: 11, TRAPS: 12 };
 
 function mulberry32(a) {
   return function () {
@@ -777,11 +787,12 @@ function setTile(x, y, m) {
   const i = idx(x, y);
   W.mat[i] = m;
   W.cover[i] = (m === MAT.WALL || m === MAT.SANDBAG || m === MAT.ROCK) ? 3
-    : m === MAT.RUBBLE ? 2 : m === MAT.TRENCH ? 3 : m === MAT.CRATER ? 1 : 0;
+    : m === MAT.RUBBLE ? 2 : m === MAT.TRENCH ? 3 : m === MAT.CRATER ? 1
+    : (m === MAT.WIRE || m === MAT.TRAPS) ? 1 : 0;
   W.los[i] = (m === MAT.WALL || m === MAT.ROCK) ? 1 : 0;
   W.block[i] = (m === MAT.WALL || m === MAT.ROCK || m === MAT.SANDBAG) ? 1 : 0;
   W.cost[i] = m === MAT.ROAD ? 0.85 : m === MAT.RUBBLE ? 1.9 : m === MAT.CRATER ? 1.35
-    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : 1.0;
+    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : m === MAT.WIRE ? 2.4 : 1.0;
 }
 
 /* ---------- توليد الخريطة ---------- */
@@ -1038,7 +1049,7 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
 function findPath(sx, sy, tx, ty, maxNodes = 5000, veh = false) {
   let x0 = clamp(Math.round(sx), 0, W.w - 1), y0 = clamp(Math.round(sy), 0, W.h - 1);
   let x1 = clamp(Math.round(tx), 0, W.w - 1), y1 = clamp(Math.round(ty), 0, W.h - 1);
-  const blocked = (x, y) => blocksMove(x, y) || (veh && inB(x, y) && W.mat[idx(x, y)] === MAT.TRENCH);
+  const blocked = (x, y) => blocksMove(x, y) || (veh && inB(x, y) && (W.mat[idx(x, y)] === MAT.TRENCH || W.mat[idx(x, y)] === MAT.TRAPS));
   if (blocked(x1, y1)) {
     let found = null;
     for (let r = 1; r <= 3 && !found; r++) {
@@ -2076,6 +2087,31 @@ function placeBuilding(type, x, y) {
     if (p) { u.path = p; u.pi = 0; u.state = 'build'; }
   }
   toast('بدأنا ' + b.name);
+  return true;
+}
+
+function placeDefence(type, x, y) {
+  const d = DEF[type];
+  if (!d) return false;
+  const tx = Math.floor(x), ty = Math.floor(y);
+  if (!inB(tx, ty)) return false;
+  if (W.buildings.some(o => o.done && !o.rubble && Math.abs(Math.floor(o.x) - tx) <= 1 && Math.abs(Math.floor(o.y) - ty) <= 1)) { hint('فيه مبنى قريب أوي', 1800); return false; }
+  if (type === 'trench') {
+    if (W.mat[idx(tx, ty)] === MAT.TRENCH) { hint('فيه خندق هنا', 1600); return false; }
+    const men = G.units.filter(u => u.side === 0 && !u.dead && u.down <= 0 && !u.vehicle);
+    if (!men.length) { hint('مفيش رجالة تحفر', 1600); return false; }
+    const u = men.reduce((a, c) => dist(c.x, c.y, tx, ty) < dist(a.x, a.y, tx, ty) ? c : a, men[0]);
+    u.digTile = { x: tx, y: ty };
+    const p = pathFor(u, tx + 0.5, ty + 0.5);
+    if (p) { u.path = p; u.pi = 0; u.state = 'move'; }
+    toast('جنودنا بيحفروا خندق');
+    return true;
+  }
+  if (W.mat[idx(tx, ty)] === DEF_MAT[type]) { hint('موجود هنا بالفعل', 1600); return false; }
+  if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
+  G.supply -= d.cost; G.stats.spent += d.cost;
+  setTile(tx, ty, DEF_MAT[type]);
+  toast(d.name + ' اتحط');
   return true;
 }
 
@@ -5867,7 +5903,22 @@ function toggleBuildPanel() {
   const p = document.getElementById('buildPanel');
   const show = p.classList.contains('hidden');
   p.classList.toggle('hidden', !show);
-  if (!show) { G.buildType = null; return; }
+  if (!show) { G.buildType = null; G.defType = null; return; }
+  const row2 = document.getElementById('bpRow2');
+  row2.innerHTML = '';
+  Object.values(DEF).forEach(d => {
+    const el = document.createElement('button');
+    el.className = 'bb' + (G.defType === d.key ? ' on' : '');
+    el.innerHTML = `${d.icon} ${d.name}<small>${d.cost ? ar(d.cost) + ' إمداد' : 'ببلاش'}</small>`;
+    el.onclick = (e) => {
+      e.stopPropagation();
+      if (G.supply < d.cost) { hint('الإمداد مش كفاية', 1600); return; }
+      G.buildType = null; G.defType = d.key;
+      hint('دوس على الأرض عشان تحدد المكان', 2400);
+      p.classList.add('hidden');
+    };
+    row2.appendChild(el);
+  });
   const row = document.getElementById('bpRow');
   row.innerHTML = '';
   Object.values(BUILD).forEach(b => {
@@ -5958,6 +6009,7 @@ function updateMissions(dt) {
 
 function applyOrder(x, y) {
   if (G.buildType) { placeBuilding(G.buildType, x, y); G.buildType = null; return; }
+  if (G.defType) { placeDefence(G.defType, x, y); G.defType = null; return; }
   if (FIRE[G.orderMode]) { callFire(G.orderMode, x, y); return; }
   const units = G.units.filter(u => G.sel.has(u.id) && !u.dead && u.down <= 0);
   if (!units.length) { hint('اختار جندي الأول', 1800); return; }
@@ -6480,6 +6532,7 @@ function boot() {
     kill(u) { killUnit(u); },
     reinforce(s) { reinforce(s || 0); },
     build(t, x, y) { return placeBuilding(t, x, y); },
+    defence(t, x, y) { return placeDefence(t, x, y); },
     blocked(x, y) { return blocksMove(x, y); },
     boom(x, y, r, d) { explode(x, y, r, d); },
     selectAll() { G.units.filter(u => u.side === 0 && !u.dead).forEach(u => G.sel.add(u.id)); updateCards(1); },
