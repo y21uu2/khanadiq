@@ -1145,6 +1145,25 @@ function thinkCover(u, dt) {
   const r = bestCoverSpot(u, enemy, obj, desperate ? 7 : 4);
   if (r.best && Math.hypot(r.best.x - u.x, r.best.y - u.y) < 0.9) return;
   const underFire = u.suppression > 25;
+  // مفيش غطا خالص وهو في العراء وبيتضرب: يتحرك بعيد عن اتجاه العدو
+  if (desperate && (!r.best || r.gain <= 0.15)) {
+    const ax = enemy ? (u.x - enemy.x) : -Math.cos(u.facing || 0), ay = enemy ? (u.y - enemy.y) : -Math.sin(u.facing || 0);
+    const L = Math.hypot(ax, ay) || 1;
+    let bestT = null, bestS = -1e9;
+    for (let d = 4; d <= 8; d++) {
+      for (let a = -0.8; a <= 0.81; a += 0.4) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const tx = Math.round(u.x + (ax * ca - ay * sa) / L * d), ty = Math.round(u.y + (ax * sa + ay * ca) / L * d);
+        if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
+        const sc = coverAt(tx + 0.5, ty + 0.5, enemy ? enemy.x : tx, enemy ? enemy.y : ty) * 3 + d * 0.4;
+        if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5 }; }
+      }
+    }
+    if (bestT) {
+      const p2 = findPath(u.x, u.y, bestT.x, bestT.y, 3000);
+      if (p2 && p2.length > 1) { u.path = p2; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time; aiLog('fallback', u, { to: [+bestT.x.toFixed(1), +bestT.y.toFixed(1)] }); return; }
+    }
+  }
   if (r.best && (r.gain > 2.2 || (underFire && r.gain > 0.5) || (desperate && r.gain > 0.15))) {
     const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
     if (p && p.length > 1) {
