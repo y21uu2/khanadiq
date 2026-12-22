@@ -1133,8 +1133,9 @@ function thinkCover(u, dt) {
   if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) return;
   u.thinkT = (u.thinkT || 0) - dt;
   if (u.thinkT > 0) return;
-  u.thinkT = 1.2 + Math.random() * 0.6;
-  if (G.time - (u.lastCoverMove || -99) < 3) return;
+  const hot = (u.suppression || 0) > 0;
+  u.thinkT = hot ? 0.3 : (1.2 + Math.random() * 0.6);
+  if (!hot && G.time - (u.lastCoverMove || -99) < 3) return;
   let enemy = u.target && !u.target.dead ? u.target : null;
   if (!enemy) { for (const o of G.units) { if (o.side !== u.side && !o.dead && o.down <= 0 && canSee(u, o)) { enemy = o; break; } } }
   if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
@@ -1142,7 +1143,7 @@ function thinkCover(u, dt) {
   const r = bestCoverSpot(u, enemy, obj, 4);
   if (r.best && Math.hypot(r.best.x - u.x, r.best.y - u.y) < 0.9) return;
   const underFire = u.suppression > 25;
-  if (r.best && (r.gain > 2.2 || (underFire && r.gain > 1.0))) {
+  if (r.best && (r.gain > 2.2 || (underFire && r.gain > 0.5))) {
     const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
     if (p && p.length > 1) {
       u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time;
@@ -1483,10 +1484,16 @@ function updateUnits(dt) {
       }
     }
 
-    // استهداف
-    if (!u.target || u.target.dead || u.target.captured || !canSee(u, u.target)) {
-      if (u.target && !u.target.dead) u.lastSeen = { x: u.target.x, y: u.target.y }, u.lastSeenT = t;
+    // استهداف مع قفل: بيفضل على نفس الهدف لحد ما يموت، وسماحية ٢ ث لو اختفى
+    if (u.target && !u.target.dead && u.target.id === u.lockId) {
+      if (canSee(u, u.target)) u.lostT = 0;
+      else { u.lostT = (u.lostT || 0) + dt; if (u.lostT > 2) u.target = null; }
+    }
+    if (!u.target || u.target.dead || u.target.captured || (u.target && u.target.id !== u.lockId)) {
+      if (u.target && !u.target.dead) { u.lastSeen = { x: u.target.x, y: u.target.y }; u.lastSeenT = t; }
+      const prevLock = u.lockId;
       const nt = findTarget(u);
+      if (nt) { u.lockId = nt.id; u.lostT = 0; } else if (prevLock) { u.lockId = null; }
       if (nt) {
         if (!u.target && u.side === 0 && u.bubbleT <= 0 && Math.random() < 0.25) { u.bubble = pick(TXT.contact); u.bubbleT = 2.2; }
         u.target = nt;
@@ -1742,7 +1749,7 @@ function stepPath(u, dt, mul = 1) {
 }
 
 /* ---------------- القتال ---------------- */
-function combatStats() { const s = G.stats || (G.stats = {}); if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; return s; }
+function combatStats() { const s = G.stats || (G.stats = {}); if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; if (!s.byUnit) s.byUnit = {}; if (!s.byTarget) s.byTarget = {}; return s; }
 function aimAndFire(u, tgt, dt) {
   const w = WEAPONS[UTYPES[u.type].w];
   if (u.reloadT > 0) return;
@@ -1761,6 +1768,8 @@ function aimAndFire(u, tgt, dt) {
   for (let i = 0; i < burst; i++) {
     u.ammo--; if (u.ammo <= 0) break;
     ST.shots[u.side === 0 ? 0 : 1]++;
+    const bu = ST.byUnit[u.id] || (ST.byUnit[u.id] = { side: u.side, shots: 0, hits: 0, dmg: 0 });
+    bu.shots++;
     // دقة
     const coverMult = [1, 0.78, 0.52, 0.3][coverAt(tgt.x, tgt.y, u.x, u.y)] || 1;
     const rangeMult = clamp(1 - (d / w.range) * 0.45, 0.4, 1);
@@ -1775,6 +1784,9 @@ function aimAndFire(u, tgt, dt) {
       const dmg = w.dmg * falloff * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
       ST.hits[u.side === 0 ? 0 : 1]++;
       ST.dmg[tgt.side === 0 ? 0 : 1] += dmg;
+      bu.hits++; bu.dmg += dmg;
+      const bt = ST.byTarget[tgt.id] || (ST.byTarget[tgt.id] = { side: tgt.side, hits: 0, dmg: 0 });
+      bt.hits++; bt.dmg += dmg;
       if (w.splash) { explode(tgt.x, tgt.y, w.splash, w.dmg * 0.5); }
       else {
         // الرصاصة مقذوف: بتوصل بعد زمن حسب المسافة وسرعتها
