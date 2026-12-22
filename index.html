@@ -2530,7 +2530,7 @@ function explode(x, y, r, dmg) {
     if (d > r * 0.55) mul *= 0.5;
     const _hp0 = u.hp;
     damageUnit(u, dmg * mul, null, 'blast');
-    if (!isFinite(u.hp) && !G.dbg) G.dbg = { dmg: dmg, mul: mul, d: d, hpBefore: String(_hp0), hpAfter: String(u.hp), type: u.type };
+    if (!isFinite(u.hp) && !G.dbg) G.dbg = { dmg: String(dmg), r: String(r), x: String(x), y: String(y), mul: mul, d: d, hpBefore: String(_hp0), hpAfter: String(u.hp), type: u.type, stack: String(new Error().stack).split('\n').slice(1,5).join(' | ') };
     // ارتداد فيزيائي: الوحدة بتتزق بعيد عن الانفجار
     if (d > 0.35 && !u.dead) {
       const kb = (1 - d / (r * 1.5)) * 0.85;
