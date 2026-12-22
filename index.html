@@ -5794,6 +5794,11 @@ function updateHUD(dt) {
   const dec = v => String(Number(v).toFixed(1)).replace(/[0-9]/g, d => AR_D[+d]).replace('.', '٫');
   document.getElementById('clock').textContent =
     `${(G.storm || 0) > 0.35 ? '⟿' : '☀'} ${num(hh)}:${num(String(mm).padStart(2, '0'))}`;
+  const mine0 = G.units.filter(u => u.side === 0);
+  const fighting = mine0.filter(u => !u.dead && !(u.down > 0) && !u.carriedBy && !u.vehicle).length;
+  const wounded = mine0.filter(u => !u.dead && u.down > 0).length;
+  const carried = mine0.filter(u => !u.dead && u.carriedBy).length;
+  const fallen = mine0.filter(u => u.dead).length;
   const armyNow = G.units.filter(u => u.side === 0 && !u.dead && !u.captured).length;
   const armyMax = armyCap(0);
   const lowS = G.supply < 200;
@@ -5807,6 +5812,7 @@ function updateHUD(dt) {
       `<s>+${dec(rate)}/د</s></span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)} +${dec(mrate)}/د</s></span>` +
     `<span class="sl${armyNow >= armyMax ? ' low' : ''}"><i>جيش</i><b>${num(armyNow)}</b><s>/${num(armyMax)}</s></span>` +
+    `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)}</s></span>` +
     tkChip;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
