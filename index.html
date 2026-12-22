@@ -1227,7 +1227,7 @@ function takeCoverReflex(dt) {
     if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
     if (u.hold || u.orderMode === 'hold' || u.carriedBy || u.digTile) continue;
     if ((u.suppression || 0) <= 0) continue;
-    if (u.path && (u.suppression || 0) < 15) continue;   // بيمشي عادي؛ بس لو النار تقيلة يقطع الطريق وياخد غطا
+    // مضروب وفي العراء: يقطع أي طريق وياخد غطا (الفرامل بتمنع الثراشينج)
     const dirx = (u.target && !u.target.dead) ? u.target.x : u.x + Math.cos(u.facing || 0) * 6;
     const diry = (u.target && !u.target.dead) ? u.target.y : u.y + Math.sin(u.facing || 0) * 6;
     const cur = coverAt(u.x, u.y, dirx, diry);
@@ -1259,6 +1259,14 @@ function seekLosAll(dt) {
   G.losT = (G.losT || 0) - dt;
   if (G.losT > 0) return;
   G.losT = 1.0;
+  const inContact = {};
+  for (const o of G.units) {
+    if (o.dead || o.down > 0 || o.vehicle || o.captured) continue;
+    for (const e of G.units) {
+      if (e.side === o.side || e.dead || e.down > 0) continue;
+      if (canSee(o, e)) { inContact[o.id] = true; break; }
+    }
+  }
   for (const u of G.units) {
     if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
     if (u.path || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) { u.noSeeT = 0; continue; }
@@ -1293,7 +1301,42 @@ function seekLosAll(dt) {
       if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, los, dmin: +dmin.toFixed(1) }; }
     }
     if (!bestT) {
-      // مفيش بلاطة ليها خط نظر: يتقدّم ناحية العدو لحد ما يشوفه
+      // مفيش بلاطة ليها خط نظر: يتجمّع على أقرب رفيق في اتصال (مرساة حقيقية)
+      let mate = null, md = 1e9;
+      for (const o of G.units) {
+        if (o === u || o.side !== u.side || o.dead || o.down > 0 || o.vehicle || o.captured || !inContact[o.id]) continue;
+        const dd = Math.hypot(o.x - u.x, o.y - u.y);
+        if (dd < md) { md = dd; mate = o; }
+      }
+      if (mate && md > 12) {
+        let hop2 = null, hd = 99;
+        for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+          const tx = cx + dx, ty = cy + dy;
+          if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
+          const ds = Math.hypot(dx, dy);
+          if (ds < 1.5 || ds > 4) continue;
+          if (coverAt(tx + 0.5, ty + 0.5, mate.x, mate.y) < 1) continue;
+          if (Math.hypot(tx + 0.5 - mate.x, ty + 0.5 - mate.y) > md - 0.5) continue;
+          if (ds < hd) { hd = ds; hop2 = { x: tx + 0.5, y: ty + 0.5 }; }
+        }
+        if (hop2) {
+          const hp2 = findPath(u.x, u.y, hop2.x, hop2.y, 3000);
+          if (hp2 && hp2.length > 1) {
+            u.path = hp2; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
+            if (u.side === 0) aiLog('rallyHop', u, { d: +md.toFixed(1) });
+            continue;
+          }
+        }
+      } else if (mate && md > 3) {
+        const gx = u.x + (mate.x - u.x) * Math.min(1, 3 / md), gy = u.y + (mate.y - u.y) * Math.min(1, 3 / md);
+        const rp = findPath(u.x, u.y, gx, gy, 3000);
+        if (rp && rp.length > 1) {
+          u.path = rp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
+          if (u.side === 0) aiLog('rally', u, { d: +md.toFixed(1) });
+          continue;
+        }
+      }
+      // مفيش رفيق في اتصال: يتقدّم ناحية العدو لحد ما يشوفه
       const gx = u.x + (fx - u.x) * 0.4, gy = u.y + (fy - u.y) * 0.4;
       const pp = findPath(u.x, u.y, gx, gy, 4000);
       if (pp && pp.length > 1) {
