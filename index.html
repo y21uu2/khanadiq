@@ -1156,6 +1156,26 @@ function thinkCover(u, dt) {
 
 
 // توزيع الفرقة: قاعدة نار + اتنين مناورة + مؤخرة، بيتعاد كل ~٢ ثانية
+// لو مفيش نار من ٥ ثواني: دور المناورة يتقدّم لحد ما يرجع الاتصال
+function advanceIfStalled(dt) {
+  if (G.time - (G.lastShotT || 0) < 5) return;
+  if (G.time - (G.advT || 0) < 3) return;
+  G.advT = G.time;
+  for (const side of [0, 1]) {
+    const us = G.units.filter(u => u.side === side && !u.dead && u.down <= 0 && !u.vehicle);
+    const foes = G.units.filter(u => u.side !== side && !u.dead && u.down <= 0 && !u.vehicle);
+    if (!us.length || !foes.length) continue;
+    const fx = foes.reduce((a,u)=>a+u.x,0)/foes.length, fy = foes.reduce((a,u)=>a+u.y,0)/foes.length;
+    let n = 0;
+    for (const u of us) {
+      if (n >= 2) break;
+      if (u.role === 'rear') continue;
+      const p = findPath(u.x, u.y, fx + rnd(-2,2), fy + rnd(-2,2), 4000);
+      if (p && p.length > 2) { u.path = p; u.pi = 0; u.state = 'move'; n++; if (u.side === 0) aiLog('advance', u, { to: [+fx.toFixed(1), +fy.toFixed(1)] }); }
+    }
+  }
+}
+
 function updateFlank(dt) {
   for (const side of [0, 1]) {
     const us = G.units.filter(u => u.side === side && !u.dead && u.down <= 0 && !u.vehicle);
@@ -1633,7 +1653,7 @@ function updateUnits(dt) {
     }
 
     // عقل الجندي: تغطية محسوبة + نداء
-    if (u.side === 0) { updateSquadRoles(dt); updateFlank(dt); }
+    if (u.side === 0) { updateSquadRoles(dt); updateFlank(dt); advanceIfStalled(dt); }
     callOut(u); if (u.side === 0) thinkCover(u, dt); else if ((u.suppression || 0) > 0) thinkCover(u, dt);
 
     // ستانس
@@ -1819,6 +1839,7 @@ function aimAndFire(u, tgt, dt) {
   const burst = Math.min(w.burst, Math.ceil(u.ammo));
   const shots = [];
   const fac = FACTIONS[u.fac];
+  G.lastShotT = G.time;
   const ST = combatStats();
   for (let i = 0; i < burst; i++) {
     u.ammo--; if (u.ammo <= 0) break;
