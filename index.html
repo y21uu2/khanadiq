@@ -2828,7 +2828,8 @@ function updateMode(dt) {
   if (MODE.id !== 'squads' && MODE.id !== 'defend') {
     MODE.reinfT -= dt;
     if (MODE.reinfT <= 0) {
-      MODE.reinfT = DIFF[G.diff].reinforce;
+      const hasBarr = W.buildings.some(b => b.done && b.type === 'barracks' && b.side === 0);
+      MODE.reinfT = DIFF[G.diff].reinforce * (hasBarr ? 0.7 : 1);
       reinforce(0);
       if (MODE.id !== 'snd') reinforce(1);
     }
@@ -2863,7 +2864,8 @@ function checkElimination() {
 /* ---------- تعزيزات ---------- */
 function armyCap(side) {
   // سقف الجيش: نفس حدود التشكيل بتاعتنا لكل وضع (ديفيلاد بيحطه في شاشة المقاعد)
-  return side === 0 ? (MODE.id === 'snd' ? (MODE.armyStart || 9) : 10) : 12;
+  const barracks = W.buildings.some(b => b.done && b.type === 'barracks' && b.side === 0);
+  return side === 0 ? (MODE.id === 'snd' ? (MODE.armyStart || 9) : (barracks ? 13 : 10)) : 12;
 }
 
 function reinforce(side) {
@@ -2892,6 +2894,17 @@ function reinforce(side) {
     const k = 0.55;
     const tx = s.x + (mx - s.x) * k, ty = s.y + (my - s.y) * k;
     if (inB(Math.floor(tx), Math.floor(ty)) && !blocksMove(Math.floor(tx), Math.floor(ty))) { sx = tx; sy = ty; }
+  }
+  // نقطة التمركز الجاهزة بتبقى نقطة خروج التعزيزات
+  if (side === 0) {
+    const fobs = W.buildings.filter(b => b.done && b.type === 'fob' && b.side === 0);
+    if (fobs.length) {
+      const mates0 = G.units.filter(u => u.side === 0 && !u.dead && !u.vehicle);
+      const cx = mates0.length ? mates0.reduce((a, u) => a + u.x, 0) / mates0.length : s.x;
+      const cy = mates0.length ? mates0.reduce((a, u) => a + u.y, 0) / mates0.length : s.y;
+      const best = fobs.reduce((a, b) => (dist(b.x, b.y, cx, cy) < dist(a.x, a.y, cx, cy) ? b : a), fobs[0]);
+      if (inB(Math.floor(best.x + 1), Math.floor(best.y + 1)) && !blocksMove(Math.floor(best.x + 1), Math.floor(best.y + 1))) { sx = best.x + 1; sy = best.y + 1; }
+    }
   }
   const squad = spawnSquad(side, fac, sx + rnd(-1, 1), sy + rnd(-2, 2), n, comp);
   if (side === 0) {
