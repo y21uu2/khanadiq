@@ -4807,6 +4807,14 @@ R.draw = function (dt) {
       }
       const k = b.done ? 1 : Math.max(0.15, b.prog);
       m.scale.set(1, k, 1);
+      // الضرر باين: المبنى بيغمق كل ما الـhp ينزل، وبيطلع دخان تحت النص
+      const hurt = Math.max(0, Math.min(1, 1 - b.hp / 100));
+      m.traverse(o => {
+        if (!o.material || !o.material.color) return;
+        if (!o.userData.baseCol) o.userData.baseCol = o.material.color.clone();
+        o.material.color.copy(o.userData.baseCol).multiplyScalar(1 - hurt * 0.55);
+      });
+      if (hurt > 0.3 && Math.random() < 0.05) G.parts.push({ t: 'smoke', x: b.x + rnd(-0.7, 0.7), y: b.y + rnd(-0.7, 0.7), life: 1.7, max: 2.4, s: 0.9 });
     }
     for (const [b, m] of this.bldMeshes) {
       if (bseen.has(b)) continue;
