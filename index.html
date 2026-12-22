@@ -1658,7 +1658,8 @@ function updateUnits(dt) {
     // جريح على الأرض
     if (u.down > 0) { updateDown(u, dt); continue; }
 
-    u.suppression = Math.max(0, u.suppression - dt * 7);
+    // النار هديت؟ الكبت يخف بسرعة عشان الوحدة ترجع تقاتل
+    u.suppression = Math.max(0, u.suppression - dt * (G.time - (u.lastHitT || -99) > 1.5 ? 20 : 7));
     u.limping = Math.max(0, u.limping - dt);
     u.grenadeCD = Math.max(0, u.grenadeCD - dt);
     u.smokeCD = Math.max(0, u.smokeCD - dt);
@@ -1987,7 +1988,7 @@ function aimAndFire(u, tgt, dt) {
   const w = WEAPONS[UTYPES[u.type].w];
   if (u.reloadT > 0) return;
   if (u.ammo <= 0) return;
-  if (u.suppression > 62 && !u.vehicle) { u.aimT = 0; return; }
+  if (u.suppression > 75 && !u.vehicle) { u.aimT = 0; return; }
   const d = dist(u.x, u.y, tgt.x, tgt.y);
   u.aimT += dt;
   const aimNeed = 0.55 + (u.suppression > 40 ? 0.5 : 0);
@@ -2002,7 +2003,7 @@ function aimAndFire(u, tgt, dt) {
   for (let i = 0; i < burst; i++) {
     u.ammo--; if (u.ammo <= 0) break;
     ST.shots[u.side === 0 ? 0 : 1]++;
-    tgt.incoming = (tgt.incoming || 0) + 1;
+    tgt.incoming = (tgt.incoming || 0) + 1; tgt.lastHitT = G.time;
     const bu = ST.byUnit[u.id] || (ST.byUnit[u.id] = { side: u.side, shots: 0, hits: 0, dmg: 0 });
     bu.shots++;
     // دقة
