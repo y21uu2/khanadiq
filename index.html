@@ -5798,6 +5798,7 @@ function updateHUD(dt) {
   const fighting = mine0.filter(u => !u.dead && !(u.down > 0) && !u.carriedBy && !u.vehicle).length;
   const wounded = mine0.filter(u => !u.dead && u.down > 0).length;
   const carried = mine0.filter(u => !u.dead && u.carriedBy).length;
+  const veh0 = mine0.filter(u => !u.dead && u.vehicle).length;
   const fallen = mine0.filter(u => u.dead).length;
   const armyNow = G.units.filter(u => u.side === 0 && !u.dead && !u.captured).length;
   const armyMax = armyCap(0);
@@ -5812,7 +5813,7 @@ function updateHUD(dt) {
       `<s>+${dec(rate)}/د</s></span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)} +${dec(mrate)}/د</s></span>` +
     `<span class="sl${armyNow >= armyMax ? ' low' : ''}"><i>جيش</i><b>${num(armyNow)}</b><s>/${num(armyMax)}</s></span>` +
-    `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)}</s></span>` +
+    `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)} · ع ${num(veh0)}</s></span>` +
     tkChip;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
