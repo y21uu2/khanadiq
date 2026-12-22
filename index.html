@@ -1225,8 +1225,9 @@ function takeCoverReflex(dt) {
   G.tcT = 0.5;
   for (const u of G.units) {
     if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
-    if (u.path || u.hold || u.orderMode === 'hold' || u.carriedBy || u.digTile) continue;
+    if (u.hold || u.orderMode === 'hold' || u.carriedBy || u.digTile) continue;
     if ((u.suppression || 0) <= 0) continue;
+    if (u.path && (u.suppression || 0) < 15) continue;   // بيمشي عادي؛ بس لو النار تقيلة يقطع الطريق وياخد غطا
     const dirx = (u.target && !u.target.dead) ? u.target.x : u.x + Math.cos(u.facing || 0) * 6;
     const diry = (u.target && !u.target.dead) ? u.target.y : u.y + Math.sin(u.facing || 0) * 6;
     const cur = coverAt(u.x, u.y, dirx, diry);
