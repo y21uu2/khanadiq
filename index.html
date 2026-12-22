@@ -2070,6 +2070,20 @@ function placeBuilding(type, x, y) {
   return true;
 }
 
+function destroyBuilding(b) {
+  const i = W.buildings.indexOf(b);
+  if (i >= 0) W.buildings.splice(i, 1);
+  for (let k = 0; k < 6; k++) G.parts.push({ t: 'smoke', x: b.x + rnd(-0.8, 0.8), y: b.y + rnd(-0.8, 0.8), life: rnd(1.6, 3), max: 3, s: rnd(0.8, 1.5) });
+  G.parts.push({ t: 'boom', x: b.x, y: b.y, life: 0.5, max: 0.5 });
+  toast(BUILD[b.type].name + ' اتدمّر');
+  // ديفيلاد: القاعدة الأمامية بتكلف ٢٥ تذكرة لما تتحط
+  if (b.type === 'fob' && b.side === 0 && MODE.id === 'skirmish') {
+    MODE.tickets[0] = Math.max(0, MODE.tickets[0] - 25);
+    toast('خسرنا القاعدة الأمامية — ٢٥ تذكرة');
+    if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت — القاعدة والتذاكر');
+  }
+}
+
 function updateBuildings(dt) {
   for (const b of W.buildings) {
     if (b.done) continue;
@@ -2351,6 +2365,15 @@ function explode(x, y, r, dmg) {
   for (let i = 0, n = Math.max(3, Math.round(16 * partScale())); i < n; i++) G.parts.push({ t: 'smoke', x: x + rnd(-0.7, 0.7), y: y + rnd(-0.7, 0.7), life: rnd(1.8, 3.4), max: 3.4, s: rnd(0.55, 1.5) });
   G.parts.push({ t: 'flash', x, y, life: 0.18, max: 0.18 });
   G.parts.push({ t: 'boom', x, y, life: 0.5, max: 0.5 });
+  // ضرر المباني: كل انفجار بيخصم من hp حسب القرب
+  for (const b of W.buildings.slice()) {
+    if (!b.done) continue;
+    const d = dist(b.x, b.y, x, y);
+    if (d > r + 1.2) continue;
+    const k = 1 - Math.min(1, d / (r + 1.2)) * 0.6;
+    b.hp -= dmg * k;
+    if (b.hp <= 0) destroyBuilding(b);
+  }
   // تدمير أكياس الرمل القريبة من الانفجار
   if (r >= 2.2 && R && R.bagInst && R.bagIdx) {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -4730,6 +4753,31 @@ R.draw = function (dt) {
   }
 
   // ضباب الحرب
+  // المباني: بترسم فعلاً، وارتفاعها بيبان مع تقدم البناء
+  if (!this.bldGroup) { this.bldGroup = new THREE.Group(); this.scene.add(this.bldGroup); this.bldMeshes = new Map(); }
+  {
+    const bseen = new Set();
+    for (const b of W.buildings) {
+      bseen.add(b);
+      let m = this.bldMeshes.get(b);
+      if (!m) {
+        const col = b.type === 'fob' ? 0xc8a86a : b.type === 'barracks' ? 0x8f8560 : b.type === 'medtent' ? 0xd9e2da : 0xa8793f;
+        m = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.2, 2.0),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.92 }));
+        m.castShadow = true; m.receiveShadow = true;
+        m.position.set(b.x - W.w / 2, 0.6, b.y - W.h / 2);
+        this.bldGroup.add(m);
+        this.bldMeshes.set(b, m);
+      }
+      const k = b.done ? 1 : Math.max(0.15, b.prog);
+      m.scale.set(1, k, 1);
+      m.position.y = 0.6 * k;
+    }
+    for (const [b, m] of this.bldMeshes) {
+      if (bseen.has(b)) continue;
+      this.bldGroup.remove(m); m.geometry.dispose(); m.material.dispose(); this.bldMeshes.delete(b);
+    }
+  }
   if (!this.fogMesh) this.buildFog();
   if (G.visDirty) { this.updateFogTex(); G.visDirty = false; }
 
@@ -6310,6 +6358,8 @@ function boot() {
     errors: G.errors,
     kill(u) { killUnit(u); },
     reinforce(s) { reinforce(s || 0); },
+    build(t, x, y) { return placeBuilding(t, x, y); },
+    boom(x, y, r, d) { explode(x, y, r, d); },
     selectAll() { G.units.filter(u => u.side === 0 && !u.dead).forEach(u => G.sel.add(u.id)); updateCards(1); },
     order(o, x, y) { G.orderMode = o; applyOrder(x, y); },
     speed(s) { G.speed = s; },
