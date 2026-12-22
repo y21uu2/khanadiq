@@ -428,7 +428,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const rndi = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+const dist = (ax, ay, bx, by) => { const d = Math.hypot(ax - bx, ay - by); return Number.isFinite(d) ? d : 1e6; };
 const dist2 = (ax, ay, bx, by) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
 const now = () => performance.now();
 
@@ -2787,7 +2787,17 @@ function reinforce(side) {
     G.manpower -= n; G.stats.reinf = (G.stats.reinf || 0) + 1; G.stats.manSpent = (G.stats.manSpent || 0) + n;
   }
   const fac = side === 0 ? G.fac : G.enemyFac;
-  const squad = spawnSquad(side, fac, s.x + rnd(-1, 1), s.y + rnd(-2, 2), n, comp);
+  // التعزيزات بتدخل قريبة من خط القتال مش من ركن الخريطة
+  let sx = s.x, sy = s.y;
+  const mates = G.units.filter(u => u.side === side && !u.dead && u.down <= 0 && !u.captured && !u.vehicle);
+  if (mates.length) {
+    const mx = mates.reduce((a, u) => a + u.x, 0) / mates.length;
+    const my = mates.reduce((a, u) => a + u.y, 0) / mates.length;
+    const k = 0.55;
+    const tx = s.x + (mx - s.x) * k, ty = s.y + (my - s.y) * k;
+    if (inB(Math.floor(tx), Math.floor(ty)) && !blocksMove(Math.floor(tx), Math.floor(ty))) { sx = tx; sy = ty; }
+  }
+  const squad = spawnSquad(side, fac, sx + rnd(-1, 1), sy + rnd(-2, 2), n, comp);
   if (side === 0) {
     G.playerUnits.push(...squad);
     toast('تعزيزات وصلت: ' + ar(n));
