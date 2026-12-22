@@ -2244,6 +2244,7 @@ function updateSupply(s) {
   // ديفيلاد: ٣/د للفصائل و٤/د للمتمردين، +٣/د لكل نقطة محتلة
   const zOwn = (W.zones || []).filter(z => z.owner === 0).length;
   const manRate = ((G.fac === 2) ? 4 : 3) + zOwn * 3;
+  G.manRate = manRate;
   G.manpower = Math.min(G.manCap, (G.manpower || 0) + s * (manRate / 60));
   G.airT -= s;
   if (G.airT <= 0) {
@@ -5614,7 +5615,8 @@ function updateHUD(dt) {
   document.getElementById('objSub').textContent = o.s;
   const hh = Math.floor(((G.dayT || 0) * 24 + 6) % 24), mm = Math.floor((((G.dayT || 0) * 24 + 6) % 1) * 60);
   const wIcon = (G.storm || 0) > 0.35 ? 'عاصفة' : 'صافي';
-  const rate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
+  const rate = (G.supRate || (0.9 + W.zones.filter(z => z.owner === 0).length * 0.5)) * 60;
+  const mrate = G.manRate || 0;
   const tk2 = ticketsNow();
   const mp = Math.floor(G.manpower || 0), mcap = Math.round(G.manCap || 0);
   const num = v => ar(v);
@@ -5624,8 +5626,8 @@ function updateHUD(dt) {
   const lowS = G.supply < 200;
   document.getElementById('statLine').innerHTML =
     `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
-      `${lowS ? `<s>+${dec(rate)}/ث</s>` : ''}</span>` +
-    `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)}</s></span>` +
+      `<s>+${dec(rate)}/د</s></span>` +
+    `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)} +${dec(mrate)}/د</s></span>` +
     `<span class="sl"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
@@ -6039,7 +6041,8 @@ function loop(t) {
     updateParts(s);
     updateDrones(s);
     updateBuildings(s);
-    G.supply = Math.min(16000, G.supply + s * (0.9 + W.zones.filter(z => z.owner === 0).length * 0.5));
+    G.supRate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
+    G.supply = Math.min(16000, G.supply + s * G.supRate);
     updateSupply(s); updateVisibility(s); updateSky(s);
     digUpdate(s);
     G.droneCD = Math.max(0, G.droneCD - s);
