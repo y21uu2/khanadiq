@@ -2281,7 +2281,7 @@ function updateSky(s) {
     const night = Math.max(0, 1 - day * 1.6);
     if (R.sInst && R.sInst.parts) for (const pt of R.sInst.parts) {
       const m = pt.im && pt.im.material;
-      if (m && m.emissive) m.emissive.setRGB(0.20 * night, 0.20 * night, 0.24 * night);
+      if (m && m.emissive) m.emissive.setRGB(0.07 * night, 0.07 * night, 0.09 * night);
     }
   }
   // الطقس
