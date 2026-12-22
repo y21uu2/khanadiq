@@ -2903,7 +2903,10 @@ function reinforce(side) {
       const cx = mates0.length ? mates0.reduce((a, u) => a + u.x, 0) / mates0.length : s.x;
       const cy = mates0.length ? mates0.reduce((a, u) => a + u.y, 0) / mates0.length : s.y;
       const best = fobs.reduce((a, b) => (dist(b.x, b.y, cx, cy) < dist(a.x, a.y, cx, cy) ? b : a), fobs[0]);
-      if (inB(Math.floor(best.x + 1), Math.floor(best.y + 1)) && !blocksMove(Math.floor(best.x + 1), Math.floor(best.y + 1))) { sx = best.x + 1; sy = best.y + 1; }
+      for (const [ox, oy] of [[2,0],[0,2],[-2,0],[0,-2],[2,2],[-2,2],[2,-2],[-2,-2]]) {
+        const tx0 = Math.floor(best.x + ox), ty0 = Math.floor(best.y + oy);
+        if (inB(tx0, ty0) && !blocksMove(tx0, ty0)) { sx = tx0 + 0.5; sy = ty0 + 0.5; break; }
+      }
     }
   }
   const squad = spawnSquad(side, fac, sx + rnd(-1, 1), sy + rnd(-2, 2), n, comp);
