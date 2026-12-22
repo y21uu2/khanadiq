@@ -2828,8 +2828,7 @@ function updateMode(dt) {
   if (MODE.id !== 'squads' && MODE.id !== 'defend') {
     MODE.reinfT -= dt;
     if (MODE.reinfT <= 0) {
-      const hasBarr = W.buildings.some(b => b.done && b.type === 'barracks' && b.side === 0);
-      MODE.reinfT = DIFF[G.diff].reinforce * (hasBarr ? 0.7 : 1);
+      MODE.reinfT = DIFF[G.diff].reinforce;
       reinforce(0);
       if (MODE.id !== 'snd') reinforce(1);
     }
