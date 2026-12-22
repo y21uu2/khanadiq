@@ -1140,6 +1140,7 @@ function thinkCover(u, dt) {
   let enemy = u.target && !u.target.dead ? u.target : null;
   if (!enemy) { for (const o of G.units) { if (o.side !== u.side && !o.dead && o.down <= 0 && canSee(u, o)) { enemy = o; break; } } }
   if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
+  if (!enemy && u.lastFireFrom && G.time - (u.lastFireT || 0) < 8) enemy = u.lastFireFrom;
   if (u.role === 'base' && !((u.suppression || 0) > 0) && !((u.openT || 0) > 1.2)) return;
   const obj = u.role === 'maneuver' ? (enemy || u.objective) : (u.objective || (W.spawn[u.side === 0 ? 1 : 0]));
   const r = bestCoverSpot(u, enemy, obj, desperate ? 7 : 4);
@@ -1147,13 +1148,16 @@ function thinkCover(u, dt) {
   const underFire = u.suppression > 25;
   // مفيش غطا خالص وهو في العراء وبيتضرب: يتحرك بعيد عن اتجاه العدو
   if (desperate && (!r.best || r.gain <= 0.15)) {
-    const ax = enemy ? (u.x - enemy.x) : -Math.cos(u.facing || 0), ay = enemy ? (u.y - enemy.y) : -Math.sin(u.facing || 0);
-    const L = Math.hypot(ax, ay) || 1;
+    const ex0 = enemy ? enemy.x : u.x, ey0 = enemy ? enemy.y : u.y;
+    const fdx = u.x - ex0, fdy = u.y - ey0;
+    const Lf = Math.hypot(fdx, fdy) || 1;
+    const sgn = Math.random() < 0.5 ? 1 : -1;
+    const ax = (-fdy / Lf) * sgn, ay = (fdx / Lf) * sgn;   // عمودي على اتجاه النار
     let bestT = null, bestS = -1e9;
     for (let d = 4; d <= 8; d++) {
       for (let a = -0.8; a <= 0.81; a += 0.4) {
         const ca = Math.cos(a), sa = Math.sin(a);
-        const tx = Math.round(u.x + (ax * ca - ay * sa) / L * d), ty = Math.round(u.y + (ax * sa + ay * ca) / L * d);
+        const tx = Math.round(u.x + (ax * ca - ay * sa) * d), ty = Math.round(u.y + (ax * sa + ay * ca) * d);
         if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
         const sc = coverAt(tx + 0.5, ty + 0.5, enemy ? enemy.x : tx, enemy ? enemy.y : ty) * 3 + d * 0.4;
         if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5 }; }
@@ -1910,6 +1914,9 @@ function aimAndFire(u, tgt, dt) {
     if (Math.random() < p) {
       const falloff = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
       const dmg = w.dmg * falloff * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
+      const sees = canSee(tgt, u);
+      tgt.lastFireFrom = { x: u.x + (sees ? 0 : rnd(-2.5, 2.5)), y: u.y + (sees ? 0 : rnd(-2.5, 2.5)) };
+      tgt.lastFireT = G.time;
       ST.hits[u.side === 0 ? 0 : 1]++;
       ST.dmg[tgt.side === 0 ? 0 : 1] += dmg;
       bu.hits++; bu.dmg += dmg;
