@@ -1204,6 +1204,7 @@ let UID = 1;
 const SMOKE = [];
 
 function makeUnit(side, fac, typeKey, x, y) {
+  if (!FACTIONS[fac]) { const fi = FACTIONS.findIndex(f => f.key === fac); fac = fi >= 0 ? fi : (side === 1 ? 1 : 0); }
   const t = UTYPES[typeKey], w = WEAPONS[t.w];
   const f = FACTIONS[fac];
   return {
