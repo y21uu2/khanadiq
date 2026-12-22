@@ -2538,13 +2538,14 @@ R.init = function () {
 
   this.sun = new THREE.DirectionalLight(0xffd9a0, 2.5);
   this.sun.castShadow = true;
-  this.sun.shadow.mapSize.set(2048, 2048);
-  this.sun.shadow.camera.left = -68;
-  this.sun.shadow.camera.right = 68;
-  this.sun.shadow.camera.top = 68;
-  this.sun.shadow.camera.bottom = -68;
+  this.sun.shadow.mapSize.set(4096, 4096);
+  this.sun.shadow.camera.left = -120;
+  this.sun.shadow.camera.right = 120;
+  this.sun.shadow.camera.top = 120;
+  this.sun.shadow.camera.bottom = -120;
   this.sun.shadow.camera.near = 1;
-  this.sun.shadow.camera.far = 260;
+  this.sun.shadow.camera.far = 320;
+  this.sun.shadow.camera.updateProjectionMatrix();
   this.sun.shadow.bias = -0.0004;
   this.sun.shadow.normalBias = 0.09;
   this.sun.shadow.radius = 3;
