@@ -1208,7 +1208,7 @@ function makeUnit(side, fac, typeKey, x, y) {
   const f = FACTIONS[fac];
   return {
     id: UID++, side, fac, type: typeKey,
-    name: pick(NAMES[fac]),
+    name: pick(NAMES[fac] || NAMES[side] || NAMES[0]),
     x, y, hp: t.hp, maxHp: t.hp,
     mag: w.mag, mags: w.mags, ammo: w.mag * w.mags,
     speed: t.speed, sight: t.sight,
