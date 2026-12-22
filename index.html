@@ -122,6 +122,8 @@
   #statLine .sl b.us{color:#f2c979}
   #statLine .sl s.them{color:#8a7f68}
   #statLine .sl.rate{border-color:rgba(224,112,90,.5)}
+  #statLine .sl.blink{animation:blinkw .9s steps(2,end) infinite}
+  @keyframes blinkw{50%{opacity:.35}}
   #clock{position:absolute;top:calc(92px + var(--safe-t));right:calc(8px + var(--safe-r));
     font-size:10.5px;color:#9d9070;font-variant-numeric:tabular-nums;letter-spacing:.3px;
     background:rgba(10,13,8,.55);padding:2px 7px;border-radius:6px}
@@ -488,11 +490,11 @@ const UTYPES = {
   },
   tank: {
     key: 'tank', name: 'دبابة', short: 'دبابة', icon: '▰',
-    hp: 560, speed: 2.5, sight: 25, w: 'cannon', vehicle: true, crew: 2
+    hp: 560, speed: 2.5, sight: 25, w: 'cannon', vehicle: true, crew: 2, tickets: 4
   },
   apc: {
     key: 'apc', name: 'مدرعة', short: 'مدرعة', icon: '▭',
-    hp: 420, speed: 3.0, sight: 22, w: 'hmg', vehicle: true, crew: 2
+    hp: 420, speed: 3.0, sight: 22, w: 'hmg', vehicle: true, crew: 2, tickets: 3
   },
   lead: {
     key: 'lead', name: 'قائد فرقة', short: 'قائد', icon: '★',
@@ -1598,7 +1600,8 @@ function killUnit(u, from) {
   u.dead = true; u.corpse = true; if (typeof aiLog === 'function') aiLog('dead', u, { side: u.side }); u.state = 'dead'; u.down = 0; u.path = null; u.deadAt = G.time;
   // تذكرة على القتل (زي الأصل): كل قتيل بياخد تذكرة من فريقه
   if (MODE.id === 'skirmish') {
-    MODE.tickets[u.side === 0 ? 0 : 1] -= 1;
+    const tcost = u.vehicle ? ((UTYPES[u.type] && UTYPES[u.type].tickets) || 1) : 1;
+    MODE.tickets[u.side === 0 ? 0 : 1] -= tcost;
     if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت');
     else if (MODE.tickets[1] <= 0) endGame(true, 'تذاكر العدو خلصت');
   }
@@ -5626,7 +5629,8 @@ function updateHUD(dt) {
   const lowS = G.supply < 200;
   // شيب التذاكر في وضع السيطرة بس: البحث والتدمير إقصاء ومفيهوش تذاكر في الأصل
   const tkChip = MODE.id === 'skirmish'
-    ? `<span class="sl"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>`
+    ? `<span class="sl${tk2[0] < 37.5 ? ' low blink' : ''}"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>` +
+      `${tk2[0] < 37.5 ? '<span class="sl low blink"><i>تذاكرنا قليلة</i></span>' : ''}`
     : '';
   document.getElementById('statLine').innerHTML =
     `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
@@ -6291,6 +6295,7 @@ function boot() {
     G, MODE, W, R, MODES, FACTIONS, startGame,
     start(m, f, d) { startGame(m || 'skirmish', f ?? 0, d ?? 1); },
     errors: G.errors,
+    kill(u) { killUnit(u); },
     selectAll() { G.units.filter(u => u.side === 0 && !u.dead).forEach(u => G.sel.add(u.id)); updateCards(1); },
     order(o, x, y) { G.orderMode = o; applyOrder(x, y); },
     speed(s) { G.speed = s; },
