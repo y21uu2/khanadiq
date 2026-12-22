@@ -1130,7 +1130,7 @@ function bestCoverSpot(u, enemy, obj, radius) {
 }
 
 function thinkCover(u, dt) {
-  if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) return;
+  if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy || u.overwatch) return;
   const desperate = (u.openT || 0) > 1.2;
   u.thinkT = (u.thinkT || 0) - dt;
   if (u.thinkT > 0) return;
@@ -1156,6 +1156,37 @@ function thinkCover(u, dt) {
 
 
 // توزيع الفرقة: قاعدة نار + اتنين مناورة + مؤخرة، بيتعاد كل ~٢ ثانية
+// تقدّم بمناوبة: نص الفريق بيتحرك ونص بيغطّي، وبعد ٦ ث يتبادلوا
+function boundingOverwatch(dt) {
+  G.boundT = (G.boundT || 0) - dt;
+  if (G.boundT > 0) return;
+  G.boundT = 1.5;
+  const inContact = G.time - (G.lastShotT || -99) < 3;
+  for (const side of [0, 1]) {
+    const us = G.units.filter(u => u.side === side && !u.dead && u.down <= 0 && !u.vehicle);
+    if (us.length < 2) continue;
+    const BS = G.bound || (G.bound = {});
+    const B = BS[side] || (BS[side] = { flip: 0, t: 0 });
+    if (inContact) { us.forEach(u => u.overwatch = false); continue; }
+    B.t += 1.5;
+    if (B.t > 6) { B.flip = 1 - B.flip; B.t = 0; }
+    let tx = 0, ty = 0, n = 0;
+    for (const u of us) if (u.lastSeen && G.time - (u.lastSeenT || 0) < 25) { tx += u.lastSeen.x; ty += u.lastSeen.y; n++; }
+    if (!n) continue;
+    tx /= n; ty /= n;
+    us.forEach((u, i) => {
+      if (i % 2 !== B.flip) { u.overwatch = true; return; }
+      u.overwatch = false;
+      if (u.path) return;
+      const r = bestCoverSpot(u, { x: tx, y: ty }, { x: tx, y: ty }, 6);
+      if (!r.best) return;
+      if (Math.hypot(r.best.x - tx, r.best.y - ty) > 12) return;
+      const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
+      if (p && p.length > 1) { u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time; if (u.side === 0) aiLog('bound', u, { to: [+r.best.x.toFixed(1), +r.best.y.toFixed(1)] }); }
+    });
+  }
+}
+
 // لو مفيش نار من ٥ ثواني: دور المناورة يتقدّم لحد ما يرجع الاتصال
 function advanceIfStalled(dt) {
   if (G.time - (G.lastShotT || 0) < 5) return;
@@ -1509,6 +1540,7 @@ function updateUnits(dt) {
     u.smokeCD = Math.max(0, u.smokeCD - dt);
     u.cover = coverAt(u.x, u.y, u.x + Math.cos(u.facing) * 8, u.y + Math.sin(u.facing) * 8);
     // الوقت اللي بيقضيه في العراء وهو بيتضرب
+    if ((G.diagT = (G.diagT || 0) - dt) <= 0) { G.diagT = 1; let sc = 0; for (const o of G.units) { if (o.side !== u.side && !o.dead && o.down <= 0 && canSee(u, o)) sc++; } u.seen = sc; }
     if ((u.suppression || 0) > 0 && u.cover < 1 && u.down <= 0) { u.openT = (u.openT || 0) + dt; if (u.openT > (u.openMax || 0)) u.openMax = u.openT; }
     else u.openT = 0;
 
@@ -1653,7 +1685,7 @@ function updateUnits(dt) {
     }
 
     // عقل الجندي: تغطية محسوبة + نداء
-    if (u.side === 0) { updateSquadRoles(dt); updateFlank(dt); advanceIfStalled(dt); }
+    if (u.side === 0) { updateSquadRoles(dt); updateFlank(dt); advanceIfStalled(dt); boundingOverwatch(dt); }
     callOut(u); if (u.side === 0) thinkCover(u, dt); else if ((u.suppression || 0) > 0) thinkCover(u, dt);
 
     // ستانس
@@ -1844,6 +1876,7 @@ function aimAndFire(u, tgt, dt) {
   for (let i = 0; i < burst; i++) {
     u.ammo--; if (u.ammo <= 0) break;
     ST.shots[u.side === 0 ? 0 : 1]++;
+    tgt.incoming = (tgt.incoming || 0) + 1;
     const bu = ST.byUnit[u.id] || (ST.byUnit[u.id] = { side: u.side, shots: 0, hits: 0, dmg: 0 });
     bu.shots++;
     // دقة
