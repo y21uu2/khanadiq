@@ -1142,13 +1142,23 @@ function thinkCover(u, dt) {
   if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
   if (u.role === 'base' && !((u.suppression || 0) > 0) && !((u.openT || 0) > 1.2)) return;
   const obj = u.role === 'maneuver' ? (enemy || u.objective) : (u.objective || (W.spawn[u.side === 0 ? 1 : 0]));
+  if (G.time < (u.restUntil || 0)) return;
+  if ((u.cover || 0) >= 2) u.moveStreak = 0;
   const r = bestCoverSpot(u, enemy, obj, desperate ? 7 : 4);
+  // متحركش لنقطة مش أحسن من اللي انت واقف عليها
+  if (r.best) {
+    const hereC = coverAt(u.x, u.y, enemy ? enemy.x : u.x + Math.cos(u.facing || 0) * 8, enemy ? enemy.y : u.y + Math.sin(u.facing || 0) * 8);
+    const thereC = coverAt(r.best.x, r.best.y, enemy ? enemy.x : r.best.x, enemy ? enemy.y : r.best.y);
+    if (thereC <= hereC && !desperate) return;
+  }
   if (r.best && Math.hypot(r.best.x - u.x, r.best.y - u.y) < 0.9) return;
   const underFire = u.suppression > 25;
   if (r.best && (r.gain > 2.2 || (underFire && r.gain > 0.5) || (desperate && r.gain > 0.15))) {
     const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
     if (p && p.length > 1) {
       u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time;
+      u.moveStreak = (u.moveStreak || 0) + 1;
+      if (u.moveStreak >= 2) { u.restUntil = G.time + 2; u.moveStreak = 0; }
       aiLog('cover', u, { from: [+u.x.toFixed(1), +u.y.toFixed(1)], to: [+r.best.x.toFixed(1), +r.best.y.toFixed(1)], gain: +r.gain.toFixed(2), underFire });
     }
   }
