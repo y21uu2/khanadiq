@@ -1269,10 +1269,10 @@ function seekLosAll(dt) {
   }
   for (const u of G.units) {
     if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
-    if (u.path || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) { u.noSeeT = 0; continue; }
+    if (u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) { u.noSeeT = 0; continue; }
     if (u.target && !u.target.dead && canSee(u, u.target)) { u.noSeeT = 0; continue; }
     u.noSeeT = (u.noSeeT || 0) + 1.0;
-    if (u.noSeeT < 2.5) continue;
+    if (u.noSeeT < 3) continue;
     const foes = G.units.filter(o => o.side !== u.side && !o.dead && o.down <= 0 && !o.vehicle && !o.captured);
     if (!foes.length) continue;
     const fx = foes.reduce((a, o) => a + o.x, 0) / foes.length, fy = foes.reduce((a, o) => a + o.y, 0) / foes.length;
