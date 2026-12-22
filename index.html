@@ -1290,7 +1290,11 @@ function seekLosAll(dt) {
       if (sep < 2.5) continue;
       const c = coverAt(tx + 0.5, ty + 0.5, fx, fy);
       const inR = dmin <= w.range ? 1 : 0;
-      const sc = los * 4 + inR * 6 + c * 2 - dSelf * 0.7 - dmin * 0.15;
+      // عقوبة القرب: بلاطة أقل من ٦ بلاطات من العدو تاخد خصم، و٧–١٠ تاخد مكافأة
+      let stand = 0;
+      if (dmin < 6) stand = -(6 - dmin) * 4;
+      else if (dmin >= 7 && dmin <= 10) stand = 6;
+      const sc = los * 4 + inR * 6 + c * 2 + stand - dSelf * 0.7 - dmin * 0.15;
       if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, los, dmin: +dmin.toFixed(1) }; }
     }
     if (!bestT) {
