@@ -1241,7 +1241,10 @@ function seekLosAll(dt) {
   for (const u of G.units) {
     if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
     if (u.path || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) { u.noSeeT = 0; continue; }
-    const vis = G.units.filter(o => o.side !== u.side && !o.dead && o.down <= 0 && !o.vehicle && !o.captured && canSee(u, o));
+    const foes = G.units.filter(o => o.side !== u.side && !o.dead && o.down <= 0 && !o.vehicle && !o.captured);
+    if (!foes.length) continue;
+    const fx = foes.reduce((a, o) => a + o.x, 0) / foes.length, fy = foes.reduce((a, o) => a + o.y, 0) / foes.length;
+    const vis = foes.filter(o => canSee(u, o));
     if (vis.length) {
       u.noSeeT = 0;
       if (G.time < (u.restUntil || 0)) continue;
@@ -1273,9 +1276,6 @@ function seekLosAll(dt) {
     }
     u.noSeeT = (u.noSeeT || 0) + 1.0;
     if (u.noSeeT < 2.5) continue;
-    const foes = G.units.filter(o => o.side !== u.side && !o.dead && o.down <= 0 && !o.vehicle && !o.captured);
-    if (!foes.length) continue;
-    const fx = foes.reduce((a, o) => a + o.x, 0) / foes.length, fy = foes.reduce((a, o) => a + o.y, 0) / foes.length;
     const w = WEAPONS[UTYPES[u.type].w];
     const cx = Math.floor(u.x), cy = Math.floor(u.y);
     let bestT = null, bestS = -1e9;
