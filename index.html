@@ -1678,8 +1678,9 @@ function updateUnits(dt) {
     }
     if (u.surrendered) { updateSurrender(u, dt); continue; }
 
-    // هروب عند انهيار المعنويات
-    if (u.morale < 18 && u.state !== 'flee') {
+    // هروب عند انهيار المعنويات: آخر واحد باقي بس (الفرقة تقاتل لحد ما يفضل واحد)
+    const squadUp = G.units.filter(o => o.side === u.side && !o.dead && o.down <= 0 && !o.captured).length;
+    if (u.morale < 18 && squadUp <= 1 && u.state !== 'flee') {
       u.state = 'flee'; u.fleeT = 6 + rnd(0, 3);
       const s = W.spawn[u.side];
       const p = findPath(u.x, u.y, s.x, s.y);
