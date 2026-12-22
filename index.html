@@ -713,7 +713,6 @@ const DEF = {
   wall:   { key: 'wall', name: 'حيطة خرسانة', cost: 11, icon: '▮', desc: 'بتوقف الرصاص والمشي' },
   traps:  { key: 'traps', name: 'حواجز دبابات', cost: 7, icon: '⩓', desc: 'المركبات مش بتعديها، الرجالة بتعدي' }
 };
-const DEF_MAT = { wire: MAT.WIRE, wall: MAT.WALL, traps: MAT.TRAPS };
 
 /* ---------------- نصوص ---------------- */
 const TXT = {
@@ -2107,10 +2106,11 @@ function placeDefence(type, x, y) {
     toast('جنودنا بيحفروا خندق');
     return true;
   }
-  if (W.mat[idx(tx, ty)] === DEF_MAT[type]) { hint('موجود هنا بالفعل', 1600); return false; }
+  const dmat = type === 'wire' ? MAT.WIRE : type === 'wall' ? MAT.WALL : MAT.TRAPS;
+  if (W.mat[idx(tx, ty)] === dmat) { hint('موجود هنا بالفعل', 1600); return false; }
   if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
   G.supply -= d.cost; G.stats.spent += d.cost;
-  setTile(tx, ty, DEF_MAT[type]);
+  setTile(tx, ty, dmat);
   toast(d.name + ' اتحط');
   return true;
 }
