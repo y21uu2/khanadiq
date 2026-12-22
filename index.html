@@ -1166,7 +1166,7 @@ function thinkCover(u, dt) {
 
 
 // توزيع الفرقة: قاعدة نار + اتنين مناورة + مؤخرة، بيتعاد كل ~٢ ثانية
-// تقدّم بمناوبة: نص الفريق بيتحرك ونص بيغطّي، وبعد ٦ ث يتبادلوا
+// تقدّم بمناوبة (fire & movement): نص الفريق بيتحرك ونص بيغطّي، والتبديل كل ٦ ث
 function boundingOverwatch(dt) {
   G.boundT = (G.boundT || 0) - dt;
   if (G.boundT > 0) return;
@@ -1174,25 +1174,42 @@ function boundingOverwatch(dt) {
   const inContact = G.time - (G.lastShotT || -99) < 3;
   for (const side of [0, 1]) {
     const us = G.units.filter(u => u.side === side && !u.dead && u.down <= 0 && !u.vehicle);
-    if (us.length < 2) continue;
+    const foes = G.units.filter(u => u.side !== side && !u.dead && u.down <= 0 && !u.vehicle);
+    if (us.length < 2 || !foes.length) continue;
+    const fx = foes.reduce((a,u)=>a+u.x,0)/foes.length, fy = foes.reduce((a,u)=>a+u.y,0)/foes.length;
+    const myD = us.reduce((a,u)=>a+Math.hypot(u.x-fx, u.y-fy),0)/us.length;
     const BS = G.bound || (G.bound = {});
     const B = BS[side] || (BS[side] = { flip: 0, t: 0 });
-    if (inContact) { us.forEach(u => u.overwatch = false); continue; }
-    B.t += 1.5;
-    if (B.t > 6) { B.flip = 1 - B.flip; B.t = 0; }
-    let tx = 0, ty = 0, n = 0;
-    for (const u of us) if (u.lastSeen && G.time - (u.lastSeenT || 0) < 25) { tx += u.lastSeen.x; ty += u.lastSeen.y; n++; }
-    if (!n) continue;
-    tx /= n; ty /= n;
+    // قريب كفاية وفيه نار: غطّي واضرب (مفيش تقدّم)
+    if (inContact && myD <= 10) { us.forEach(u => u.overwatch = false); continue; }
+    if (myD > 10) { B.t += 1.5; if (B.t > 6) { B.flip = 1 - B.flip; B.t = 0; } }
+    else { us.forEach(u => u.overwatch = false); continue; }
     us.forEach((u, i) => {
       if (i % 2 !== B.flip) { u.overwatch = true; return; }
       u.overwatch = false;
-      if (u.path) return;
-      const r = bestCoverSpot(u, { x: tx, y: ty }, { x: tx, y: ty }, 6);
-      if (!r.best) return;
-      if (Math.hypot(r.best.x - tx, r.best.y - ty) > 12) return;
-      const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
-      if (p && p.length > 1) { u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time; if (u.side === 0) aiLog('bound', u, { to: [+r.best.x.toFixed(1), +r.best.y.toFixed(1)] }); }
+      if (u.path || G.time < (u.restUntil || 0)) return;
+      // أقرب نقطة غطا على مسافة ٨–١٠ بلاطات من العدو
+      let bestT = null, bestS = -1e9;
+      const cx = Math.floor(u.x), cy = Math.floor(u.y);
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+        const tx = cx + dx, ty = cy + dy;
+        if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
+        const dFoe = Math.hypot(tx + 0.5 - fx, ty + 0.5 - fy);
+        if (dFoe > 10.5 || dFoe < 7.5) continue;
+        const c = coverAt(tx + 0.5, ty + 0.5, fx, fy);
+        const dSelf = Math.hypot(dx, dy);
+        const sc = c * 3 - dSelf * 0.8;
+        if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, cover: c }; }
+      }
+      if (!bestT) return;
+      if (Math.hypot(bestT.x - u.x, bestT.y - u.y) < 1.2) return;
+      const p = findPath(u.x, u.y, bestT.x, bestT.y, 3000);
+      if (p && p.length > 1) {
+        u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time;
+        u.moveStreak = (u.moveStreak || 0) + 1;
+        if (u.moveStreak >= 2) { u.restUntil = G.time + 2; u.moveStreak = 0; }
+        if (u.side === 0) aiLog('bound', u, { to: [+bestT.x.toFixed(1), +bestT.y.toFixed(1)], cover: bestT.cover, dFoe: +Math.hypot(bestT.x-fx, bestT.y-fy).toFixed(1) });
+      }
     });
   }
 }
