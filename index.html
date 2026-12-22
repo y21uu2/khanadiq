@@ -4800,7 +4800,9 @@ R.draw = function (dt) {
     }
     for (const [b, m] of this.bldMeshes) {
       if (bseen.has(b)) continue;
-      this.bldGroup.remove(m); m.geometry.dispose(); m.material.dispose(); this.bldMeshes.delete(b);
+      this.bldGroup.remove(m);
+      m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      this.bldMeshes.delete(b);
     }
   }
   if (!this.fogMesh) this.buildFog();
