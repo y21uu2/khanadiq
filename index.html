@@ -1198,6 +1198,9 @@ function boundingOverwatch(dt) {
         if (dFoe > 10.5 || dFoe < 7.5) continue;
         const c = coverAt(tx + 0.5, ty + 0.5, fx, fy);
         const dSelf = Math.hypot(dx, dy);
+        let sep = 99;
+        for (const o of us) { if (o === u) continue; const dd = Math.hypot(o.x - (tx + 0.5), o.y - (ty + 0.5)); if (dd < sep) sep = dd; }
+        if (sep < 2.5) continue;
         const sc = c * 3 - dSelf * 0.8;
         if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, cover: c }; }
       }
@@ -1211,6 +1214,53 @@ function boundingOverwatch(dt) {
         if (u.side === 0) aiLog('bound', u, { to: [+bestT.x.toFixed(1), +bestT.y.toFixed(1)], cover: bestT.cover, dFoe: +Math.hypot(bestT.x-fx, bestT.y-fy).toFixed(1) });
       }
     });
+  }
+}
+
+// وحدة مش شايفة عدو: تدوّر على أقرب بلاطة ليها خط نظر وغطا، وتمشي عليها
+function seekLosAll(dt) {
+  G.losT = (G.losT || 0) - dt;
+  if (G.losT > 0) return;
+  G.losT = 1.0;
+  for (const u of G.units) {
+    if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
+    if (u.path || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) { u.noSeeT = 0; continue; }
+    if (u.target && !u.target.dead && canSee(u, u.target)) { u.noSeeT = 0; continue; }
+    u.noSeeT = (u.noSeeT || 0) + 1.0;
+    if (u.noSeeT < 2.5) continue;
+    const foes = G.units.filter(o => o.side !== u.side && !o.dead && o.down <= 0 && !o.vehicle && !o.captured);
+    if (!foes.length) continue;
+    const fx = foes.reduce((a, o) => a + o.x, 0) / foes.length, fy = foes.reduce((a, o) => a + o.y, 0) / foes.length;
+    const w = WEAPONS[UTYPES[u.type].w];
+    const cx = Math.floor(u.x), cy = Math.floor(u.y);
+    let bestT = null, bestS = -1e9;
+    for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
+      const tx = cx + dx, ty = cy + dy;
+      if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
+      const dSelf = Math.hypot(dx, dy);
+      if (dSelf < 1.5 || dSelf > 8) continue;
+      let los = 0, dmin = 1e9;
+      for (const f of foes) {
+        if (!hasLOS(tx + 0.5, ty + 0.5, f.x, f.y)) continue;
+        los++;
+        const d = Math.hypot(tx + 0.5 - f.x, ty + 0.5 - f.y);
+        if (d < dmin) dmin = d;
+      }
+      if (!los) continue;
+      let sep = 99;
+      for (const o of G.units) { if (o === u || o.side !== u.side || o.dead) continue; const dd = Math.hypot(o.x - (tx + 0.5), o.y - (ty + 0.5)); if (dd < sep) sep = dd; }
+      if (sep < 2.5) continue;
+      const c = coverAt(tx + 0.5, ty + 0.5, fx, fy);
+      const inR = dmin <= w.range ? 1 : 0;
+      const sc = los * 4 + inR * 6 + c * 2 - dSelf * 0.7 - dmin * 0.15;
+      if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, los, dmin: +dmin.toFixed(1) }; }
+    }
+    if (!bestT) continue;
+    const p = findPath(u.x, u.y, bestT.x, bestT.y, 4000);
+    if (p && p.length > 1) {
+      u.path = p; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
+      if (u.side === 0) aiLog('los', u, { to: [+bestT.x.toFixed(1), +bestT.y.toFixed(1)], los: bestT.los, d: bestT.dmin });
+    }
   }
 }
 
@@ -1712,8 +1762,7 @@ function updateUnits(dt) {
     }
 
     // عقل الجندي: تغطية محسوبة + نداء
-    if (u.side === 0) { updateSquadRoles(dt); updateFlank(dt); advanceIfStalled(dt); boundingOverwatch(dt); }
-    callOut(u); if (u.side === 0) thinkCover(u, dt); else if ((u.suppression || 0) > 0) thinkCover(u, dt);
+    callOut(u); thinkCover(u, dt);
 
     // ستانس
     if (u.vehicle) { u.stance = 'stand'; u.turret = lerp(u.turret || 0, u.facing, Math.min(1, dt * 3)); }
@@ -1730,6 +1779,8 @@ function updateUnits(dt) {
       u.faceVis += da * Math.min(1, dt * 7);
     }
   }
+  // عقل الفرقة بيشتغل للناحيتين، مرة واحدة في الفريم
+  updateSquadRoles(dt); updateFlank(dt); advanceIfStalled(dt); boundingOverwatch(dt); seekLosAll(dt);
 }
 
 function nearestEnemyDist(u) {
