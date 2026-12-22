@@ -1659,7 +1659,7 @@ function updateUnits(dt) {
     if (u.down > 0) { updateDown(u, dt); continue; }
 
     // النار هديت؟ الكبت يخف بسرعة عشان الوحدة ترجع تقاتل
-    u.suppression = Math.max(0, u.suppression - dt * (G.time - (u.lastHitT || -99) > 1.5 ? 20 : 7));
+    u.suppression = Math.max(0, u.suppression - dt * (G.time - (u.lastHitT || -99) > 1.5 ? 25 : 7));
     u.limping = Math.max(0, u.limping - dt);
     u.grenadeCD = Math.max(0, u.grenadeCD - dt);
     u.smokeCD = Math.max(0, u.smokeCD - dt);
@@ -1988,10 +1988,13 @@ function aimAndFire(u, tgt, dt) {
   const w = WEAPONS[UTYPES[u.type].w];
   if (u.reloadT > 0) return;
   if (u.ammo <= 0) return;
-  if (u.suppression > 75 && !u.vehicle) { u.aimT = 0; return; }
+  // الكبت مبيوقفش النار أبدًا: بيقلل الدقة ومعدل النار بس
+  const supV = u.suppression || 0;
+  const supAcc = supV >= 95 ? 0.25 : supV > 80 ? 0.30 : supV > 60 ? 0.45 : 1;
+  const supRate = supV >= 95 ? 0.35 : supV > 80 ? 0.40 : supV > 60 ? 0.55 : 1;
   const d = dist(u.x, u.y, tgt.x, tgt.y);
   u.aimT += dt;
-  const aimNeed = 0.55 + (u.suppression > 40 ? 0.5 : 0);
+  const aimNeed = (0.55 + (u.suppression > 40 ? 0.5 : 0)) / supRate;
   if (u.aimT < aimNeed) return;
   u.aimT = 0;
 
@@ -2010,7 +2013,7 @@ function aimAndFire(u, tgt, dt) {
     const coverMult = [1, 0.78, 0.52, 0.3][coverAt(tgt.x, tgt.y, u.x, u.y)] || 1;
     const rangeMult = clamp(1 - (d / w.range) * 0.45, 0.4, 1);
     const stanceMult = tgt.stance === 'prone' ? 0.6 : tgt.stance === 'crouch' ? 0.82 : 1;
-    const supMult = u.suppression > 40 ? 0.55 : 1;
+    const supMult = (u.suppression > 40 ? 0.55 : 1) * supAcc;
     const blind = u.cover >= 2 && Math.random() < 0.25; // ضرب نار أعمى فوق الحاجز
     let p = 0.34 * fac.acc * (1 + u.rank * 0.055) * rangeMult * coverMult * stanceMult * supMult;
     if (blind) p *= 0.55;
