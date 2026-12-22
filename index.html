@@ -3007,7 +3007,7 @@ R.updateCamera = function () {
   const c = this.camera;
   c.aspect = aspect;
   const az = Math.PI / 4, el = 0.82;         // كاميرا مايلة بمنظور حقيقي
-  const dist = 46 / zoom;
+  const dist = 36.8 / zoom;
   const sh = this.shake || 0;
   const shx = sh ? (Math.random() - 0.5) * sh : 0;
   const shy = sh ? (Math.random() - 0.5) * sh : 0;
@@ -3587,7 +3587,6 @@ R.buildTerrain = function () {
         const hh = hash(x, y);
         put(frame, px, 1.1, pz, 1, 1, 1, rot);
         put(shut, px + dx * 0.03, 1.05, pz + dy * 0.03, 1, 1, 1, rot);
-        put(sign, px + dx * 0.04, 3.12, pz + dy * 0.04, 1, 1, 1, rot, SIGN_COLS[hh % SIGN_COLS.length]);
 
         put(step, px + dx * 0.22, 0.05, pz + dy * 0.22, 1, 1, 1, rot, [0xa9a190, 0x9c9484, 0xb3aa98][hh % 3]);
       });
