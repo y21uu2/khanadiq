@@ -2070,6 +2070,35 @@ function placeBuilding(type, x, y) {
   return true;
 }
 
+function makeBuildingMesh(type) {
+  const g = new THREE.Group();
+  const box = (w, h, d, color, y, x = 0, z = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.85, emissive: new THREE.Color(color).multiplyScalar(0.16) }));
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+  };
+  if (type === 'fob') {
+    box(2.6, 0.28, 2.6, 0xc9b47c, 0.14);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.3, 6),
+      new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.6 }));
+    pole.position.set(0, 1.25, 0); pole.castShadow = true; g.add(pole);
+    box(0.95, 0.6, 0.07, 0xd9483a, 1.9, 0.5, 0);
+  } else if (type === 'barracks') {
+    box(3.2, 1.05, 2.4, 0x8f8d5c, 0.52);
+    box(3.5, 0.24, 2.7, 0x585437, 1.16);
+    box(0.5, 0.6, 0.08, 0x2f2c1c, 0.3, 0, 1.22);
+  } else if (type === 'medtent') {
+    const t = new THREE.Mesh(new THREE.ConeGeometry(1.55, 1.8, 4),
+      new THREE.MeshStandardMaterial({ color: 0xeef2ec, roughness: 0.9, emissive: new THREE.Color(0xeef2ec).multiplyScalar(0.14) }));
+    t.position.set(0, 0.9, 0); t.rotation.y = Math.PI / 4; t.castShadow = true; g.add(t);
+    box(0.9, 0.26, 0.08, 0xc0392b, 1.05, 0, 0.75);
+  } else {
+    box(1.6, 0.95, 1.6, 0xa07a45, 0.48);
+    box(1.15, 0.75, 1.15, 0x7d5a31, 0.38, 0.75, 0.55);
+  }
+  return g;
+}
+
 function destroyBuilding(b) {
   const i = W.buildings.indexOf(b);
   if (i >= 0) W.buildings.splice(i, 1);
@@ -4761,17 +4790,13 @@ R.draw = function (dt) {
       bseen.add(b);
       let m = this.bldMeshes.get(b);
       if (!m) {
-        const col = b.type === 'fob' ? 0xc8a86a : b.type === 'barracks' ? 0x8f8560 : b.type === 'medtent' ? 0xd9e2da : 0xa8793f;
-        m = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.2, 2.0),
-          new THREE.MeshStandardMaterial({ color: col, roughness: 0.92 }));
-        m.castShadow = true; m.receiveShadow = true;
-        m.position.set(b.x - W.w / 2, 0.6, b.y - W.h / 2);
+        m = makeBuildingMesh(b.type);
+        m.position.set(b.x - W.w / 2, 0, b.y - W.h / 2);
         this.bldGroup.add(m);
         this.bldMeshes.set(b, m);
       }
       const k = b.done ? 1 : Math.max(0.15, b.prog);
       m.scale.set(1, k, 1);
-      m.position.y = 0.6 * k;
     }
     for (const [b, m] of this.bldMeshes) {
       if (bseen.has(b)) continue;
