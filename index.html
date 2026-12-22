@@ -1293,44 +1293,13 @@ function seekLosAll(dt) {
       if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, los, dmin: +dmin.toFixed(1) }; }
     }
     if (!bestT) {
-      // سلّم المسافات: ٨ ← ٦ ← ٥، وفي كل درجة دوّر موضع جانبي بخط نظر الأول
-      let moved2 = false;
-      for (const ring of [8, 6, 5]) {
-        let side2 = null, ss = -1e9;
-        for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
-          const tx = cx + dx, ty = cy + dy;
-          if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
-          const dSelf = Math.hypot(dx, dy);
-          if (dSelf < 1.5 || dSelf > 9) continue;
-          const dFoe = Math.hypot(tx + 0.5 - fx, ty + 0.5 - fy);
-          if (Math.abs(dFoe - ring) > 1.5) continue;
-          let los2 = 0;
-          for (const f of foes) if (hasLOS(tx + 0.5, ty + 0.5, f.x, f.y)) los2++;
-          if (!los2) continue;
-          let sep = 99;
-          for (const o of G.units) { if (o === u || o.side !== u.side || o.dead) continue; const dd = Math.hypot(o.x - (tx + 0.5), o.y - (ty + 0.5)); if (dd < sep) sep = dd; }
-          if (sep < 2) continue;
-          const c2 = coverAt(tx + 0.5, ty + 0.5, fx, fy);
-          const sc2 = los2 * 4 + c2 * 2 - dSelf * 0.6;
-          if (sc2 > ss) { ss = sc2; side2 = { x: tx + 0.5, y: ty + 0.5, r: ring }; }
-        }
-        if (side2) {
-          const sp = findPath(u.x, u.y, side2.x, side2.y, 3000);
-          if (sp && sp.length > 1) {
-            u.path = sp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
-            if (u.side === 0) aiLog('lateral', u, { ring: side2.r });
-            moved2 = true; break;
-          }
-        }
-      }
-      if (moved2) continue;
-      // مفيش موضع جانبي: اقترب لنقطة على ٨ بلاطات من العدو
-      const dNow = Math.hypot(u.x - fx, u.y - fy) || 1;
-      const gx = fx + (u.x - fx) * (8 / Math.max(8, dNow)), gy = fy + (u.y - fy) * (8 / Math.max(8, dNow));
+      // مفيش رفيق في اتصال: يتقدّم ناحية العدو لحد ما يشوفه
+      // مفيش رفيق في اتصال: يتقدّم ناحية العدو لحد ما يشوفه
+      const gx = u.x + (fx - u.x) * 0.4, gy = u.y + (fy - u.y) * 0.4;
       const pp = findPath(u.x, u.y, gx, gy, 4000);
       if (pp && pp.length > 1) {
         u.path = pp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
-        if (u.side === 0) aiLog('approach8', u, { to: [+gx.toFixed(1), +gy.toFixed(1)] });
+        if (u.side === 0) aiLog('losMove', u, { to: [+gx.toFixed(1), +gy.toFixed(1)] });
       }
       continue;
     }
@@ -1355,12 +1324,8 @@ function advanceIfStalled(dt) {
     let n = 0;
     for (const u of us) {
       if (n >= 2) break;
-      if (u.role === 'rear' || u.path || u.stopFire || (u.target && !u.target.dead)) continue;
-      // وقوف على ٨ بلاطات من العدو، مش ناحية العدو نفسه
-      const dNow = Math.hypot(u.x - fx, u.y - fy) || 1;
-      const wx = fx + (u.x - fx) * (8 / Math.max(8, dNow)) + rnd(-1.5, 1.5);
-      const wy = fy + (u.y - fy) * (8 / Math.max(8, dNow)) + rnd(-1.5, 1.5);
-      const p = findPath(u.x, u.y, wx, wy, 4000);
+      if (u.role === 'rear') continue;
+      const p = findPath(u.x, u.y, fx + rnd(-2,2), fy + rnd(-2,2), 4000);
       if (p && p.length > 2) { u.path = p; u.pi = 0; u.state = 'move'; n++; if (u.side === 0) aiLog('advance', u, { to: [+fx.toFixed(1), +fy.toFixed(1)] }); }
     }
   }
