@@ -1133,18 +1133,19 @@ function thinkCover(u, dt) {
   if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) return;
   u.thinkT = (u.thinkT || 0) - dt;
   if (u.thinkT > 0) return;
-  const hot = (u.suppression || 0) > 0;
-  u.thinkT = hot ? 0.3 : (1.2 + Math.random() * 0.6);
+  const hot = (u.suppression || 0) > 0 || desperate;
+  u.thinkT = hot ? 0.25 : (1.2 + Math.random() * 0.6);
   if (!hot && G.time - (u.lastCoverMove || -99) < 3) return;
   let enemy = u.target && !u.target.dead ? u.target : null;
   if (!enemy) { for (const o of G.units) { if (o.side !== u.side && !o.dead && o.down <= 0 && canSee(u, o)) { enemy = o; break; } } }
   if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
-  if (u.role === 'base' && !((u.suppression || 0) > 0)) return;
+  const desperate = (u.openT || 0) > 1.2;
+  if (u.role === 'base' && !((u.suppression || 0) > 0) && !desperate) return;
   const obj = u.role === 'maneuver' ? (enemy || u.objective) : (u.objective || (W.spawn[u.side === 0 ? 1 : 0]));
-  const r = bestCoverSpot(u, enemy, obj, 4);
+  const r = bestCoverSpot(u, enemy, obj, desperate ? 7 : 4);
   if (r.best && Math.hypot(r.best.x - u.x, r.best.y - u.y) < 0.9) return;
   const underFire = u.suppression > 25;
-  if (r.best && (r.gain > 2.2 || (underFire && r.gain > 0.5))) {
+  if (r.best && (r.gain > 2.2 || (underFire && r.gain > 0.5) || (desperate && r.gain > 0.15))) {
     const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
     if (p && p.length > 1) {
       u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time;
