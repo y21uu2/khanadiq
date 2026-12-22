@@ -1742,7 +1742,7 @@ function stepPath(u, dt, mul = 1) {
 }
 
 /* ---------------- القتال ---------------- */
-function combatStats() { if (!G.stats) G.stats = { shots: [0,0], hits: [0,0], dmg: [0,0] }; return G.stats; }
+function combatStats() { const s = G.stats || (G.stats = {}); if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; return s; }
 function aimAndFire(u, tgt, dt) {
   const w = WEAPONS[UTYPES[u.type].w];
   if (u.reloadT > 0) return;
