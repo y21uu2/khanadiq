@@ -1130,7 +1130,7 @@ function bestCoverSpot(u, enemy, obj, radius) {
 }
 
 function thinkCover(u, dt) {
-  if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy || u.overwatch) return;
+  if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) return;
   const desperate = (u.openT || 0) > 1.2;
   u.thinkT = (u.thinkT || 0) - dt;
   if (u.thinkT > 0) return;
