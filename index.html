@@ -712,7 +712,8 @@ const DEF = {
   wire:   { key: 'wire', name: 'سلك', cost: 2, icon: '≋', desc: 'بيبطّأ أي حد بيعديه' },
   wall:   { key: 'wall', name: 'حيطة خرسانة', cost: 11, icon: '▮', desc: 'بتوقف الرصاص والمشي' },
   traps:  { key: 'traps', name: 'حواجز دبابات', cost: 7, icon: '⩓', desc: 'المركبات مش بتعديها، الرجالة بتعدي' },
-  mine:   { key: 'mine', name: 'ألغام', cost: 4, icon: '✷', desc: 'مدفونة — بتنفجر في أول عدو بيعدي' }
+  mine:   { key: 'mine', name: 'ألغام', cost: 4, icon: '✷', desc: 'مدفونة — بتنفجر في أول عدو بيعدي' },
+  mg:     { key: 'mg', name: 'رشاش', cost: 34, icon: '⁛', desc: 'رشاش ثابت — لازم جندي يمسكه' }
 };
 
 /* ---------------- نصوص ---------------- */
@@ -2107,6 +2108,21 @@ function placeDefence(type, x, y) {
     toast('جنودنا بيحفروا خندق');
     return true;
   }
+  if (type === 'mg') {
+    if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
+    if ((G.mgs || []).some(m => Math.abs(m.x - (tx + 0.5)) < 0.1 && Math.abs(m.y - (ty + 0.5)) < 0.1)) { hint('فيه رشاش هنا', 1600); return false; }
+    G.supply -= d.cost; G.stats.spent += d.cost;
+    (G.mgs = G.mgs || []).push({ x: tx + 0.5, y: ty + 0.5, side: 0, cd: 0, shots: 0 });
+    const grp = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.62), new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.9 }));
+    post.position.y = 0.17; post.castShadow = true; grp.add(post);
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.72), new THREE.MeshStandardMaterial({ color: 0x26261f, roughness: 0.7 }));
+    barrel.position.set(0, 0.42, 0.24); grp.add(barrel);
+    grp.position.set(tx + 0.5 - W.w / 2, 0, ty + 0.5 - W.h / 2);
+    R.scene.add(grp);
+    toast('رشاش اتحط');
+    return true;
+  }
   if (type === 'mine') {
     if (G.supply < d.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(d.cost), 2000); return false; }
     G.supply -= d.cost; G.stats.spent += d.cost;
@@ -2172,6 +2188,26 @@ function destroyBuilding(b) {
     MODE.tickets[0] = Math.max(0, MODE.tickets[0] - 25);
     toast('خسرنا القاعدة الأمامية — ٢٥ تذكرة');
     if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت — القاعدة والتذاكر');
+  }
+}
+
+function updateMgs(dt) {
+  if (!G.mgs || !G.mgs.length) return;
+  for (const m of G.mgs) {
+    m.cd -= dt;
+    if (m.cd > 0) continue;
+    const manned = G.units.some(u => u.side === m.side && !u.dead && u.down <= 0 && !u.vehicle && dist(u.x, u.y, m.x, m.y) < 1.8);
+    if (!manned) continue;
+    let best = null, bd = 13;
+    for (const u of G.units) {
+      if (u.side === m.side || u.dead || u.down > 0) continue;
+      const d = dist(u.x, u.y, m.x, m.y);
+      if (d < bd) { bd = d; best = u; }
+    }
+    if (!best) continue;
+    m.cd = 0.14; m.shots = (m.shots || 0) + 1;
+    G.parts.push({ t: 'flash', x: best.x, y: best.y, life: 0.1, max: 0.1 });
+    damageUnit(best, rnd(6, 11), null, 'bullet');
   }
 }
 
@@ -6196,7 +6232,7 @@ function startGame(mode, fac, diff) {
   G.lorries = []; G.lorryT = rnd(30, 45);
   G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); G.visT = 0; G.visDirty = true;
   G.dayT = 0.28; G.weather = 'clear'; G.weatherT = rnd(70, 120); G.storm = 0;
-  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null; G.defType = null; G.mines = [];
+  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null; G.defType = null; G.mines = []; G.mgs = [];
 
   genMap(G.seed, mode);
   R.buildTerrain();
@@ -6291,6 +6327,7 @@ function loop(t) {
     updateParts(s);
     updateDrones(s);
     updateBuildings(s);
+    updateMgs(s);
     G.supRate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
     G.supply = Math.min(16000, G.supply + s * G.supRate);
     updateSupply(s); updateVisibility(s); updateSky(s);
@@ -6554,7 +6591,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
