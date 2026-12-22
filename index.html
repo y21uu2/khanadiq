@@ -2784,10 +2784,18 @@ function checkElimination() {
 }
 
 /* ---------- تعزيزات ---------- */
+function armyCap(side) {
+  // سقف الجيش: نفس حدود التشكيل بتاعتنا لكل وضع (ديفيلاد بيحطه في شاشة المقاعد)
+  return side === 0 ? (MODE.id === 'snd' ? 8 : 10) : 12;
+}
+
 function reinforce(side) {
-  const cap = side === 0 ? (G.mode === 'snd' ? 8 : 10) : 12;
+  const cap = armyCap(side);
   const alive = G.units.filter(u => u.side === side && !u.dead && !u.captured).length;
-  if (alive >= cap) return;
+  if (alive >= cap) {
+    if (side === 0) hint('الجيش كامل — ' + ar(alive) + '/' + ar(cap), 2000);
+    return;
+  }
   const s = W.spawn[side];
   const comp = side === 0
     ? ['rifle', 'rifle', 'mg', 'medic', 'eng', 'at']
@@ -5626,6 +5634,8 @@ function updateHUD(dt) {
   const dec = v => String(Number(v).toFixed(1)).replace(/[0-9]/g, d => AR_D[+d]).replace('.', '٫');
   document.getElementById('clock').textContent =
     `${(G.storm || 0) > 0.35 ? '⟿' : '☀'} ${num(hh)}:${num(String(mm).padStart(2, '0'))}`;
+  const armyNow = G.units.filter(u => u.side === 0 && !u.dead && !u.captured).length;
+  const armyMax = armyCap(0);
   const lowS = G.supply < 200;
   // شيب التذاكر في وضع السيطرة بس: البحث والتدمير إقصاء ومفيهوش تذاكر في الأصل
   const tkChip = MODE.id === 'skirmish'
@@ -5636,6 +5646,7 @@ function updateHUD(dt) {
     `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
       `<s>+${dec(rate)}/د</s></span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)} +${dec(mrate)}/د</s></span>` +
+    `<span class="sl${armyNow >= armyMax ? ' low' : ''}"><i>جيش</i><b>${num(armyNow)}</b><s>/${num(armyMax)}</s></span>` +
     tkChip;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
@@ -6296,6 +6307,7 @@ function boot() {
     start(m, f, d) { startGame(m || 'skirmish', f ?? 0, d ?? 1); },
     errors: G.errors,
     kill(u) { killUnit(u); },
+    reinforce(s) { reinforce(s || 0); },
     selectAll() { G.units.filter(u => u.side === 0 && !u.dead).forEach(u => G.sel.add(u.id)); updateCards(1); },
     order(o, x, y) { G.orderMode = o; applyOrder(x, y); },
     speed(s) { G.speed = s; },
