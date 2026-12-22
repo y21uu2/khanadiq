@@ -1140,6 +1140,7 @@ function thinkCover(u, dt) {
   if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
   const obj = u.objective || (W.spawn[u.side === 0 ? 1 : 0]);
   const r = bestCoverSpot(u, enemy, obj, 4);
+  if (r.best && Math.hypot(r.best.x - u.x, r.best.y - u.y) < 0.9) return;
   const underFire = u.suppression > 25;
   if (r.best && (r.gain > 2.2 || (underFire && r.gain > 1.0))) {
     const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
@@ -1740,6 +1741,7 @@ function stepPath(u, dt, mul = 1) {
 }
 
 /* ---------------- القتال ---------------- */
+function combatStats() { if (!G.stats) G.stats = { shots: [0,0], hits: [0,0], dmg: [0,0] }; return G.stats; }
 function aimAndFire(u, tgt, dt) {
   const w = WEAPONS[UTYPES[u.type].w];
   if (u.reloadT > 0) return;
@@ -1754,8 +1756,10 @@ function aimAndFire(u, tgt, dt) {
   const burst = Math.min(w.burst, Math.ceil(u.ammo));
   const shots = [];
   const fac = FACTIONS[u.fac];
+  const ST = combatStats();
   for (let i = 0; i < burst; i++) {
     u.ammo--; if (u.ammo <= 0) break;
+    ST.shots[u.side === 0 ? 0 : 1]++;
     // دقة
     const coverMult = [1, 0.78, 0.52, 0.3][coverAt(tgt.x, tgt.y, u.x, u.y)] || 1;
     const rangeMult = clamp(1 - (d / w.range) * 0.45, 0.4, 1);
@@ -1768,6 +1772,8 @@ function aimAndFire(u, tgt, dt) {
     if (Math.random() < p) {
       const falloff = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
       const dmg = w.dmg * falloff * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
+      ST.hits[u.side === 0 ? 0 : 1]++;
+      ST.dmg[tgt.side === 0 ? 0 : 1] += dmg;
       if (w.splash) { explode(tgt.x, tgt.y, w.splash, w.dmg * 0.5); }
       else {
         // الرصاصة مقذوف: بتوصل بعد زمن حسب المسافة وسرعتها
@@ -3319,8 +3325,8 @@ R.buildTerrain = function () {
       awnTex.colorSpace = THREE.SRGBColorSpace;
       const awnGeo = new THREE.BoxGeometry(2.9, 0.05, 1.2);
       awnGeo.rotateX(-0.314);
-      const awn = inst(awnGeo, new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.95 }), shops.length);
-      const val = inst(new THREE.BoxGeometry(2.9, 0.25, 0.05), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
+      const awn = null;
+      const val = null;
       const step = inst(new THREE.BoxGeometry(2.7, 0.1, 0.42), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
       const SIGN_COLS = [0xb8452f, 0x2f5d7a, 0x3f6b3a, 0x8a6a2f, 0x6a3f6b];
       const AWN_COLS = [0x8f4a3c, 0x46647d, 0x4d6b48, 0xcfc3aa];
@@ -3330,15 +3336,11 @@ R.buildTerrain = function () {
         put(frame, px, 1.1, pz, 1, 1, 1, rot);
         put(shut, px + dx * 0.03, 1.05, pz + dy * 0.03, 1, 1, 1, rot);
         put(sign, px + dx * 0.04, 3.12, pz + dy * 0.04, 1, 1, 1, rot, SIGN_COLS[hh % SIGN_COLS.length]);
-        if (hash(x * 7 + 3, y * 5 + 1) % 5 < 2) {
-          const acol = AWN_COLS[(hh >>> 3) % AWN_COLS.length];
-          put(awn, px + dx * 0.57, 2.82, pz + dy * 0.57, 1, 1, 1, rot, acol);
-          put(val, px + dx * 1.14, 2.50, pz + dy * 1.14, 1, 1, 1, rot, acol);
-        }
+
         put(step, px + dx * 0.22, 0.05, pz + dy * 0.22, 1, 1, 1, rot, [0xa9a190, 0x9c9484, 0xb3aa98][hh % 3]);
       });
       shut.instanceMatrix.needsUpdate = true; frame.instanceMatrix.needsUpdate = true;
-      sign.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true; val.instanceMatrix.needsUpdate = true;
+      sign.instanceMatrix.needsUpdate = true;
       step.instanceMatrix.needsUpdate = true; if (step.instanceColor) step.instanceColor.needsUpdate = true;
     }
     R._shopCount = shops.length;
