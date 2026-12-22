@@ -1139,7 +1139,8 @@ function thinkCover(u, dt) {
   let enemy = u.target && !u.target.dead ? u.target : null;
   if (!enemy) { for (const o of G.units) { if (o.side !== u.side && !o.dead && o.down <= 0 && canSee(u, o)) { enemy = o; break; } } }
   if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
-  const obj = u.objective || (W.spawn[u.side === 0 ? 1 : 0]);
+  if (u.role === 'base' && !((u.suppression || 0) > 0)) return;
+  const obj = u.role === 'maneuver' ? (enemy || u.objective) : (u.objective || (W.spawn[u.side === 0 ? 1 : 0]));
   const r = bestCoverSpot(u, enemy, obj, 4);
   if (r.best && Math.hypot(r.best.x - u.x, r.best.y - u.y) < 0.9) return;
   const underFire = u.suppression > 25;
@@ -1149,6 +1150,28 @@ function thinkCover(u, dt) {
       u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time;
       aiLog('cover', u, { from: [+u.x.toFixed(1), +u.y.toFixed(1)], to: [+r.best.x.toFixed(1), +r.best.y.toFixed(1)], gain: +r.gain.toFixed(2), underFire });
     }
+  }
+}
+
+
+// توزيع الفرقة: قاعدة نار + اتنين مناورة + مؤخرة، بيتعاد كل ~٢ ثانية
+function updateSquadRoles(dt) {
+  G.roleT = (G.roleT || 0) - dt;
+  if (G.roleT > 0) return;
+  G.roleT = 2.0;
+  for (const side of [0, 1]) {
+    const us = G.units.filter(u => u.side === side && !u.dead && u.down <= 0 && !u.vehicle && !u.captured);
+    if (us.length < 2) { us.forEach(u => u.role = 'base'); continue; }
+    for (const u of us) {
+      let best = 1e9;
+      for (const o of G.units) { if (o.side === side || o.dead || o.down > 0) continue; const d = Math.hypot(o.x - u.x, o.y - u.y); if (d < best) best = d; }
+      u.enemyDist = best;
+    }
+    us.sort((a, b) => a.enemyDist - b.enemyDist);
+    us.forEach((u, i) => {
+      const r = i === 0 ? 'base' : (i <= 2 ? 'maneuver' : 'rear');
+      if (u.role !== r) { u.role = r; if (u.side === 0) aiLog('role', u, { role: r }); }
+    });
   }
 }
 
@@ -1579,6 +1602,7 @@ function updateUnits(dt) {
     }
 
     // عقل الجندي: تغطية محسوبة + نداء
+    if (u.side === 0) updateSquadRoles(dt);
     callOut(u); if (u.side === 0) thinkCover(u, dt);
 
     // ستانس
