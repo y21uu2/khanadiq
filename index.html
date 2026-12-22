@@ -1116,8 +1116,10 @@ function evalCoverSpot(u, nx, ny, enemy, obj) {
 function bestCoverSpot(u, enemy, obj, radius) {
   const R = radius || 5;
   const cx = Math.floor(u.x), cy = Math.floor(u.y);
-  let best = null, bs = evalCoverSpot(u, cx, cy, enemy, obj);
-  const cur = bs;
+  let best = null;
+  let cur = evalCoverSpot(u, cx, cy, enemy, obj);
+  if (cur < -1e8) cur = 0;
+  let bs = cur;
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     const nx = cx + dx, ny = cy + dy;
     if (!inB(nx, ny) || blocksMove(nx, ny)) continue;
@@ -1132,6 +1134,7 @@ function thinkCover(u, dt) {
   u.thinkT = (u.thinkT || 0) - dt;
   if (u.thinkT > 0) return;
   u.thinkT = 1.2 + Math.random() * 0.6;
+  if (G.time - (u.lastCoverMove || -99) < 3) return;
   let enemy = u.target && !u.target.dead ? u.target : null;
   if (!enemy) { for (const o of G.units) { if (o.side !== u.side && !o.dead && o.down <= 0 && canSee(u, o)) { enemy = o; break; } } }
   if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
@@ -1141,7 +1144,7 @@ function thinkCover(u, dt) {
   if (r.best && (r.gain > 2.2 || (underFire && r.gain > 1.0))) {
     const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
     if (p && p.length > 1) {
-      u.path = p; u.pi = 0; u.state = 'move';
+      u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time;
       aiLog('cover', u, { from: [+u.x.toFixed(1), +u.y.toFixed(1)], to: [+r.best.x.toFixed(1), +r.best.y.toFixed(1)], gain: +r.gain.toFixed(2), underFire });
     }
   }
