@@ -3230,8 +3230,8 @@ R.buildTerrain = function () {
       const sign = inst(new THREE.BoxGeometry(2.5, 0.46, 0.12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), shops.length);
       const ac2 = document.createElement('canvas'); ac2.width = 64; ac2.height = 8;
       const aq = ac2.getContext('2d');
-      aq.fillStyle = '#8a2b20'; aq.fillRect(0, 0, 64, 8);
-      aq.fillStyle = '#e8e4dc';
+      aq.fillStyle = '#f2eee4'; aq.fillRect(0, 0, 64, 8);
+      aq.fillStyle = '#cfc6b4';
       for (let i = 0; i < 4; i++) aq.fillRect(i * 16 + 8, 0, 8, 8);
       const awnTex = new THREE.CanvasTexture(ac2);
       awnTex.colorSpace = THREE.SRGBColorSpace;
@@ -3241,16 +3241,18 @@ R.buildTerrain = function () {
       const val = inst(new THREE.BoxGeometry(2.6, 0.2, 0.05), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
       const step = inst(new THREE.BoxGeometry(2.7, 0.1, 0.42), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shops.length);
       const SIGN_COLS = [0xb8452f, 0x2f5d7a, 0x3f6b3a, 0x8a6a2f, 0x6a3f6b];
-      const AWN_COLS = [0xffffff, 0xe9e2d2, 0xd8e0d8, 0xf0e8d8];
+      const AWN_COLS = [0x9c3527, 0x2f5f8a, 0x3f6b3a, 0xd8cbb0];
       shops.forEach(([x, y, dx, dy, rot], i) => {
         const px = wx(x) + dx * 0.56, pz = wz(y) + dy * 0.56;
         const hh = hash(x, y);
         put(frame, px, 1.1, pz, 1, 1, 1, rot);
         put(shut, px + dx * 0.03, 1.05, pz + dy * 0.03, 1, 1, 1, rot);
         put(sign, px + dx * 0.04, 2.72, pz + dy * 0.04, 1, 1, 1, rot, SIGN_COLS[hh % SIGN_COLS.length]);
-        const acol = AWN_COLS[(hh >>> 3) % AWN_COLS.length];
-        put(awn, px + dx * 0.34, 2.34, pz + dy * 0.34, 1, 1, 1, rot, acol);
-        put(val, px + dx * 0.68, 2.12, pz + dy * 0.68, 1, 1, 1, rot, acol);
+        if (hash(x * 7 + 3, y * 5 + 1) % 5 < 2) {
+          const acol = AWN_COLS[(hh >>> 3) % AWN_COLS.length];
+          put(awn, px + dx * 0.34, 2.34, pz + dy * 0.34, 1, 1, 1, rot, acol);
+          put(val, px + dx * 0.68, 2.12, pz + dy * 0.68, 1, 1, 1, rot, acol);
+        }
         put(step, px + dx * 0.22, 0.05, pz + dy * 0.22, 1, 1, 1, rot, [0xa9a190, 0x9c9484, 0xb3aa98][hh % 3]);
       });
       shut.instanceMatrix.needsUpdate = true; frame.instanceMatrix.needsUpdate = true;
