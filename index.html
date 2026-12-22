@@ -1130,7 +1130,7 @@ function bestCoverSpot(u, enemy, obj, radius) {
 }
 
 function thinkCover(u, dt) {
-  if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) return;
+  if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy || u.stopFire) return;
   const desperate = (u.openT || 0) > 1.2;
   u.thinkT = (u.thinkT || 0) - dt;
   if (u.thinkT > 0) return;
@@ -1187,7 +1187,7 @@ function boundingOverwatch(dt) {
     us.forEach((u, i) => {
       if (i % 2 !== B.flip) { u.overwatch = true; return; }
       u.overwatch = false;
-      if (u.path || G.time < (u.restUntil || 0)) return;
+      if (u.stopFire || u.path || G.time < (u.restUntil || 0)) return;
       // أقرب نقطة غطا على مسافة ٨–١٠ بلاطات من العدو
       let bestT = null, bestS = -1e9;
       const cx = Math.floor(u.x), cy = Math.floor(u.y);
@@ -1262,6 +1262,7 @@ function seekLosAll(dt) {
   for (const u of G.units) {
     if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
     if (u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) { u.noSeeT = 0; continue; }
+    if (u.stopFire) continue;
     if (u.target && !u.target.dead && canSee(u, u.target)) { u.noSeeT = 0; continue; }
     u.noSeeT = (u.noSeeT || 0) + 1.0;
     if (u.noSeeT < 3) continue;
@@ -1324,7 +1325,7 @@ function advanceIfStalled(dt) {
     let n = 0;
     for (const u of us) {
       if (n >= 2) break;
-      if (u.role === 'rear') continue;
+      if (u.role === 'rear' || u.stopFire) continue;
       const p = findPath(u.x, u.y, fx + rnd(-2,2), fy + rnd(-2,2), 4000);
       if (p && p.length > 2) { u.path = p; u.pi = 0; u.state = 'move'; n++; if (u.side === 0) aiLog('advance', u, { to: [+fx.toFixed(1), +fy.toFixed(1)] }); }
     }
@@ -1733,6 +1734,16 @@ function updateUnits(dt) {
         u.target = null;
       }
     }
+
+    // أول ما يلاقي هدف: يقف ويضرب. مفيش تقدّم طول ما فيه عدو شايفه
+    if (u.target && !u.target.dead && !u.vehicle && !u.hold && u.orderMode !== 'hold' && canSee(u, u.target)) {
+      const cov = coverAt(u.x, u.y, u.target.x, u.target.y);
+      if (cov >= 1) { u.stopFire = true; u.path = null; }
+      else if (!u.path) {
+        const cv = nearestCover(u.x, u.y, u.target.x, u.target.y, 2);
+        if (cv) { const hp = findPath(u.x, u.y, cv.x, cv.y, 2000); if (hp && hp.length > 1) { u.path = hp; u.pi = 0; u.state = 'move'; } }
+      }
+    } else if (u.stopFire) u.stopFire = false;
 
     // تحرك
     if (u.path && u.pi < u.path.length) {
