@@ -1087,6 +1087,81 @@ function nearestCover(x, y, fromX, fromY, maxR = 7) {
   return best;
 }
 
+
+/* ---------- عقل الجندي: تقييم التغطية بالحساب ---------- */
+function aiLog(kind, u, extra) {
+  if (!G.aiLog) G.aiLog = [];
+  if (G.aiLog.length > 400) G.aiLog.shift();
+  G.aiLog.push({ t: +G.time.toFixed(1), kind, id: u && u.id, side: u && u.side, x: u ? +u.x.toFixed(1) : null, y: u ? +u.y.toFixed(1) : null, extra: extra || null });
+}
+
+function evalCoverSpot(u, nx, ny, enemy, obj) {
+  const cx = nx + 0.5, cy = ny + 0.5;
+  const c = coverAt(cx, cy, enemy ? enemy.x : u.x + Math.cos(u.facing || 0) * 8, enemy ? enemy.y : u.y + Math.sin(u.facing || 0) * 8);
+  if (c < 1) return -1e9;
+  let exposed = 0, routeExposed = 0;
+  if (enemy) {
+    exposed = hasLOS(enemy.x, enemy.y, cx, cy) ? 1 : 0;
+    for (let k = 1; k <= 4; k++) {
+      const px = u.x + (cx - u.x) * (k / 4), py = u.y + (cy - u.y) * (k / 4);
+      if (hasLOS(enemy.x, enemy.y, px, py)) routeExposed++;
+    }
+    routeExposed /= 4;
+  }
+  const dSelf = Math.hypot(cx - u.x, cy - u.y);
+  const dObj = obj ? Math.hypot(cx - obj.x, cy - obj.y) : 0;
+  return c * 3.2 - exposed * 5.0 - routeExposed * 2.2 - dSelf * 0.45 - dObj * 0.22;
+}
+
+function bestCoverSpot(u, enemy, obj, radius) {
+  const R = radius || 5;
+  const cx = Math.floor(u.x), cy = Math.floor(u.y);
+  let best = null, bs = evalCoverSpot(u, cx, cy, enemy, obj);
+  const cur = bs;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const nx = cx + dx, ny = cy + dy;
+    if (!inB(nx, ny) || blocksMove(nx, ny)) continue;
+    const sc = evalCoverSpot(u, nx, ny, enemy, obj);
+    if (sc > bs) { bs = sc; best = { x: nx + 0.5, y: ny + 0.5, score: sc }; }
+  }
+  return { best, gain: bs - cur, cur };
+}
+
+function thinkCover(u, dt) {
+  if (u.vehicle || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) return;
+  u.thinkT = (u.thinkT || 0) - dt;
+  if (u.thinkT > 0) return;
+  u.thinkT = 1.2 + Math.random() * 0.6;
+  let enemy = u.target && !u.target.dead ? u.target : null;
+  if (!enemy) { for (const o of G.units) { if (o.side !== u.side && !o.dead && o.down <= 0 && canSee(u, o)) { enemy = o; break; } } }
+  if (!enemy && u.lastSeen && G.time - (u.lastSeenT || 0) < 10) enemy = u.lastSeen;
+  const obj = u.objective || (W.spawn[u.side === 0 ? 1 : 0]);
+  const r = bestCoverSpot(u, enemy, obj, 4);
+  const underFire = u.suppression > 25;
+  if (r.best && (r.gain > 2.2 || (underFire && r.gain > 1.0))) {
+    const p = findPath(u.x, u.y, r.best.x, r.best.y, 3000);
+    if (p && p.length > 1) {
+      u.path = p; u.pi = 0; u.state = 'move';
+      aiLog('cover', u, { from: [+u.x.toFixed(1), +u.y.toFixed(1)], to: [+r.best.x.toFixed(1), +r.best.y.toFixed(1)], gain: +r.gain.toFixed(2), underFire });
+    }
+  }
+}
+
+function callOut(u) {
+  if (!u.target || u.target.dead) return;
+  if (G.time - (u.callT || 0) < 2.5) return;
+  u.callT = G.time;
+  let n = 0;
+  for (const o of G.units) {
+    if (o === u || o.dead || o.side !== u.side || o.down > 0) continue;
+    if (Math.hypot(o.x - u.x, o.y - u.y) > 13) continue;
+    if (o.target && !o.target.dead) continue;
+    o.lastSeen = { x: u.target.x, y: u.target.y }; o.lastSeenT = G.time;
+    n++;
+  }
+  if (n) aiLog('callout', u, { to: n });
+}
+
 /* ---------- الحفر ---------- */
 function startDig(x, y) {
   const cx = Math.floor(x), cy = Math.floor(y);
@@ -1288,7 +1363,7 @@ function downUnit(u, from) {
 }
 
 function killUnit(u, from) {
-  u.dead = true; u.corpse = true; u.state = 'dead'; u.down = 0; u.path = null; u.deadAt = G.time;
+  u.dead = true; u.corpse = true; if (typeof aiLog === 'function') aiLog('dead', u, { side: u.side }); u.state = 'dead'; u.down = 0; u.path = null; u.deadAt = G.time;
   // تذكرة على القتل (زي الأصل): كل قتيل بياخد تذكرة من فريقه
   if (MODE.id === 'skirmish') {
     MODE.tickets[u.side === 0 ? 0 : 1] -= 1;
@@ -1491,6 +1566,9 @@ function updateUnits(dt) {
       if (u.reloadT <= 0 && u.ammo > 0) { u.bubble = 'تلقيم'; u.bubbleT = 1; }
     }
 
+    // عقل الجندي: تغطية محسوبة + نداء
+    callOut(u); if (u.side === 0) thinkCover(u, dt);
+
     // ستانس
     if (u.vehicle) { u.stance = 'stand'; u.turret = lerp(u.turret || 0, u.facing, Math.min(1, dt * 3)); }
     else if (u.cover >= 2) u.stance = 'crouch';
@@ -1663,6 +1741,7 @@ function aimAndFire(u, tgt, dt) {
   const w = WEAPONS[UTYPES[u.type].w];
   if (u.reloadT > 0) return;
   if (u.ammo <= 0) return;
+  if (u.suppression > 62 && !u.vehicle) { u.aimT = 0; return; }
   const d = dist(u.x, u.y, tgt.x, tgt.y);
   u.aimT += dt;
   const aimNeed = 0.55 + (u.suppression > 40 ? 0.5 : 0);
