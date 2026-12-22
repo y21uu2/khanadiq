@@ -1155,6 +1155,33 @@ function thinkCover(u, dt) {
 
 
 // توزيع الفرقة: قاعدة نار + اتنين مناورة + مؤخرة، بيتعاد كل ~٢ ثانية
+function updateFlank(dt) {
+  for (const side of [0, 1]) {
+    const us = G.units.filter(u => u.side === side && !u.dead && u.down <= 0 && !u.vehicle);
+    const foes = G.units.filter(u => u.side !== side && !u.dead && u.down > 0 === false && !u.vehicle);
+    if (us.length < 2 || !foes.length) continue;
+    const cx = us.reduce((a,u)=>a+u.x,0)/us.length, cy = us.reduce((a,u)=>a+u.y,0)/us.length;
+    const st = G.flankState || (G.flankState = {});
+    const S = st[side] || (st[side] = { x: cx, y: cy, t: 0, side: 1, lastFlank: -99 });
+    const moved = Math.hypot(cx - S.x, cy - S.y);
+    if (moved > 1.5) { S.x = cx; S.y = cy; S.t = 0; }
+    else S.t += dt;
+    if (S.t > 3 && G.time - S.lastFlank > 12) {
+      S.lastFlank = G.time; S.t = 0; S.side = -S.side;
+      const fx = foes.reduce((a,u)=>a+u.x,0)/foes.length, fy = foes.reduce((a,u)=>a+u.y,0)/foes.length;
+      const dx = fx - cx, dy = fy - cy, L = Math.hypot(dx, dy) || 1;
+      const px = -dy / L * S.side, py = dx / L * S.side;   // عمودي على خط النار
+      let n = 0;
+      for (const u of us) {
+        if (u.role !== 'maneuver' || n >= 2) continue;
+        const tx = clamp(cx + px * 7 + dx / L * 3, 1, W.w - 2), ty = clamp(cy + py * 7 + dy / L * 3, 1, W.h - 2);
+        const p = findPath(u.x, u.y, tx, ty, 3000);
+        if (p) { u.path = p; u.pi = 0; u.state = 'move'; u.lastCoverMove = G.time; n++; if (u.side === 0) aiLog('flank', u, { tx: +tx.toFixed(1), ty: +ty.toFixed(1) }); }
+      }
+    }
+  }
+}
+
 function updateSquadRoles(dt) {
   G.roleT = (G.roleT || 0) - dt;
   if (G.roleT > 0) return;
@@ -1460,6 +1487,9 @@ function updateUnits(dt) {
     u.grenadeCD = Math.max(0, u.grenadeCD - dt);
     u.smokeCD = Math.max(0, u.smokeCD - dt);
     u.cover = coverAt(u.x, u.y, u.x + Math.cos(u.facing) * 8, u.y + Math.sin(u.facing) * 8);
+    // الوقت اللي بيقضيه في العراء وهو بيتضرب
+    if ((u.suppression || 0) > 0 && u.cover < 1 && u.down <= 0) { u.openT = (u.openT || 0) + dt; if (u.openT > (u.openMax || 0)) u.openMax = u.openT; }
+    else u.openT = 0;
 
     // الروح المعنوية
     updateMorale(u, dt);
@@ -1602,7 +1632,7 @@ function updateUnits(dt) {
     }
 
     // عقل الجندي: تغطية محسوبة + نداء
-    if (u.side === 0) updateSquadRoles(dt);
+    if (u.side === 0) { updateSquadRoles(dt); updateFlank(dt); }
     callOut(u); if (u.side === 0) thinkCover(u, dt);
 
     // ستانس
