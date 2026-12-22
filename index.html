@@ -766,7 +766,7 @@ const blocksMove = (x, y) => {
   if (!inB(x, y)) return true;
   if (W.block[idx(x, y)] === 1) return true;
   for (const b of W.buildings) {
-    if (!b.done) continue;
+    if (!b.done || b.rubble) continue;
     if (Math.abs(Math.floor(b.x) - x) <= 1 && Math.abs(Math.floor(b.y) - y) <= 1) return true;
   }
   return false;
@@ -2119,8 +2119,7 @@ function makeBuildingMesh(type) {
 }
 
 function destroyBuilding(b) {
-  const i = W.buildings.indexOf(b);
-  if (i >= 0) W.buildings.splice(i, 1);
+  b.rubble = true; b.hp = 0; b.done = false; b.cap = 0;
   for (let k = 0; k < 6; k++) G.parts.push({ t: 'smoke', x: b.x + rnd(-0.8, 0.8), y: b.y + rnd(-0.8, 0.8), life: rnd(1.6, 3), max: 3, s: rnd(0.8, 1.5) });
   G.parts.push({ t: 'boom', x: b.x, y: b.y, life: 0.5, max: 0.5 });
   toast(BUILD[b.type].name + ' اتدمّر');
@@ -2135,7 +2134,7 @@ function destroyBuilding(b) {
 function updateBuildings(dt) {
   // الاستيلاء على قاعدة العدو: ٣٠ ثانية واقف عليها من غير مقاومة
   for (const b of W.buildings) {
-    if (!b.done || b.side === 0) continue;
+    if (!b.done || b.side === 0 || b.rubble) continue;
     const near = G.units.filter(u => u.side === 0 && !u.dead && dist(u.x, u.y, b.x, b.y) < 2.5).length;
     const foes = G.units.filter(u => u.side !== 0 && !u.dead && dist(u.x, u.y, b.x, b.y) < 2.5).length;
     if (near && !foes) {
@@ -2877,7 +2876,7 @@ function checkElimination() {
 /* ---------- تعزيزات ---------- */
 function armyCap(side) {
   // سقف الجيش: نفس حدود التشكيل بتاعتنا لكل وضع (ديفيلاد بيحطه في شاشة المقاعد)
-  const barracks = W.buildings.some(b => b.done && b.type === 'barracks' && b.side === 0);
+  const barracks = W.buildings.some(b => b.done && !b.rubble && b.type === 'barracks' && b.side === 0);
   return side === 0 ? (MODE.id === 'snd' ? (MODE.armyStart || 9) : (barracks ? 13 : 10)) : 12;
 }
 
@@ -2910,7 +2909,7 @@ function reinforce(side) {
   }
   // نقطة التمركز الجاهزة بتبقى نقطة خروج التعزيزات
   if (side === 0) {
-    const fobs = W.buildings.filter(b => b.done && b.type === 'fob' && b.side === 0);
+    const fobs = W.buildings.filter(b => b.done && !b.rubble && b.type === 'fob' && b.side === 0);
     if (fobs.length) {
       const mates0 = G.units.filter(u => u.side === 0 && !u.dead && !u.vehicle);
       const cx = mates0.length ? mates0.reduce((a, u) => a + u.x, 0) / mates0.length : s.x;
@@ -4849,8 +4848,28 @@ R.draw = function (dt) {
         this.bldGroup.add(m);
         this.bldMeshes.set(b, m);
       }
+      if (b.rubble) {
+        m.scale.set(1.15, 0.18, 1.15);
+        m.traverse(o => { if (o.material && o.material.color) { if (!o.userData.baseCol) o.userData.baseCol = o.material.color.clone(); o.material.color.copy(o.userData.baseCol).multiplyScalar(0.32); } });
+        continue;
+      }
       const k = b.done ? 1 : Math.max(0.15, b.prog);
       m.scale.set(1, k, 1);
+      // شريط تقدم الاستيلاء فوق قاعدة العدو
+      if (b.side !== 0 && b.cap > 0) {
+        if (!this.capBars) this.capBars = new Map();
+        let bar = this.capBars.get(b);
+        if (!bar) {
+          bar = new THREE.Mesh(new THREE.BoxGeometry(2, 0.12, 0.16),
+            new THREE.MeshBasicMaterial({ color: 0xf0d060 }));
+          this.bldGroup.add(bar); this.capBars.set(b, bar);
+        }
+        bar.position.set(b.x - W.w / 2, 2.6, b.y - W.h / 2);
+        bar.scale.x = Math.max(0.05, Math.min(1, b.cap / 30));
+        bar.visible = true;
+      } else if (this.capBars && this.capBars.has(b)) {
+        const bar = this.capBars.get(b); bar.visible = false;
+      }
       if (b.side !== 0 && !m.userData.foe) {
         m.userData.foe = true;
         m.traverse(o => { if (o.material && o.material.color) o.material.color.multiplyScalar(0.75).r = Math.min(1, o.material.color.r * 1.5); });
