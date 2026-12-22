@@ -1217,22 +1217,6 @@ function boundingOverwatch(dt) {
   }
 }
 
-// جودة مكان الضرب: غطاي + تعرّض العدو + زاوية على العدو
-function fireQ(x, y, vis) {
-  if (!vis.length) return -99;
-  let q = 0, ax = 0, ay = 0, n = 0;
-  for (const f of vis) {
-    if (!hasLOS(x, y, f.x, f.y)) continue;
-    const d = Math.hypot(x - f.x, y - f.y);
-    const ec = coverAt(f.x, f.y, x, y);
-    q += (3 - ec) * 1.2 + (d <= 12 ? 1.5 : 0) + (d >= 4 ? 1 : -1.5);
-    ax += f.x; ay += f.y; n++;
-  }
-  if (!n) return -99;
-  q += coverAt(x, y, ax / n, ay / n) * 1.6;
-  return q;
-}
-
 // وحدة مش شايفة عدو: تدوّر على أقرب بلاطة ليها خط نظر وغطا، وتمشي عليها
 function seekLosAll(dt) {
   G.losT = (G.losT || 0) - dt;
@@ -1241,41 +1225,12 @@ function seekLosAll(dt) {
   for (const u of G.units) {
     if (u.vehicle || u.dead || u.down > 0 || u.captured || u.surrendered) continue;
     if (u.path || u.hold || u.orderMode === 'hold' || u.digTile || u.carriedBy) { u.noSeeT = 0; continue; }
+    if (u.target && !u.target.dead && canSee(u, u.target)) { u.noSeeT = 0; continue; }
+    u.noSeeT = (u.noSeeT || 0) + 1.0;
+    if (u.noSeeT < 2.5) continue;
     const foes = G.units.filter(o => o.side !== u.side && !o.dead && o.down <= 0 && !o.vehicle && !o.captured);
     if (!foes.length) continue;
     const fx = foes.reduce((a, o) => a + o.x, 0) / foes.length, fy = foes.reduce((a, o) => a + o.y, 0) / foes.length;
-    const vis = foes.filter(o => canSee(u, o));
-    if (vis.length) {
-      u.noSeeT = 0;
-      if (G.time < (u.restUntil || 0)) continue;
-      if (G.time - (u.lastCoverMove || -99) < 3) continue;
-      if ((u.suppression || 0) > 10) continue;
-      const q0 = fireQ(u.x, u.y, vis);
-      const cx0 = Math.floor(u.x), cy0 = Math.floor(u.y);
-      let best = null, bq = q0;
-      for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
-        const tx = cx0 + dx, ty = cy0 + dy;
-        if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
-        const dSelf = Math.hypot(dx, dy);
-        if (dSelf < 1.5 || dSelf > 4) continue;
-        let sep = 99;
-        for (const o of G.units) { if (o === u || o.side !== u.side || o.dead) continue; const dd = Math.hypot(o.x - (tx + 0.5), o.y - (ty + 0.5)); if (dd < sep) sep = dd; }
-        if (sep < 2.0) continue;
-        if (coverAt(tx + 0.5, ty + 0.5, fx, fy) < 1) continue;
-        const q = fireQ(tx + 0.5, ty + 0.5, vis);
-        if (q > bq) { bq = q; best = { x: tx + 0.5, y: ty + 0.5, q }; }
-      }
-      if (best && q0 < bq * 0.7) {
-        const bp = findPath(u.x, u.y, best.x, best.y, 3000);
-        if (bp && bp.length > 1) {
-          u.path = bp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.restUntil = G.time + 3;
-          if (u.side === 0) aiLog('repos', u, { q0: +q0.toFixed(1), q: +best.q.toFixed(1) });
-        }
-      }
-      continue;
-    }
-    u.noSeeT = (u.noSeeT || 0) + 1.0;
-    if (u.noSeeT < 2.5) continue;
     const w = WEAPONS[UTYPES[u.type].w];
     const cx = Math.floor(u.x), cy = Math.floor(u.y);
     let bestT = null, bestS = -1e9;
@@ -1301,35 +1256,8 @@ function seekLosAll(dt) {
       if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, los, dmin: +dmin.toFixed(1) }; }
     }
     if (!bestT) {
-      // مفيش بلاطة ليها خط نظر: قفزة قصيرة لبلاطة غطا بتقرّبنا من العدو (≤٤ بلاطات)
-      const dNow = Math.hypot(u.x - fx, u.y - fy);
-      let hop = null, hopS = -1e9;
-      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
-        const tx = cx + dx, ty = cy + dy;
-        if (!inB(tx, ty) || blocksMove(tx, ty)) continue;
-        const dSelf = Math.hypot(dx, dy);
-        if (dSelf < 1.5 || dSelf > 4) continue;
-        const c = coverAt(tx + 0.5, ty + 0.5, fx, fy);
-        if (c < 1) continue;
-        const dFoe = Math.hypot(tx + 0.5 - fx, ty + 0.5 - fy);
-        if (dFoe > dNow - 0.5) continue;
-        let sep = 99;
-        for (const o of G.units) { if (o === u || o.side !== u.side || o.dead) continue; const dd = Math.hypot(o.x - (tx + 0.5), o.y - (ty + 0.5)); if (dd < sep) sep = dd; }
-        if (sep < 2.0) continue;
-        const sc = c * 3 - dSelf * 0.6 + (dNow - dFoe) * 2;
-        if (sc > hopS) { hopS = sc; hop = { x: tx + 0.5, y: ty + 0.5, c }; }
-      }
-      if (hop) {
-        const hp = findPath(u.x, u.y, hop.x, hop.y, 3000);
-        if (hp && hp.length > 1) {
-          u.path = hp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
-          if (u.side === 0) aiLog('losHop', u, { to: [+hop.x.toFixed(1), +hop.y.toFixed(1)], cover: hop.c });
-        }
-        continue;
-      }
-      // مفيش غطا في الطريق: يتقدّم خطوة قصيرة ناحية العدو (بس لو مش تحت نار)
-      if ((u.suppression || 0) > 10) continue;
-      const gx = u.x + (fx - u.x) * 0.25, gy = u.y + (fy - u.y) * 0.25;
+      // مفيش بلاطة ليها خط نظر: يتقدّم ناحية العدو لحد ما يشوفه
+      const gx = u.x + (fx - u.x) * 0.4, gy = u.y + (fy - u.y) * 0.4;
       const pp = findPath(u.x, u.y, gx, gy, 4000);
       if (pp && pp.length > 1) {
         u.path = pp; u.pi = 0; u.state = 'attack'; u.lastCoverMove = G.time; u.noSeeT = 0;
