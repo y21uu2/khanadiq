@@ -1289,11 +1289,7 @@ function seekLosAll(dt) {
       if (sep < 2.5) continue;
       const c = coverAt(tx + 0.5, ty + 0.5, fx, fy);
       const inR = dmin <= w.range ? 1 : 0;
-      // وزن المسافة: ٦–١٠ أحسن، والقريب أقل — بس أي بلاطة فيها LOS أحسن من الوقوف
-      let band = 0;
-      if (dmin >= 6 && dmin <= 10) band = 4;
-      else if (dmin < 3) band = -4;
-      const sc = los * 4 + inR * 6 + c * 2 + band - dSelf * 0.7 - dmin * 0.15;
+      const sc = los * 4 + inR * 6 + c * 2 - dSelf * 0.7 - dmin * 0.15;
       if (sc > bestS) { bestS = sc; bestT = { x: tx + 0.5, y: ty + 0.5, los, dmin: +dmin.toFixed(1) }; }
     }
     if (!bestT) {
@@ -1328,12 +1324,8 @@ function advanceIfStalled(dt) {
     let n = 0;
     for (const u of us) {
       if (n >= 2) break;
-      // ٨ بلاطات للوحدة اللي بتدوّر بس (اللي عندها هدف بتتصرف في seekLosAll)
-      if (u.role === 'rear' || u.path || u.stopFire || (u.target && !u.target.dead)) continue;
-      const dNow = Math.hypot(u.x - fx, u.y - fy) || 1;
-      const wx = fx + (u.x - fx) * (8 / Math.max(8, dNow)) + rnd(-1.5, 1.5);
-      const wy = fy + (u.y - fy) * (8 / Math.max(8, dNow)) + rnd(-1.5, 1.5);
-      const p = findPath(u.x, u.y, wx, wy, 4000);
+      if (u.role === 'rear') continue;
+      const p = findPath(u.x, u.y, fx + rnd(-2,2), fy + rnd(-2,2), 4000);
       if (p && p.length > 2) { u.path = p; u.pi = 0; u.state = 'move'; n++; if (u.side === 0) aiLog('advance', u, { to: [+fx.toFixed(1), +fy.toFixed(1)] }); }
     }
   }
