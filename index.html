@@ -2772,7 +2772,8 @@ function updateSupply(s) {
   const zOwn = (W.zones || []).filter(z => z.owner === 0).length;
   const manRate = ((G.fac === 2) ? 4 : 3) + zOwn * 3;
   G.manRate = manRate;
-  G.manpower = Math.min(G.manCap, (G.manpower || 0) + s * (manRate / 60));
+  // المرجع: البداية (30.6/36/45) أعلى من سقف التعبئة (16/20/26) — التعبئة بتملأ للسقف بس ومبتنزّلش الرجالة اللي موجودة
+  if ((G.manpower || 0) < G.manCap) G.manpower = Math.min(G.manCap, (G.manpower || 0) + s * (manRate / 60));
   G.airT -= s;
   if (G.airT <= 0) {
     G.airT = rnd(105, 135);
