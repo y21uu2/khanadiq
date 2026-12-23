@@ -973,6 +973,11 @@ const FIELD_SPECS = {
   w_army:   { filter: 'bandpass', freq: 900,  q: 1.2, vol: 0.26, dur: 0.18, oscFrom: 420, oscTo: 300 },
   w_base:   { filter: 'bandpass', freq: 900,  q: 1.2, vol: 0.30, dur: 0.22, oscFrom: 340, oscTo: 240 }
 };
+/* محيط: ريح + عاصفة رملية — لوبان، قرارنا (المرجع مفيش فيه أصوات محيط) */
+const AMB_SPECS = {
+  wind:  { freq: 420, vol: 0.10, dur: 2.0, oscFrom: 55, am: 0.7 },
+  storm: { freq: 700, vol: 0.42, dur: 2.0, oscFrom: 80, am: 3.0 }
+};
 /* أصوات المحركات: ٤ أنواع، لوب ثانية واحدة — كلها قرارنا (مفيش أرقام صوت في المرجع) */
 const ENGINE_SPECS = {
   tank:  { freq: 140, vol: 0.45, dur: 1.0, oscFrom: 45,  oscTo: 45,  am: 0 },
@@ -985,7 +990,7 @@ const BOOM_OF_FIRE = { mortar: 'mortar', arty: 'arty', rocket: 'rocket', airstri
 
 /* ---------- محرك صوت مركّب بالكود: مفيش أي ملف صوتي ---------- */
 const SFX = {
-  ctx: null, master: null, buf: null, last: {}, on: true, count: 0, budget: 0, budgetT: 0, booms: null, activeBoom: 0, engines: null, eng: {}, engT: 0, fields: null, activeField: 0,
+  ctx: null, master: null, buf: null, last: {}, on: true, count: 0, budget: 0, budgetT: 0, booms: null, activeBoom: 0, engines: null, eng: {}, engT: 0, fields: null, activeField: 0, amb: null, ambOn: {},
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1081,6 +1086,26 @@ const SFX = {
       }
       this.fields[kind] = buf;
     }
+    // المحيط: ريح وعاصفة — لوبات بنفس طريقة المحركات (ساين بعدد دورات صحيح)
+    this.amb = {};
+    for (const kind of Object.keys(AMB_SPECS)) {
+      const SP = AMB_SPECS[kind];
+      const n = Math.floor(this.ctx.sampleRate * SP.dur);
+      const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      const cycles = Math.max(1, Math.round(SP.oscFrom * SP.dur));
+      let lp = 0, lp2 = 0;
+      const k1 = Math.min(0.95, 2 * Math.PI * SP.freq / this.ctx.sampleRate);
+      for (let i = 0; i < n; i++) {
+        const ph = i / n;
+        const noise = Math.random() * 2 - 1;
+        lp += k1 * (noise - lp);
+        lp2 += k1 * (lp - lp2);
+        const am = 0.55 + 0.45 * Math.sin(2 * Math.PI * SP.am * ph);
+        d[i] = (lp2 * 1.7 + Math.sin(2 * Math.PI * cycles * ph) * 0.15) * am * SP.vol;
+      }
+      this.amb[kind] = buf;
+    }
     // لوبات المحركات: دورات كاملة بالظبط عشان اللوب ميلفش (ساين بعدد دورات صحيح + AM للروتور)
     this.engines = {};
     for (const kind of Object.keys(ENGINE_SPECS)) {
@@ -1175,6 +1200,35 @@ const SFX = {
   },
   camCenter() {
     return { x: G.cam.x / (TW / 2) * 0.5 + G.cam.y / (TH / 2) * 0.5, y: G.cam.y / (TH / 2) * 0.5 - G.cam.x / (TW / 2) * 0.5 };
+  },
+  // محيط: ريح دايمًا، والعاصفة بمستوى G.storm (٠–١)
+  updateAmbience() {
+    this.counts = this.counts || {};
+    if (!this.ctx || !this.on) { this.stopAmbience(); return; }
+    if (!this.amb) return;
+    const want = { wind: 1, storm: (G.weather === 'storm' ? clamp(G.storm || 0, 0, 1) : 0) };
+    for (const kind of Object.keys(want)) {
+      const level = want[kind];
+      let e = this.ambOn[kind];
+      if (!e && level > 0.02) {
+        const buf = this.amb[kind];
+        if (!buf) continue;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        const g = this.ctx.createGain(); g.gain.value = 0;
+        src.connect(g); g.connect(this.master); src.start();
+        e = this.ambOn[kind] = { src, gain: g };
+        this.counts['amb_' + kind] = (this.counts['amb_' + kind] || 0) + 1;
+      }
+      if (e) {
+        e.gain.gain.value = AMB_SPECS[kind].vol * (kind === 'wind' ? 1 : level);
+        if (level <= 0.02) { try { e.src.stop(); } catch (err) {} delete this.ambOn[kind]; }
+      }
+    }
+  },
+  stopAmbience() {
+    for (const k of Object.keys(this.ambOn || {})) { try { this.ambOn[k].src.stop(); } catch (err) {} }
+    this.ambOn = {};
   },
   // محركات: لوب لكل مركبة قريبة من الكاميرا، سقف ٤ في نفس الوقت
   kindOfUnit(u) {
@@ -8090,7 +8144,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) SFX.updateEngines(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) { SFX.updateEngines(dt); SFX.updateAmbience(); }
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
