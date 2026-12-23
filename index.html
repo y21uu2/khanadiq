@@ -3058,6 +3058,10 @@ function updateZones(dt) {
     } else if (theirs > 0 && mine === 0) {
       z.prog -= dt * (100 / 40);
       if (z.prog <= -100) { z.prog = -100; if (z.owner !== 1) { z.owner = 1; toast('العدو خد ' + z.name); } }
+    } else if (mine === 0 && theirs === 0 && z.prog !== 0) {
+      // الأصل: العلم الفاضي بيخسر ثانيتين من التقدم كل ثانية (٤٠ ث = ١٠٠٪ ⇒ ٥٪ في الثانية)
+      const back = dt * (100 / 40) * 2;
+      z.prog = Math.abs(z.prog) <= back ? 0 : z.prog - Math.sign(z.prog) * back;
     }
   }
 }
