@@ -7980,6 +7980,8 @@ function watchStart() {
   WATCH.kills = G.units.filter(u => u.dead).length;
   WATCH.zones = (W.zones || []).filter(z => z.owner === 0).length;
   WATCH.supply0 = Math.round(G.supply);
+  WATCH.supply1 = Math.round(G.supply);
+  WATCH.cmdT = [0, 0];
   toast('وضع المشاهدة — الـAI بيلعب الجانبين');
 }
 function watchReset() {
