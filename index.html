@@ -7374,7 +7374,7 @@ function updateHUD(dt) {
     `<span class="sl"><i>تعزيزة</i><b>${num(reinforceCost(0, 1, ['rifle','rifle','mg','medic','eng','at']).cost)}</b><s>· خصم ${num(reinforceCost(0, 1, ['rifle']).disc)}٪</s></span>` +
     `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)} · ع ${num(veh0)}</s></span>` +
     vilChip + tkChip + tkChip0 +
-    ((G.prod && G.prod.length) ? `<span class="sl"><i>🏭</i><b>${num(Math.round(G.prod[0].t))}</b><s>من ${num(G.prod[0].total)} ث · ${UTYPES[G.prod[0].type].name || ''}</s></span>` : '') +
+    ((G.prod && G.prod.length) ? `<span class="sl"><i>🏭 بتتبني</i><b>${dec(G.prod[0].t)}</b><s>من ${dec(G.prod[0].total)} ث · ${UTYPES[G.prod[0].type].name || ''}</s></span>` : '') +
     `<span class="sl"><i>لوري</i><b>${num(G.lorryOwned || 1)}</b><s>/${num(LORRY_CAP)} · جاي بعد ${num(Math.max(0, Math.ceil(G.lorryT || 0)))}ث · حمل ٩٠–١٥٠</s></span>`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
