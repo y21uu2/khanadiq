@@ -108,6 +108,15 @@
   #objPanel{position:absolute;top:calc(6px + var(--safe-t));right:calc(6px + var(--safe-r));max-width:58vw;
     padding:6px 10px;border-radius:9px;background:rgba(10,13,8,.78);
     border:1px solid var(--line);font-size:11px;line-height:1.5;text-align:right}
+  #sbxPanel{position:fixed;top:64px;right:8px;z-index:40;background:rgba(20,17,12,.92);border:1px solid #3a3226;
+    border-radius:8px;padding:8px;max-width:280px;font-size:10.5px;color:#c8b184}
+  #sbxPanel .sbxRow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px}
+  #sbxPanel .sbxRow b{width:100%;color:#8d7c58;font-size:9.5px;font-weight:600}
+  #sbxPanel .sbxChip,#sbxPanel .sbxBtn{background:#241f16;color:#c8b184;border:1px solid #3a3226;border-radius:5px;
+    padding:3px 6px;font:inherit;font-size:10px}
+  #sbxPanel .sbxChip.on,#sbxPanel .sbxBtn.on{background:#4d5b34;color:#f0e8d0;border-color:#6b7d49}
+  #sbxPanel label{display:flex;align-items:center;gap:3px;font-size:9.5px;color:#9d9070}
+  #sbxPanel input[type=range]{width:56px}
   #vehTable{width:100%;border-collapse:collapse;font-size:10px;color:#b8a880;margin-top:4px}
   #vehTable th{font-weight:600;color:#c8b184;text-align:right;padding:3px 4px;border-bottom:1px solid #3a3226;font-size:10px}
   #vehTable td{padding:3px 4px;border-bottom:1px solid #2a2418;vertical-align:top;line-height:1.6}
@@ -313,6 +322,40 @@
         <button class="ob" data-o="lens"><span class="g">◉</span>عدسة</button>
         <button class="ob" data-o="pause"><span class="g">❚❚</span>إيقاف</button>
       </div>
+    </div>
+  </div>
+
+  <div id="sbxPanel" style="display:none">
+    <div class="sbxRow"><b>الشيتس على</b>
+      <button class="sbxChip" data-sc="held">المتحدد</button>
+      <button class="sbxChip" data-sc="blue">أزرق</button>
+      <button class="sbxChip" data-sc="red">أحمر</button>
+      <button class="sbxChip on" data-sc="all">الكل</button>
+    </div>
+    <div class="sbxRow">
+      <button class="sbxBtn" data-ch="inv">مناعة</button>
+      <button class="sbxBtn" data-ch="heal">إصلاح وتعبئة</button>
+      <button class="sbxBtn" data-ch="fullammo">ذخيرة كاملة</button>
+      <button class="sbxBtn" data-ch="endless">ذخيرة بلا نهاية</button>
+      <button class="sbxBtn" data-ch="aioff">إطفاء AI</button>
+    </div>
+    <div class="sbxRow"><b>العقول</b>
+      <label>دقة <input type="range" min="0.25" max="3" step="0.25" value="1" data-mind="acc"></label>
+      <label>نظر <input type="range" min="0.25" max="3" step="0.25" value="1" data-mind="sight"></label>
+      <label>معدل نار <input type="range" min="0.25" max="3" step="0.25" value="1" data-mind="rate"></label>
+      <label>سرعة <input type="range" min="0.25" max="3" step="0.25" value="1" data-mind="speed"></label>
+    </div>
+    <div class="sbxRow"><b>حط وحدات</b>
+      <button class="sbxChip on" data-ps="0">أزرق</button>
+      <button class="sbxChip" data-ps="1">أحمر</button>
+      <button class="sbxChip" data-pt="rifle">بندقية</button>
+      <button class="sbxChip" data-pt="mg">رشاش</button>
+      <button class="sbxChip" data-pt="marks">قناص</button>
+      <button class="sbxChip" data-pt="at">آر بي جي</button>
+      <button class="sbxChip" data-pt="tank">دبابة</button>
+      <button class="sbxChip" data-pt="apc">مدرعة</button>
+      <button class="sbxChip" data-pt="heli">مروحية</button>
+      <button class="sbxBtn" id="sbxPlace">حط (دوس على الأرض)</button>
     </div>
   </div>
 
@@ -557,6 +600,44 @@ const FACTIONS = [
   }
 ];
 
+/* ---------------- ساندبوكس: شيتس وسلايدرز (المرجع: sandbox cheats) ---------------- */
+const SBX_SCOPE = ['held', 'blue', 'red', 'all'];
+function sbxOn(u) {
+  if (MODE.id !== 'sandbox' || !G.sbx || !u) return false;
+  const sc = G.sbx.scope;
+  if (sc === 'all') return true;
+  if (sc === 'blue') return u.side === 0;
+  if (sc === 'red') return u.side === 1;
+  if (sc === 'held') return G.sel.has(u.id);
+  return false;
+}
+function sbxM(u, k) {
+  if (MODE.id !== 'sandbox' || !G.sbx || !sbxOn(u)) return 1;
+  const v = G.sbx.minds[k];
+  return (typeof v === 'number' && v > 0) ? v : 1;
+}
+function sbxHeal() {
+  let n = 0;
+  for (const u of G.units) {
+    if (u.dead || !sbxOn(u)) continue;
+    u.hp = u.maxHp; u.down = 0; u.bleed = 0; u.limping = 0; u.suppression = 0; u.morale = 100;
+    n++;
+  }
+  toast('إصلاح وتعبئة كاملة: ' + ar(n) + ' وحدة');
+  return n;
+}
+function sbxAmmo(endless) {
+  G.sbx.ammo = endless ? 'endless' : 'full';
+  if (!endless) {
+    for (const u of G.units) {
+      if (u.dead || !sbxOn(u)) continue;
+      u.ammo = (u.weaponMag || 30) * 6;
+      if (u.wa) for (const k in u.wa) u.wa[k] = 999;
+    }
+  }
+  toast(endless ? 'ذخيرة بلا نهاية' : 'ذخيرة كاملة');
+}
+
 /* ---------------- مواصفات المركبة حسب الفصيل (المرجع: factions) ---------------- */
 function vehSpec(typeKey, fac) {
   const t = UTYPES[typeKey];
@@ -706,6 +787,8 @@ const MODES = [
     long: 'فرقة صغيرة ضد فرقة. مفيش تعزيزات ومفيش تعويض. اللي يفضل واقف في الأرض يكسب.' },
   { id: 'snd', name: 'ابحث ودمّر', icon: '💥', desc: 'كل فريق بيشتري جيشه وبعدين يصطاد التاني على خريطة كبيرة',
     long: 'المرجع: «Each team buys an army, then hunts the others on a big map». مفيش تعزيزات تلقائية — إنت اللي بتشتري رجالتك بالإمداد، والخريطة أكبر، واللي يفضل واقف يكسب.' },
+  { id: 'sandbox', name: 'ساندبوكس', icon: '◻', desc: 'تختار الجيشين وتحطهم، وتلعب أو تتفرج',
+    long: 'المرجع: «You pick both armies and place them, then play or just watch». مع شيتس: مناعة، إصلاح وتعبئة، ذخيرة كاملة أو بلا نهاية، وإطفاء الـAI — على HELD أو BLUE أو RED أو ALL، وسلايدرز للدقة والنظر ومعدل النار ورد الفعل والسرعة.' },
   { id: 'defend', name: 'دفاع', icon: '⛨', desc: 'موجات بلا نهاية — اصمد لحد ما المقر يقع',
     long: 'إنت في الخندق والعدو بيجي في موجات. كل موجة أقوى من اللي قبلها. اصمد لآخر الوقت.' }
 ];
@@ -730,6 +813,36 @@ const MAPS = [
   { id: 'autumn', name: 'خريف واقعي', season: 'autumn', towns: 4, flagsInTowns: true, air: true, open: true,
     size: 64, blurb: 'خريف. مدينة حقيقية وبلداتها، ونقطة في كل واحدة' }
 ];
+
+function bindSandbox() {
+  const panel = document.getElementById('sbxPanel');
+  if (!panel) return;
+  const chips = (sel, attr, fn) => panel.querySelectorAll(sel).forEach(b => {
+    b.onclick = () => {
+      if (attr) panel.querySelectorAll(sel).forEach(o => o.classList.toggle('on', o === b));
+      fn(b.dataset[attr]);
+    };
+  });
+  chips('[data-sc]', 'sc', v => { if (G.sbx) G.sbx.scope = v; });
+  chips('[data-ps]', 'ps', v => { if (G.sbx) G.sbx.placeSide = Number(v); });
+  chips('[data-pt]', 'pt', v => { if (G.sbx) G.sbx.placeType = v; });
+  panel.querySelectorAll('[data-ch]').forEach(b => {
+    b.onclick = () => {
+      if (!G.sbx) return;
+      const k = b.dataset.ch;
+      if (k === 'inv') { G.sbx.inv = !G.sbx.inv; b.classList.toggle('on', G.sbx.inv); toast(G.sbx.inv ? 'مناعة شغالة' : 'مناعة مقفولة'); }
+      else if (k === 'aioff') { G.sbx.aiOff = !G.sbx.aiOff; b.classList.toggle('on', G.sbx.aiOff); toast(G.sbx.aiOff ? 'AI مقفول' : 'AI شغال'); }
+      else if (k === 'heal') { sbxHeal(); }
+      else if (k === 'fullammo') { sbxAmmo(false); }
+      else if (k === 'endless') { G.sbx.ammo = G.sbx.ammo === 'endless' ? '' : 'endless'; b.classList.toggle('on', G.sbx.ammo === 'endless'); toast(G.sbx.ammo === 'endless' ? 'ذخيرة بلا نهاية' : 'الذخيرة عادية'); }
+    };
+  });
+  panel.querySelectorAll('[data-mind]').forEach(r => {
+    r.oninput = () => { if (G.sbx) G.sbx.minds[r.dataset.mind] = Number(r.value); };
+  });
+  const placeBtn = document.getElementById('sbxPlace');
+  if (placeBtn) placeBtn.onclick = () => { setOrder('place'); placeBtn.classList.add('on'); };
+}
 
 /* مقارنة المركبات — نفس الدور جنب بعض (المرجع: defilade.wikitactics.com/factions) */
 const VEHROLES = [
@@ -1844,7 +1957,7 @@ function spawnSquad(side, fac, x, y, count, comp) {
 function canSee(u, t) {
   if (!t || t.dead) return false;
   const d = dist(u.x, u.y, t.x, t.y);
-  const range = u.sight * (t.cover >= 2 && t.stance === 'prone' ? 0.75 : 1);
+  const range = u.sight * sbxM(u, 'sight') * (t.cover >= 2 && t.stance === 'prone' ? 0.75 : 1);
   if (d > range) return false;
   // الطاير بيشوف من ارتفاعه: التضاريس مابتحجبش نظره زي اللي على الأرض
   if (!u.flying && !t.flying && !hasLOS(u.x, u.y, t.x, t.y)) return false;
@@ -1867,6 +1980,7 @@ function segCircle(x0, y0, x1, y1, cx, cy, r) {
 }
 
 function findTarget(u) {
+  if (MODE.id === 'sandbox' && G.sbx && G.sbx.aiOff && sbxOn(u)) return null;   // AI OFF: مفيش هدف ومفيش نار
   let best = null, bd = 1e9;
   for (const o of G.units) {
     if (o.side === u.side || o.dead || o.captured || o.down > 0 || o.surrendered) continue;
@@ -1917,6 +2031,7 @@ function orderDig(u, x, y) {
 /* ---------------- ضرر ---------------- */
 function damageUnit(t, dmg, from, cause) {
   if (!t || t.dead) return;
+  if (MODE.id === 'sandbox' && G.sbx && G.sbx.inv && sbxOn(t)) return;   // INVINCIBLE
   if (t.vehicle && cause === 'bullet' && !(from && weaponFor(from, t).antiArmor)) dmg *= 0.12;
   if (t.vehicle && cause === 'blast') dmg *= 0.55;
   t.hp -= dmg;
@@ -2357,7 +2472,7 @@ function stepPath(u, dt, mul = 1) {
   const tx = wp.x + 0.5, ty = wp.y + 0.5;
   const dx = tx - u.x, dy = ty - u.y;
   const d = Math.hypot(dx, dy);
-  let sp = u.speed * mul;
+  let sp = u.speed * mul * sbxM(u, 'speed');
   if (u.limping > 0) sp *= 0.62;
   if (u.stance === 'prone') sp *= 0.45;
   if (u.suppression > 50) sp *= 0.75;
@@ -2400,7 +2515,7 @@ function aimAndFire(u, tgt, dt) {
   u.aimT += dt;
   // معدل النار من الجدول: الدفعة كاملة بتاخد burst*60/rpm ثانية (أو دورة صريحة للسلاح)
   const cyc = w.cycle || (w.burst * 60 / w.rpm);
-  const aimNeed = (cyc + (u.suppression > 40 ? 0.5 : 0)) / supRate;
+  const aimNeed = (cyc + (u.suppression > 40 ? 0.5 : 0)) / (supRate * sbxM(u, 'rate'));
   if (u.aimT < aimNeed) return;
   u.aimT = 0;
 
@@ -2410,7 +2525,8 @@ function aimAndFire(u, tgt, dt) {
   G.lastShotT = G.time;
   const ST = combatStats();
   for (let i = 0; i < burst; i++) {
-    if (!w.inf) { setAmmo(u, w, ammoOf(u, w) - 1); if (ammoOf(u, w) <= 0) break; }
+    const endless = MODE.id === 'sandbox' && G.sbx && G.sbx.ammo === 'endless' && sbxOn(u);
+    if (!w.inf && !endless) { setAmmo(u, w, ammoOf(u, w) - 1); if (ammoOf(u, w) <= 0) break; }
     ST.shots[u.side === 0 ? 0 : 1]++;
     tgt.incoming = (tgt.incoming || 0) + 1; tgt.lastHitT = G.time;
     const bu = ST.byUnit[u.id] || (ST.byUnit[u.id] = { side: u.side, shots: 0, hits: 0, dmg: 0 });
@@ -2436,7 +2552,7 @@ function aimAndFire(u, tgt, dt) {
     // الارتداد: من المرجع x1/x1/x1.7 — بيضرب الدقة في آخر الدفعة (x1 = مفيش تأثير)
     const recoilK = 1 + ((fac.recoil || 1) - 1) * (burst > 1 ? i / (burst - 1) : 0);
     const blind = u.cover >= 2 && Math.random() < 0.25; // ضرب نار أعمى فوق الحاجز
-    let p = clamp(1 - 0.65 * (d / w.range), 0.35, 0.98) * supMult / cone / recoilK;
+    let p = clamp(1 - 0.65 * (d / w.range), 0.35, 0.98) * supMult / cone / recoilK * sbxM(u, 'acc');
     if (ST.pSum) ST.pSum[u.side === 0 ? 0 : 1] += p;
     if (blind) p *= 0.55;
     if (w.guided) p = 1;              // صاروخ موجّه بالليزر
@@ -3310,6 +3426,7 @@ function bindSetup() {
       };
     });
   };
+  bindSandbox();
   group('#mapList', 'm', 'map');
   const mapDesc = document.getElementById('mapDesc');
   const paintMapDesc = () => {
@@ -3416,6 +3533,11 @@ function modeHUD() {
     }
     case 'snd':
       return { t: 'ابحث ودمّر', v: `رجالتنا ${ar(alive)} · العدو ${ar(enemy)}`, s: `اشتري جيشك بالإمداد — مفيش تعزيزات. خريطة ${ar(W.w)}×${ar(W.h)}` };
+    case 'sandbox': {
+      const sc = { held: 'اللي متحدد', blue: 'أزرق', red: 'أحمر', all: 'الكل' }[G.sbx.scope] || 'الكل';
+      const on = [G.sbx.inv ? 'مناعة' : '', G.sbx.aiOff ? 'AI مقفول' : '', G.sbx.ammo === 'endless' ? 'ذخيرة بلا نهاية' : (G.sbx.ammo === 'full' ? 'ذخيرة كاملة' : '')].filter(Boolean).join(' · ') || 'مفيش شيت شغال';
+      return { t: 'ساندبوكس', v: `أزرق ${ar(alive)} · أحمر ${ar(enemy)} · الشيتس على ${sc}`, s: on };
+    }
     case 'defend':
       const waveTarget = MODE.callAt != null ? MODE.callAt : (MODE.wave === 0 ? DEFW.prep : MODE.waveStart + (DEFW.timer + (MODE.wave - 1) * DEFW.timerGrow));
       const plan = MODE.wavePlan ? ` · ${ar(MODE.wavePlan.men)} راجل` : '';
@@ -3641,6 +3763,7 @@ function updateZones(dt) {
 }
 
 function checkElimination() {
+  if (MODE.id === 'sandbox') return;   // ساندبوكس: مفيش كسب ولا خسارة
   const p = G.units.filter(u => u.side === 0 && !u.dead && !u.captured).length;
   const e = G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered).length;
   if (p === 0 && MODE.id !== 'defend') endGame(false, 'كل رجالتنا خلصت');
@@ -6883,6 +7006,16 @@ function applyOrder(x, y) {
   if (G.buildType) { placeBuilding(G.buildType, x, y); G.buildType = null; return; }
   if (G.defType) { placeDefence(G.defType, x, y); G.defType = null; return; }
   if (G.orderMode === 'buy') { buySquad(0); return; }
+  if (G.orderMode === 'place') {
+    if (MODE.id !== 'sandbox' || !G.sbx) { hint('الحط في الساندبوكس بس', 2000); return; }
+    const side = G.sbx.placeSide, facKey = side === 0 ? G.fac : G.enemyFac;
+    if (UTYPES[G.sbx.placeType] && UTYPES[G.sbx.placeType].vehicle && !vehSpec(G.sbx.placeType, facKey).allowed) {
+      hint('الفصيل ده مش مسموح له المركبة دي', 2400); return;
+    }
+    spawnUnit(side, facKey, G.sbx.placeType, x, y);
+    hint('اتحطت: ' + (UTYPES[G.sbx.placeType] ? UTYPES[G.sbx.placeType].name : G.sbx.placeType) + ' · ' + (side === 0 ? 'أزرق' : 'أحمر'), 1600);
+    return;
+  }
   if (FIRE[G.orderMode]) { callFire(G.orderMode, x, y); return; }
   const units = G.units.filter(u => G.sel.has(u.id) && !u.dead && u.down <= 0);
   if (!units.length) { hint('اختار جندي الأول', 1800); return; }
@@ -7146,6 +7279,12 @@ function startGame(mode, fac, diff) {
   {
     const tb = document.querySelector('[data-o="tunnel"]');
     if (tb) tb.style.display = (FACTIONS[fac] && FACTIONS[fac].tunnels) ? '' : 'none';
+  }
+  G.sbx = { inv: false, ammo: '', aiOff: false, scope: 'all',
+    minds: { acc: 1, sight: 1, rate: 1, react: 1, speed: 1 }, placeSide: 0, placeType: 'rifle' };
+  {
+    const sp = document.getElementById('sbxPanel');
+    if (sp) sp.style.display = (mode === 'sandbox') ? '' : 'none';
   }
   if (G.vis && G.vis.length !== W.w * W.h) { G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); }
   R.buildTerrain();
