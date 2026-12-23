@@ -3669,6 +3669,7 @@ function hasResearch(side) {
 const RESEARCH_LOCKS = { tank: 'دبابة', marks: 'قناص' };
 function researchLock(type, side) {
   if (!RESEARCH_LOCKS[type]) return null;
+  if (G.fac === 2) return null;   // المرجع: المتمردين مفيش أبحاث — القناص والدبابة مفتوحين من الأول
   if (hasResearch(side || 0)) return null;
   return 'محتاج بناية أبحاث (٢٦٠ إمداد) الأول — بتفتح ' + RESEARCH_LOCKS[type];
 }
@@ -7693,6 +7694,7 @@ function toggleBuildPanel() {
   const row = document.getElementById('bpRow');
   row.innerHTML = '';
   Object.values(BUILD).forEach(b => {
+    if (b.key === 'research' && G.fac === 2) return;   // المرجع: المتمردين مفيش عندهم أبحاث
     const el = document.createElement('button');
     el.className = 'bb' + (G.buildType === b.key ? ' on' : '');
     el.innerHTML = `${b.icon} ${b.name}<small>${ar(b.cost)} إمداد</small>`;
@@ -8288,7 +8290,16 @@ function checkOrientation() {
    الجزء 8: التشغيل — الحلقة، الكاميرا، اللمس، بدء المباراة
    ============================================================ */
 
-let lastT = 0, fpsAcc = 0, fpsN = 0, qT = 0;
+let lastT = 0, fpsAcc = 0, fpsN = 0, qT = 0, hidPause = false;
+// اللاعب بيسيب التاب (واتساب مثلًا) ويرجع: منحسبش الوقت اللي عدّى — نوقف ونكمل من نفس اللحظة
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (G.running && !G.paused && !G.over) { G.paused = true; hidPause = true; }
+  } else {
+    lastT = now();
+    if (hidPause) { G.paused = false; hidPause = false; }
+  }
+});
 // سقف الجيش المتكيّف: الافتراضي ١٠٠، وبيتظبط على الجهاز وقت اللعب
 // الأصل ٣٠٠ — أقصانا ٢٥٠ مقاس على كروم سيرفر — الافتراضي ١٠٠ بيتكيّف
 let armyCapDyn = 100, capMs = 16, capSlow = 0, capFast = 0;
