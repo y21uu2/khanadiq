@@ -232,10 +232,10 @@
   #touchHelp{display:none;font-size:10.5px;color:#9d9070;line-height:1.6;margin:4px 0 8px}
   #keysBtn{display:none;width:fit-content;font-size:11px;padding:3px 10px;border-radius:7px;
     border:1px solid rgba(214,182,120,.3);background:rgba(30,36,24,.9);color:#c9bb95;margin:4px auto 8px}
-  #qRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
-  #qRow .qbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
+  #qRow,#ruleRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
+  #qRow .qbtn,#ruleRow .rbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
     background:rgba(30,36,24,.9);color:#c9bb95}
-  #qRow .qbtn.on{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border-color:transparent;font-weight:700}
+  #qRow .qbtn.on,#ruleRow .rbtn.on{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border-color:transparent;font-weight:700}
   #keysHelp{font-size:9.5px;color:#8d7c58;line-height:1.6;margin:6px 0 10px;padding:6px 8px;border:1px solid rgba(214,182,120,.18);border-radius:8px;background:rgba(0,0,0,.22)}
     background:linear-gradient(180deg,rgba(38,44,30,.98),rgba(18,22,15,.98));border:1px solid var(--line2)}
   #pause h3{margin:0 0 10px;font-size:16px}
@@ -361,6 +361,10 @@
       <button class="qbtn" data-q="0">منخفضة</button>
       <button class="qbtn" data-q="1">متوسطة</button>
       <button class="qbtn" data-q="2">عالية</button>
+    </div>
+    <div id="ruleRow" class="hidden"><span>القاعدة</span>
+      <button class="rbtn" data-r="conquest">سيطرة</button>
+      <button class="rbtn" data-r="legacy">إرث</button>
     </div>
     <button id="resumeBtn">كمّل</button>
     <button id="restartBtn">ابدأ من الأول</button>
@@ -2869,7 +2873,7 @@ const MODE = {
 };
 
 function initMode(id) {
-  MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.capTest = 0;
+  MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.capTest = 0; MODE.rule = 'conquest'; MODE.hadBase = [false, false];
   MODE.reinf = 0; MODE.reinfT = 12; MODE.over = false; MODE.result = ''; MODE.reason = '';
   MODE.tickets = [150, 150];
   MODE.caches = W.cache.length;
@@ -2933,11 +2937,23 @@ function updateMode(dt) {
     // نزيف الأصل: 150 تذكرة تخلص في 30 دقيقة (1800 ث) لو ماسك كل الأعلام
     const flagN = Math.max(1, W.zones.length);
     const bleedRate = (150 / 1800) / flagN;
-    if (mine > theirs) MODE.tickets[1] -= dt * bleedRate * (mine - theirs);
-    if (theirs > mine) MODE.tickets[0] -= dt * bleedRate * (theirs - mine);
-    if (MODE.tickets[1] <= 0) endGame(true, 'العدو خسر تذاكره — النقاط كانت معانا');
-    else if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت — العدو مسك النقاط');
-    else checkElimination();
+    if (MODE.rule === 'conquest') {
+      if (mine > theirs) MODE.tickets[1] -= dt * bleedRate * (mine - theirs);
+      if (theirs > mine) MODE.tickets[0] -= dt * bleedRate * (theirs - mine);
+      if (MODE.tickets[1] <= 0) endGame(true, 'العدو خسر تذاكره — النقاط كانت معانا');
+      else if (MODE.tickets[0] <= 0) endGame(false, 'تذاكرنا خلصت — العدو مسك النقاط');
+      else checkElimination();
+    } else {
+      // الأصل (إرث): مفيش تذاكر — الطرف يخرج لما آخر قاعدة عنده تتدمّر أو تتاخد،
+      // والطرف اللي ملكش قاعدة أصلاً يخرج لما رجاله تخلص
+      const bases = (sd) => W.buildings.filter(b => b.done && !b.rubble && b.type === 'fob' && b.side === sd).length;
+      const b0 = bases(0), b1 = bases(1);
+      if (b0 > 0) MODE.hadBase[0] = true;
+      if (b1 > 0) MODE.hadBase[1] = true;
+      if (MODE.hadBase[1] && b1 === 0) endGame(true, 'آخر قاعدة للعدو سقطت');
+      else if (MODE.hadBase[0] && b0 === 0) endGame(false, 'آخر قاعدة لينا سقطت');
+      else checkElimination();
+    }
   }
 
   if (MODE.id === 'frontlines') {
@@ -6111,6 +6127,8 @@ function togglePause(v) {
   if (G.over) return;
   G.paused = v === undefined ? !G.paused : v;
   document.getElementById('pause').classList.toggle('hidden', !G.paused);
+  const rrEl = document.getElementById('ruleRow');
+  if (rrEl) rrEl.classList.toggle('hidden', G.mode !== 'skirmish');
 }
 
 /* ---------- الأوامر ---------- */
@@ -6327,6 +6345,21 @@ function initUI() {
     };
   }
 
+  const syncRuleBtns = () => {
+    const rr = document.getElementById('ruleRow');
+    if (rr) rr.classList.toggle('hidden', G.mode !== 'skirmish');
+    document.querySelectorAll('#ruleRow .rbtn').forEach(b => b.classList.toggle('on', b.dataset.r === (MODE.rule || 'conquest')));
+  };
+  document.querySelectorAll('#ruleRow .rbtn').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      MODE.rule = b.dataset.r;
+      syncRuleBtns();
+      toast(MODE.rule === 'legacy' ? 'القاعدة: إرث — آخر قاعدة بتاخد الماتش' : 'القاعدة: سيطرة — التذاكر بتخلص');
+      if (window.SFX && SFX.ui) SFX.ui();
+    };
+  });
+  syncRuleBtns();
   const syncQualityBtns = () => {
     const cur = G.qualityAuto ? 'auto' : String(G.quality);
     document.querySelectorAll('#qRow .qbtn').forEach(q => q.classList.toggle('on', q.dataset.q === cur));
