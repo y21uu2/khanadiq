@@ -2880,6 +2880,7 @@ function initMode(id) {
   MODE.planted = 0;
   MODE.sector = 0;
   G.tickets = [300, 300];
+  MODE.refill = [0, 0]; MODE.rfSpawn = [0, 0]; MODE.rfFail = [0, 0];
   if (id === 'defend') { MODE.wave = 0; MODE.callAt = null; MODE.waveStart = 0; MODE.waveSpawned = 0; MODE.queue = []; MODE.hqT = 0; MODE.wavePlan = null; }
   if (id === 'snd') { MODE.caches = W.cache.length; }
   if (id === 'squads') { MODE.tickets = [0, 0]; }
