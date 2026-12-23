@@ -2215,6 +2215,13 @@ function destroyBuilding(b) {
   for (let k = 0; k < 6; k++) G.parts.push({ t: 'smoke', x: b.x + rnd(-0.8, 0.8), y: b.y + rnd(-0.8, 0.8), life: rnd(1.6, 3), max: 3, s: rnd(0.8, 1.5) });
   G.parts.push({ t: 'boom', x: b.x, y: b.y, life: 0.5, max: 0.5 });
   toast(BUILD[b.type].name + ' اتدمّر');
+  // خطوط أمامية: تدمير قاعدة العدو +٥ معنويات، وفقدان قاعدتنا −١٠ (بعد أول ١٥ دقيقة)
+  if (b.type === 'fob' && MODE.id === 'frontlines' && MODE.morale && MODE.t >= 900) {
+    if (b.side === 1) { MODE.morale[0] += 5; toast('قاعدة العدو اتدمرت — +٥ معنويات'); }
+    else { MODE.morale[0] -= 10; toast('قاعدتنا اتدمرت — −١٠ معنويات'); }
+    MODE.morale[0] = clamp(MODE.morale[0], 0, 100);
+    if (MODE.morale[0] <= 0) endGame(false, 'معنوياتنا انكسرت');
+  }
   // ديفيلاد: القاعدة الأمامية بتكلف ٢٥ تذكرة لما تتحط
   if (b.type === 'fob' && b.side === 0 && MODE.id === 'skirmish') {
     MODE.tickets[0] = Math.max(0, MODE.tickets[0] - 25);
