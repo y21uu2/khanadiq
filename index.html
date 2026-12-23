@@ -1547,7 +1547,8 @@ function canSee(u, t) {
   const d = dist(u.x, u.y, t.x, t.y);
   const range = u.sight * (t.cover >= 2 && t.stance === 'prone' ? 0.75 : 1);
   if (d > range) return false;
-  if (!hasLOS(u.x, u.y, t.x, t.y)) return false;
+  // الطاير بيشوف من ارتفاعه: التضاريس مابتحجبش نظره زي اللي على الأرض
+  if (!u.flying && !hasLOS(u.x, u.y, t.x, t.y)) return false;
   // دخان
   for (const s of SMOKE) {
     if (s.t <= 0) continue;
