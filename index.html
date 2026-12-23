@@ -4558,6 +4558,7 @@ function reinforce(side, only) {
     if ((WATCH.man1 || 0) < n) return 0;
     if ((WATCH.supply1 || 0) < cost1) return 0;
     WATCH.man1 -= n; WATCH.supply1 -= cost1;
+    WATCH.spent1 = (WATCH.spent1 || 0) + cost1; WATCH.reinf1 = (WATCH.reinf1 || 0) + 1;
   }
   const fac = side === 0 ? G.fac : G.enemyFac;
   // التعزيزات بتدخل قريبة من خط القتال مش من ركن الخريطة
@@ -7644,7 +7645,7 @@ function showEnd(win, reason, s) {
        <div>نسبة القتل<b>${kdTxt}</b></div>
        <div>جرحى اتعالجوا<b>${ar(s.saved)}</b></div>
        <div>إمداد مصروف<b>${ar(Math.round(G.stats.spent || 0))}</b></div>
-       <div>تذاكر فاضلة<b>${ar(tk[0] || 0)} / ${ar(tk[1] || 0)}</b></div>
+       <div>تذاكرك / تذاكر العدو<b>${ar(tk[0] || 0)} / ${ar(tk[1] || 0)}</b></div>
        <div>جنود لسه واقفين<b>${ar(alive)}</b></div>
        <div>تعزيزات نزلت<b>${ar(G.stats.reinf || 0)}</b></div>
        <div>جنود اتصرفوا<b>${ar(G.stats.manSpent || 0)}</b></div>
@@ -7999,6 +8000,7 @@ function watchStart() {
   WATCH.supply0 = Math.round(G.supply);
   WATCH.supply1 = Math.round(G.supply);
   WATCH.man1 = Math.round(G.manpower || 0);
+  WATCH.spent1 = 0; WATCH.reinf1 = 0; WATCH.peakBlue = 0; WATCH.peakRed = 0;
   WATCH.cmdT = [0, 0];
   toast('وضع المشاهدة — الـAI بيلعب الجانبين');
 }
@@ -8007,6 +8009,7 @@ function watchReset() {
   WATCH.supply0 = Math.round(G.supply || 0);
   WATCH.supply1 = Math.round(G.supply || 0);
   WATCH.man1 = Math.round(G.manpower || 0);
+  WATCH.spent1 = 0; WATCH.reinf1 = 0; WATCH.peakBlue = 0; WATCH.peakRed = 0;
   if (typeof DIAG === 'object') { DIAG.shells = 0; DIAG.mounts = 0; DIAG.booms = 0; }
 }
 function watchCommanderSide(side, dt) {
@@ -8046,6 +8049,8 @@ function watchCommander(dt) {
   WATCH.t += dt;
   WATCH.supply1 = (WATCH.supply1 || 0) + dt * (G.supRate || 0.9);   // إمداد الأحمر بيمشي بنفس المعدل
   WATCH.man1 = Math.min(G.manCap, (WATCH.man1 || 0) + dt * ((G.manRate || 3) / 60));   // رجال الأحمر بنفس أرقام الأزرق
+  { const b = G.units.filter(u => u.side === 0 && !u.dead).length, r = G.units.filter(u => u.side === 1 && !u.dead).length;
+    WATCH.peakBlue = Math.max(WATCH.peakBlue || 0, b); WATCH.peakRed = Math.max(WATCH.peakRed || 0, r); }
   watchCommanderSide(0, dt);
   watchCommanderSide(1, dt);
 }
@@ -8077,7 +8082,13 @@ function watchStats() {
     kills: G.units.filter(u => u.dead).length,
     zones: (W.zones || []).filter(z => z.owner === 0).length,
     zonesAll: (W.zones || []).length,
-    supply: Math.round(G.supply)
+    supply: Math.round(G.supply),
+    spentBlue: Math.round(G.stats.spent || 0),
+    spentRed: Math.round(WATCH.spent1 || 0),
+    reinfBlue: G.stats.reinf || 0,
+    reinfRed: WATCH.reinf1 || 0,
+    peakBlue: WATCH.peakBlue || 0,
+    peakRed: WATCH.peakRed || 0
   };
 }
 function updateWatchHud() {
