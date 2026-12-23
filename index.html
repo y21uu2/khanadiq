@@ -671,37 +671,37 @@ const UTYPES = {
   },
   mg: {
     key: 'mg', name: 'رشاش تقيل', short: 'رشاش', icon: '⁝',
-    hp: 110, speed: 1.95, sight: 21, w: 'mg',
+    hp: 110, speed: 2.142, sight: 21, w: 'mg',
     role: 'support'
   },
   medic: {
     key: 'medic', name: 'مسعف', short: 'مسعف', icon: '✚',
-    hp: 95, speed: 2.7, sight: 17, w: 'smg',
+    hp: 95, speed: 2.55, sight: 17, w: 'smg',
     role: 'medic'
   },
   eng: {
     key: 'eng', name: 'مهندس', short: 'مهندس', icon: '⛏',
-    hp: 100, speed: 2.45, sight: 17, w: 'enggun',
+    hp: 100, speed: 2.295, sight: 17, w: 'enggun',
     role: 'engineer'
   },
   marks: {
     key: 'marks', name: 'قناص', short: 'قناص', icon: '◎',
-    hp: 85, speed: 2.2, sight: 27, w: 'dmr',
+    hp: 85, speed: 2.448, sight: 27, w: 'dmr',
     role: 'marksman'
   },
   at: {
     key: 'at', name: 'حامل آر بي جي', short: 'آر بي جي', icon: '➶',
-    hp: 95, speed: 2.3, sight: 20, w: 'rpg',
+    hp: 95, speed: 2.04, sight: 20, w: 'rpg',
     role: 'at'
   },
   flak: {
     key: 'flak', name: 'فلابانزر', short: 'AA', icon: '⌖',
-    hp: 240, speed: 5.28, sight: 54.8, w: 'flak35', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 400, role: 'مضاد طيران', only: [0],
+    hp: 240, speed: 1.257, sight: 54.8, w: 'flak35', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 400, role: 'مضاد طيران', only: [0],
     fac: { 0: { name: 'فلابانزر', cost: 400, hp: 240, crew: 3 } }
   },
   kub: {
     key: 'kub', name: 'كوب', short: 'كوب', icon: '⌖',
-    hp: 240, speed: 5.28, sight: 61.9, w: 'sam3m9', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 285, role: 'مضاد طيران', only: [1],
+    hp: 240, speed: 1.257, sight: 61.9, w: 'sam3m9', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 285, role: 'مضاد طيران', only: [1],
     fac: { 1: { name: 'كوب', cost: 285, hp: 240, crew: 3 } }
   },
   heli: {
@@ -713,13 +713,13 @@ const UTYPES = {
   },
   tank: {
     key: 'tank', name: 'دبابة', short: 'دبابة', icon: '▰',
-    hp: 560, speed: 2.5, sight: 25, w: 'cannon', vehicle: true, crew: 2, tickets: 4, role: 'دبابة قتال رئيسية',
+    hp: 560, speed: 1.157, sight: 25, w: 'cannon', vehicle: true, crew: 2, tickets: 4, role: 'دبابة قتال رئيسية',
     // المرجع: 2A7V غرب 1220/360/طاقم 4 · T-90 شرق 1344/360/طاقم 3 · T-72 متمردين 1344/360/طاقم 3
     fac: { 0: { name: '2A7V', cost: 1220, hp: 360, crew: 4 }, 1: { name: 'T-90', cost: 1344, hp: 360, crew: 3 }, 2: { name: 'T-72', cost: 1344, hp: 360, crew: 3 } }
   },
   apc: {
     key: 'apc', name: 'مدرعة', short: 'مدرعة', icon: '▭',
-    hp: 420, speed: 3.0, sight: 22, w: 'hmg', vehicle: true, crew: 2, tickets: 3, role: 'ناقلة جنود مدرعة', only: [0, 1],
+    hp: 420, speed: 1.429, sight: 22, w: 'hmg', vehicle: true, crew: 2, tickets: 3, role: 'ناقلة جنود مدرعة', only: [0, 1],
     // المرجع: M1130 غرب 430/300/طاقم 3 و16 مقعد · BTR-80 شرق 430/300/طاقم 3 و16 مقعد — المتمردين مفيش عندهم
     fac: { 0: { name: 'M1130', cost: 430, hp: 300, crew: 3, seats: 16 }, 1: { name: 'BTR-80', cost: 430, hp: 300, crew: 3, seats: 16 } }
   },
@@ -3394,7 +3394,9 @@ function villageBonus(side) {
 // ===== الاقتصاد: تجمع الجنود + إنزال HQ + نقطة إمداد على الخريطة =====
 /* ---------- لوري الإمداد (البند ٢٦) ---------- */
 const LORRY_CAP = 3;          // السقف ٣ — قرارنا، المرجع مابيديش رقم
-const LORRY_COST = 430;       // في المودات اللي مفيش فيها تذاكر: سعر الإمداد = سعر المدرعة (أرخص مركبة)
+const LORRY_COST = 135;       // سعر المرجع (جدول المركبات: Supply lorry 135 إمداد · 0 رجال · 78 HP · 6.36 م/ث)
+const LORRY_SPEED = 1.514;    // 6.36 م/ث ÷ 4.2
+const LORRY_HP = 78;
 const LORRY_TICKET_MODES = ['skirmish', 'frontlines'];  // بس المودات اللي فيها تذاكر
 function lorryUsesTickets() { return LORRY_TICKET_MODES.indexOf(MODE.id) >= 0 && !!MODE.tickets; }
 function lorryPriceLabel() { return lorryUsesTickets() ? '١ تذكرة' : ar(LORRY_COST) + ' إمداد'; }
@@ -3408,7 +3410,7 @@ function spawnLorry(fromEdge) {
   const hq = W.spawn[0];
   const e = fromEdge ? lorryEdgeSpot() : { x: hq.x, y: hq.y };
   G.lorries.push({ x: e.x, y: e.y, tx: hq.x, ty: hq.y, st: fromEdge ? 'in' : 'out', t: 0,
-    load: Math.round(rnd(90, 150)), facing: 0 });
+    load: Math.round(rnd(90, 150)), facing: 0, hp: LORRY_HP, maxHp: LORRY_HP });
 }
 function buyLorry() {
   G.lorryOwned = G.lorryOwned || 1;
@@ -3484,7 +3486,7 @@ function updateSupply(s) {
         L.t = 0;
       }
       else {
-        L.x += dx / d * 1.7 * s; L.y += dy / d * 1.7 * s;
+        L.x += dx / d * LORRY_SPEED * s; L.y += dy / d * LORRY_SPEED * s;
         L.facing = Math.atan2(dy, dx);
       }
     } else if (L.st === 'unload') {
