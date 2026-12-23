@@ -2905,7 +2905,7 @@ function modeHUD() {
     case 'frontlines': {
       const mine = W.zones.filter(z => z.owner === 0).length;
       const mo = MODE.morale || [100, 100];
-      return { t: 'المعنويات', v: `إحنا ${ar(Math.round(mo[0]))} · العدو ${ar(Math.round(mo[1]))} من ${ar(100)}`, s: `قطاعاتنا ${ar(mine)} · قواتنا ${ar(alive)}${MODE.t < 900 ? ' · النزيف بعد ' + ar(Math.max(0, Math.ceil(900 - MODE.t))) + ' ث' : ''}` };
+      return { t: 'المعنويات', v: `إحنا ${ar(Math.round(mo[0]))} · العدو ${ar(Math.round(mo[1]))} من ${ar(100)}`, s: `قطاعاتنا ${ar(mine)} · قاعدة العدو ${ar(Math.floor(MODE.hqT || 0))}/${ar(180)} ث (٣٫٥ خانة = ٧٠ م)${MODE.t < 900 ? ' · النزيف بعد ' + ar(Math.max(0, Math.ceil(900 - MODE.t))) + ' ث' : ''}` };
     }
     case 'squads':
       return { t: 'فرقة ضد فرقة', v: `رجالتنا ${ar(alive)} · العدو ${ar(enemy)}`, s: 'مفيش تعزيزات — آخر واحد واقف' };
@@ -2962,6 +2962,15 @@ function updateMode(dt) {
       if (mineZ < theirsZ) MODE.morale[0] -= dt * (8 / 60) * (theirsZ - mineZ) / all;
       if (theirsZ < mineZ) MODE.morale[1] -= dt * (8 / 60) * (mineZ - theirsZ) / all;
     }
+    // طريق كسب تاني (الأصل): ٣ من رجالنا جوّه ٧٠ متر من قاعدة العدو ومفيش عدو هناك لمدة ٣ دقايق
+    // التحويل: القطاع في الأصل ٨٥ م وعندنا نصف قطره ٤٫٢ خانة → الخانة ٢٠٫٢ م → ٧٠ م = ٣٫٥ خانة
+    const HQ = W.spawn[1], HQR = 3.5;
+    const mineNear = G.units.filter(u => u.side === 0 && !u.dead && u.down <= 0 && dist(u.x, u.y, HQ.x, HQ.y) <= HQR).length;
+    const foesNear = G.units.filter(u => u.side !== 0 && !u.dead && dist(u.x, u.y, HQ.x, HQ.y) <= HQR).length;
+    if (mineNear >= 3 && foesNear === 0) {
+      MODE.hqT = (MODE.hqT || 0) + dt;
+      if (MODE.hqT >= 180) endGame(true, 'رجالتنا مسكت قاعدة العدو ٣ دقايق');
+    } else MODE.hqT = 0;
     MODE.morale[0] = clamp(MODE.morale[0], 0, 100);
     MODE.morale[1] = clamp(MODE.morale[1], 0, 100);
     if (MODE.morale[1] <= 0) endGame(true, 'معنويات العدو انكسرت');
