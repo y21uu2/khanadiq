@@ -7635,9 +7635,11 @@ function showEnd(win, reason, s) {
   const kdTxt = kd === null ? '—' : String(Number(kd).toFixed(1)).replace(/[0-9]/g, d => AR_D[+d]).replace('.', '٫');
   const tk = (MODE.tickets || G.tickets || [0, 0]).map(v => Math.max(0, Math.round(v)));
   const alive = G.units.filter(u => u.side === 0 && !u.dead).length;
+  const surr = G.units.filter(u => u.side === 1 && u.surrendered && !u.dead).length;
+  const reasonTxt = surr > 0 ? `${reason} · ${ar(surr)} استسلموا` : reason;
   document.getElementById('endRes').innerHTML =
     `${mode.name} · ${FACTIONS[G.fac].name}<br>
-     ${reason}<br>
+     ${reasonTxt}<br>
      <div class="aar">
        <div>مدة المعركة<b>${dur}</b></div>
        <div>عدو قتلته<b>${ar(s.killed)}</b></div>
