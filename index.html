@@ -8772,6 +8772,24 @@ function boot() {
     watch: WATCH, watchStats, watchStart
   };
   window.__g.ready = true;
+  // مسار بديل للمس (للقياس): نفس دالة اللمس tapAt اللي بيناديها pointerup، بس من باراميتر في اللينك.
+  // ?taps=0.5,0.5|0.42,0.62&tapms=2000  — كسور من مقاس الكانفس. ده مش حدث بوينتر حقيقي.
+  (function scriptedTaps() {
+    const q = new URLSearchParams(location.search);
+    const list = q.get('taps'); if (!list) return;
+    const ms = Math.max(300, +(q.get('tapms') || 1500));
+    const pts = list.split('|').map(s => s.split(',').map(Number)).filter(p => p.length === 2 && p.every(n => isFinite(n)));
+    let i = 0;
+    const cvEl = document.querySelector('canvas');
+    const tick = setInterval(() => {
+      if (!G.running || G.paused || G.over) return;
+      if (i >= pts.length) { clearInterval(tick); return; }
+      const [fx, fy] = pts[i++];
+      const w = cvEl ? cvEl.clientWidth : innerWidth, h = cvEl ? cvEl.clientHeight : innerHeight;
+      try { tapAt(fx * w, fy * h); window.__lastTap = { i, fx, fy, x: Math.round(fx * w), y: Math.round(fy * h) }; }
+      catch (e) { window.__ERRC.n++; window.__ERRC.last = 'tap:' + String(e && e.message || e).slice(0, 60); }
+    }, ms);
+  })();
 }
 
 document.addEventListener('DOMContentLoaded', boot);
