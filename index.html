@@ -232,10 +232,10 @@
   #touchHelp{display:none;font-size:10.5px;color:#9d9070;line-height:1.6;margin:4px 0 8px}
   #keysBtn{display:none;width:fit-content;font-size:11px;padding:3px 10px;border-radius:7px;
     border:1px solid rgba(214,182,120,.3);background:rgba(30,36,24,.9);color:#c9bb95;margin:4px auto 8px}
-  #qRow,#ruleRow,#tickRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
-  #qRow .qbtn,#ruleRow .rbtn,#tickRow .tbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
+  #qRow,#ruleRow,#tickRow,#fogRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
+  #qRow .qbtn,#ruleRow .rbtn,#tickRow .tbtn,#fogRow .fbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
     background:rgba(30,36,24,.9);color:#c9bb95}
-  #qRow .qbtn.on,#ruleRow .rbtn.on,#tickRow .tbtn.on{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border-color:transparent;font-weight:700}
+  #qRow .qbtn.on,#ruleRow .rbtn.on,#tickRow .tbtn.on,#fogRow .fbtn.on{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border-color:transparent;font-weight:700}
   #keysHelp{font-size:9.5px;color:#8d7c58;line-height:1.6;margin:6px 0 10px;padding:6px 8px;border:1px solid rgba(214,182,120,.18);border-radius:8px;background:rgba(0,0,0,.22)}
     background:linear-gradient(180deg,rgba(38,44,30,.98),rgba(18,22,15,.98));border:1px solid var(--line2)}
   #pause h3{margin:0 0 10px;font-size:16px}
@@ -368,6 +368,11 @@
       <button class="tbtn" data-t="400">٤٠٠</button>
       <button class="tbtn" data-t="600">٦٠٠</button>
       <button class="tbtn" data-t="800">٨٠٠</button>
+    </div>
+    <div id="fogRow" class="hidden"><span>ضباب</span>
+      <button class="fbtn" data-f="off">مطفي</button>
+      <button class="fbtn" data-f="on">شغال</button>
+      <button class="fbtn" data-f="black">أسود</button>
     </div>
     <div id="ruleRow" class="hidden"><span>القاعدة</span>
       <button class="rbtn" data-r="conquest">سيطرة</button>
@@ -2405,6 +2410,10 @@ function visAt(x, y) {
 }
 
 function updateVisibility(s) {
+  if (MODE.fog === 'off') {   // ضباب مطفي: كل الخريطة مرئية
+    if (G.vis[0] !== 1 || G.vis[G.vis.length - 1] !== 1) { G.vis.fill(1); G.seen.fill(1); G.visDirty = true; }
+    return;
+  }
   G.visT -= s;
   if (G.visT > 0) return;
   G.visT = 0.22;
@@ -2888,6 +2897,7 @@ const MODE = {
 function initMode(id) {
   MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.capTest = 0; MODE.rule = 'conquest'; MODE.hadBase = [false, false];
   MODE.startTickets = MODE.startTickets || 150;
+  MODE.fog = MODE.fog || 'on';   // الأصل: ضباب الحرب مطفي / شغال / أسود
   MODE.reinf = 0; MODE.reinfT = 12; MODE.over = false; MODE.result = ''; MODE.reason = '';
   MODE.tickets = [MODE.startTickets, MODE.startTickets];
   MODE.caches = W.cache.length;
@@ -5488,13 +5498,18 @@ R.buildFog = function () {
 R.updateFogTex = function () {
   const ctx = this.fogCtx;
   if (!ctx) return;
+  if (MODE.fog === 'off') {   // مطفي: نمسح طبقة الضباب خالص
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, W.w * (this.fogScale || 1), W.h * (this.fogScale || 1));
+    return;
+  }
   const FS = this.fogScale || 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, W.w * FS, W.h * FS);
   ctx.fillStyle = 'rgba(22,24,29,1)';
   ctx.fillRect(0, 0, W.w * FS, W.h * FS);
   // الذكري: المناطق اللي اتشافت قبل كده بتبقى نصف مظلمة (مش سودة)
-  if (G.seen && this.seenCtx) {
+  if (G.seen && this.seenCtx && MODE.fog !== 'black') {
     const img = this.seenCtx.createImageData(W.w, W.h);
     const d = img.data;
     for (let i = 0; i < G.seen.length; i++) {
@@ -6167,6 +6182,8 @@ function togglePause(v) {
   if (rrEl) rrEl.classList.toggle('hidden', G.mode !== 'skirmish');
   const tkEl = document.getElementById('tickRow');
   if (tkEl) tkEl.classList.toggle('hidden', G.mode !== 'skirmish');
+  const fgEl = document.getElementById('fogRow');
+  if (fgEl) fgEl.classList.toggle('hidden', !G.mode);
 }
 
 /* ---------- الأوامر ---------- */
@@ -6388,6 +6405,24 @@ function initUI() {
     if (rr) rr.classList.toggle('hidden', G.mode !== 'skirmish');
     document.querySelectorAll('#ruleRow .rbtn').forEach(b => b.classList.toggle('on', b.dataset.r === (MODE.rule || 'conquest')));
   };
+  const syncFogBtns = () => {
+    const fr = document.getElementById('fogRow');
+    if (fr) fr.classList.toggle('hidden', !G.mode);
+    document.querySelectorAll('#fogRow .fbtn').forEach(b => b.classList.toggle('on', b.dataset.f === (MODE.fog || 'on')));
+  };
+  document.querySelectorAll('#fogRow .fbtn').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      MODE.fog = b.dataset.f;
+      if (MODE.fog === 'off') { G.vis.fill(1); G.seen.fill(1); }
+      G.visDirty = true;
+      if (R && R.updateFogTex) R.updateFogTex();
+      syncFogBtns();
+      toast('ضباب الحرب: ' + (MODE.fog === 'off' ? 'مطفي' : MODE.fog === 'black' ? 'أسود' : 'شغال'));
+      if (window.SFX && SFX.ui) SFX.ui();
+    };
+  });
+  syncFogBtns();
   const syncTickBtns = () => {
     const tr = document.getElementById('tickRow');
     if (tr) tr.classList.toggle('hidden', G.mode !== 'skirmish');
