@@ -345,6 +345,14 @@
       <label>معدل نار <input type="range" min="0.25" max="3" step="0.25" value="1" data-mind="rate"></label>
       <label>سرعة <input type="range" min="0.25" max="3" step="0.25" value="1" data-mind="speed"></label>
     </div>
+    <div class="sbxRow"><b>العرض (VIEW)</b>
+      <button class="sbxChip" data-v="ranges">مدى الأسلحة</button>
+      <button class="sbxChip" data-v="targets">الأهداف</button>
+      <button class="sbxChip" data-v="aiplans">خطط الـAI</button>
+      <button class="sbxChip" data-v="fog">ضباب الحرب</button>
+      <button class="sbxChip" data-v="tape">شريط قياس</button>
+      <span id="sbxTape" style="font-size:9.5px;color:#9d9070"></span>
+    </div>
     <div class="sbxRow"><b>حط وحدات</b>
       <button class="sbxChip on" data-ps="0">أزرق</button>
       <button class="sbxChip" data-ps="1">أحمر</button>
@@ -839,6 +847,28 @@ function bindSandbox() {
   });
   panel.querySelectorAll('[data-mind]').forEach(r => {
     r.oninput = () => { if (G.sbx) G.sbx.minds[r.dataset.mind] = Number(r.value); };
+  });
+  panel.querySelectorAll('[data-v]').forEach(b => {
+    b.onclick = () => {
+      if (!G.sbx) return;
+      const k = b.dataset.v;
+      if (k === 'fog') {
+        MODE.fog = (MODE.fog === 'off') ? 'on' : 'off';
+        b.classList.toggle('on', MODE.fog === 'off');
+        toast(MODE.fog === 'off' ? 'ضباب الحرب مقفول' : 'ضباب الحرب شغال');
+        return;
+      }
+      if (k === 'tape') {
+        G.sbx.view.tapeArm = !G.sbx.view.tapeArm;
+        G.sbx.view.tape = null;
+        b.classList.toggle('on', G.sbx.view.tapeArm);
+        const el = document.getElementById('sbxTape');
+        if (el) el.textContent = G.sbx.view.tapeArm ? 'دوس نقطتين على الأرض' : '';
+        return;
+      }
+      G.sbx.view[k] = !G.sbx.view[k];
+      b.classList.toggle('on', G.sbx.view[k]);
+    };
   });
   const placeBtn = document.getElementById('sbxPlace');
   if (placeBtn) placeBtn.onclick = () => { setOrder('place'); placeBtn.classList.add('on'); };
@@ -6499,6 +6529,58 @@ R.drawOverlay = function () {
   if (!c) return;
   c.clearRect(0, 0, this.vw, this.vh);
 
+  // VIEW (ساندبوكس): مدى الأسلحة · الأهداف · خطط الـAI · شريط القياس
+  if (MODE.id === 'sandbox' && G.sbx && G.sbx.view) {
+    const V = G.sbx.view;
+    if (V.ranges) {
+      for (const u of G.units) {
+        if (u.dead || u.side !== 0) continue;
+        const w = weaponFor(u, null);
+        if (!w || !w.range) continue;
+        const c = this.project(u.x, u.y);
+        const px = this.project(u.x + w.range, u.y);
+        const py = this.project(u.x, u.y + w.range);
+        if (!c || !px || !py) continue;
+        const rx = Math.abs(px.x - c.x), ry = Math.abs(py.y - c.y);
+        c.save(); c.globalAlpha = 0.28; c.strokeStyle = '#c8b184'; c.lineWidth = 1.5;
+        c.beginPath(); c.ellipse(c.x, c.y, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2); c.stroke(); c.restore();
+      }
+    }
+    if (V.targets) {
+      c.save(); c.globalAlpha = 0.55; c.strokeStyle = '#d8391f'; c.lineWidth = 1.5;
+      for (const u of G.units) {
+        if (u.dead || !u.target || u.target.dead) continue;
+        const p0 = this.project(u.x, u.y), p1 = this.project(u.target.x, u.target.y);
+        if (!p0 || !p1) continue;
+        c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+      }
+      c.restore();
+    }
+    if (V.aiplans && AI && AI.squads) {
+      c.save(); c.globalAlpha = 0.6; c.strokeStyle = '#5bb0d8'; c.setLineDash([6, 5]); c.lineWidth = 1.5;
+      for (const sq of AI.squads) {
+        if (!sq.obj) continue;
+        const alive = sq.units.filter(x => !x.dead);
+        if (!alive.length) continue;
+        const u = alive[0];
+        const p0 = this.project(u.x, u.y), p1 = this.project(sq.obj.x, sq.obj.y);
+        if (!p0 || !p1) continue;
+        c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+      }
+      c.restore();
+    }
+    if (V.tape && V.tape.a && V.tape.b) {
+      const p0 = this.project(V.tape.a.x, V.tape.a.y), p1 = this.project(V.tape.b.x, V.tape.b.y);
+      if (p0 && p1) {
+        c.save(); c.globalAlpha = 0.9; c.strokeStyle = '#f0e8d0'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+        c.fillStyle = '#f0e8d0'; c.font = 'bold ' + Math.max(11, Math.round(this.vw * 0.012)) + 'px sans-serif';
+        c.fillText(ar(Math.round(V.tape.meters || 0)) + ' م', (p0.x + p1.x) / 2 + 6, (p0.y + p1.y) / 2 - 6);
+        c.restore();
+      }
+    }
+  }
+
   // سهام اتجاه الموجات (وضع الدفاع)
   if (G.waveArrows && G.waveArrows.length) {
     for (const a of G.waveArrows) {
@@ -7005,6 +7087,19 @@ function applyOrder(x, y) {
   if (MODE.id === 'tutorial') tutNote(G.orderMode);
   if (G.buildType) { placeBuilding(G.buildType, x, y); G.buildType = null; return; }
   if (G.defType) { placeDefence(G.defType, x, y); G.defType = null; return; }
+  if (MODE.id === 'sandbox' && G.sbx && G.sbx.view && G.sbx.view.tapeArm) {
+    const T = G.sbx.view;
+    if (!T.tape) T.tape = { a: { x, y }, b: null };
+    else if (!T.tape.b) {
+      T.tape.b = { x, y };
+      const tiles = dist(T.tape.a.x, T.tape.a.y, T.tape.b.x, T.tape.b.y);
+      T.tape.tiles = tiles; T.tape.meters = tiles * 4.2;
+      const el = document.getElementById('sbxTape');
+      if (el) el.textContent = ar(Math.round(tiles * 10) / 10) + ' خانة = ' + ar(Math.round(tiles * 4.2)) + ' م';
+      hint('القياس: ' + ar(Math.round(tiles * 10) / 10) + ' خانة = ' + ar(Math.round(tiles * 4.2)) + ' م (٤٫٢ م للخانة)', 3000);
+    } else { T.tape = { a: { x, y }, b: null }; }
+    return;
+  }
   if (G.orderMode === 'buy') { buySquad(0); return; }
   if (G.orderMode === 'place') {
     if (MODE.id !== 'sandbox' || !G.sbx) { hint('الحط في الساندبوكس بس', 2000); return; }
@@ -7281,7 +7376,8 @@ function startGame(mode, fac, diff) {
     if (tb) tb.style.display = (FACTIONS[fac] && FACTIONS[fac].tunnels) ? '' : 'none';
   }
   G.sbx = { inv: false, ammo: '', aiOff: false, scope: 'all',
-    minds: { acc: 1, sight: 1, rate: 1, react: 1, speed: 1 }, placeSide: 0, placeType: 'rifle' };
+    minds: { acc: 1, sight: 1, rate: 1, react: 1, speed: 1 }, placeSide: 0, placeType: 'rifle',
+    view: { ranges: false, targets: false, aiplans: false, tape: null, tapeArm: false } };
   {
     const sp = document.getElementById('sbxPanel');
     if (sp) sp.style.display = (mode === 'sandbox') ? '' : 'none';
