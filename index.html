@@ -698,7 +698,7 @@ const UTYPES = {
   },
   ifv: {
     key: 'ifv', name: 'مركبة قتال مشاة', short: 'IFV', icon: '🚟',
-    hp: 300, speed: 1.257, sight: 46, w: 'tow', ws: ['tow', 'gun100'], vehicle: true, crew: 3, tickets: 3, role: 'مركبة قتال مشاة', noAir: true,
+    hp: 300, speed: 1.257, sight: 26, w: 'tow', ws: ['tow', 'gun100'], vehicle: true, crew: 3, tickets: 3, role: 'مركبة قتال مشاة', noAir: true,
     // المرجع: M2A3 (غربي) و BMP (شرقي) — 842 إمداد · 300 HP · طاقم 3 · 14/16 مقعد · 5.28 م/ث (=1.257 خ/ث) · مدفع + TOW/صاروخ 194 م · مابيضربش مروحيات
     fac: { 0: { name: 'M2A3', cost: 842, hp: 300, crew: 3, seats: 14 },
            1: { name: 'BMP', cost: 842, hp: 300, crew: 3, seats: 16 } }
@@ -756,7 +756,7 @@ const WEAPONS = {
   // ضرر الصاروخ = صحة 2A7V (360) ÷ 4 صواريخ أمامية ÷ معامل الدرع الأمامي (1 عندنا) = 90
   rpg:  { name: 'آر بي جي', range: 17, dmg: 90, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
-  tow:  { name: 'صاروخ TOW/موجّه', range: 46.2, min: 3, dmg: 180, vsVehicle: 360, rpm: 6, burst: 1, cycle: 6, spread: 0.012, mags: 1, mag: 2, reload: 12, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, splash: 0.9 },
+  tow:  { name: 'صاروخ TOW/موجّه', range: 46.2, sight: 46, min: 3, dmg: 180, vsVehicle: 360, rpm: 6, burst: 1, cycle: 6, spread: 0.012, mags: 1, mag: 2, reload: 12, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, splash: 0.9 },
   gun100:{ name: 'مدفع 100مم', range: 35.7, min: 1.5, dmg: 95, rpm: 12, burst: 1, spread: 0.02, mags: 30, mag: 1, sup: 3, tracer: '#ffd27a', antiArmor: true, splash: 2.2 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
   chin:  { name: 'مدفع 30مم', range: 29.8, dmg: 58.8, vsVehicle: 22, rpm: 625, burst: 10, cycle: 2.16, spread: 0.05, mags: 1, mag: 10, sup: 1.4, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.21 },
@@ -2351,10 +2351,18 @@ function spawnSquad(side, fac, x, y, count, comp) {
 }
 
 /* ---------------- الرؤية ---------------- */
-function canSee(u, t) {
+function weaponSight(u) {   // نظر السلاح = اللي الرامي شايفه من منظاره (أبعد من نظر العربية نفسها)
+  const t = UTYPES[u.type];
+  if (!t) return 0;
+  const ks = (t.ws && t.ws.length) ? t.ws : [t.w];
+  let r = 0;
+  for (const k of ks) { const w = WEAPONS[k]; if (w && w.sight && w.sight > r) r = w.sight; }
+  return r;
+}
+function canSee(u, t, extraSight) {
   if (!t || t.dead) return false;
   const d = dist(u.x, u.y, t.x, t.y);
-  const range = u.sight * sbxM(u, 'sight') * (t.cover >= 2 && t.stance === 'prone' ? 0.75 : 1);
+  const range = Math.max(u.sight, extraSight || 0) * sbxM(u, 'sight') * (t.cover >= 2 && t.stance === 'prone' ? 0.75 : 1);
   if (d > range) return false;
   // الطاير بيشوف من ارتفاعه: التضاريس مابتحجبش نظره زي اللي على الأرض
   if (!u.flying && !t.flying && !hasLOS(u.x, u.y, t.x, t.y)) return false;
@@ -2380,12 +2388,13 @@ function findTarget(u) {
   { const _w = WEAPONS[(UTYPES[u.type] || {}).w]; if (!_w || !_w.dmg) return null; }
   if (MODE.id === 'sandbox' && G.sbx && G.sbx.aiOff && sbxOn(u)) return null;   // AI OFF: مفيش هدف ومفيش نار
   let best = null, bd = 1e9;
+  const acq = Math.max(u.sight, weaponSight(u));   // نظر السلاح بيوسّع اختيار الهدف بس، مش الضباب
   for (const o of G.units) {
     if (o.side === u.side || o.dead || o.captured || o.down > 0 || o.surrendered) continue;
     if (o.flying && UTYPES[u.type] && UTYPES[u.type].noAir) continue;   // المرجع: المدرعات مابيضربش مروحيات
     const d = dist(u.x, u.y, o.x, o.y);
-    if (d > u.sight + 4) continue;
-    if (!canSee(u, o)) continue;
+    if (d > acq + 4) continue;
+    if (!canSee(u, o, acq)) continue;
     // القناص بيفضّل الأهداف البعيدة، الرشاش بيفضّل القريب
     let score = d;
     if (u.type === 'marks') score = 40 - d;
@@ -2594,7 +2603,7 @@ function updateUnits(dt) {
 
     // استهداف مع قفل: بيفضل على نفس الهدف لحد ما يموت، وسماحية ٢ ث لو اختفى
     if (u.target && !u.target.dead && u.target.id === u.lockId) {
-      if (canSee(u, u.target)) u.lostT = 0;
+      if (canSee(u, u.target, weaponSight(u))) u.lostT = 0;
       else { u.lostT = (u.lostT || 0) + dt; if (u.lostT > 2) u.target = null; }
     }
     if (!u.target || u.target.dead || u.target.captured || (u.target && u.target.id !== u.lockId)) {
@@ -2651,7 +2660,7 @@ function updateUnits(dt) {
       const d = dist(u.x, u.y, u.target.x, u.target.y);
       const w = weaponFor(u, u.target);
       const wRng = (!u.target.flying && w.groundRange) ? w.groundRange : w.range;
-      if (d <= wRng && d >= (w.min || 0) && (!w.airOnly || u.target.flying) && canSee(u, u.target)) {
+      if (d <= wRng && d >= (w.min || 0) && (!w.airOnly || u.target.flying) && canSee(u, u.target, w.sight || 0)) {
         u.facing = Math.atan2(u.target.y - u.y, u.target.x - u.x);
         if (!u.path) u.state = 'engage';
         aimAndFire(u, u.target, dt);
