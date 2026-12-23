@@ -1602,11 +1602,12 @@ function findTarget(u) {
     if (o.side === u.side || o.dead || o.captured || o.down > 0 || o.surrendered) continue;
     const d = dist(u.x, u.y, o.x, o.y);
     if (d > u.sight + 4) continue;
-    if (u.aa && !o.flying) continue;   // مضاد الطيران بيضرب الطاير بس
     if (!canSee(u, o)) continue;
     // القناص بيفضّل الأهداف البعيدة، الرشاش بيفضّل القريب
     let score = d;
     if (u.type === 'marks') score = 40 - d;
+    // مضاد الطيران بيفضّل الطاير (4× أقرب بالحساب) بس لسه بيضرب أرضي في مداه الأرضي
+    if (u.aa && o.flying) score = d * 0.25;
     if (score < bd) { bd = score; best = o; }
   }
   return best;
