@@ -980,9 +980,10 @@ const SFX = {
   },
   // رندر كل نوع مرة واحدة عند التحميل في AudioBuffer — توليد PCM مباشر (مفيش بناء أصوات وقت الطلقة)
   prerender() {
-    if (this.buffers) return this.buffers;
+    if (this.buffers && Object.keys(this.buffers).length) return this.buffers;
     this.buffers = {};
     if (!this.ctx) return this.buffers;
+    try {
     for (const kind of Object.keys(SHOT_SPECS)) {
       const SP = SHOT_SPECS[kind];
       const dur = Math.max(0.25, SP.dur + 0.2);
@@ -1003,6 +1004,7 @@ const SFX = {
       }
       this.buffers[kind] = buf;
     }
+    } catch (e) { this.prerenderErr = String(e).slice(0, 160); }
     return this.buffers;
   },
   noiseBufFor(ctx) {
