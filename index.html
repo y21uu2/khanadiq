@@ -108,6 +108,10 @@
   #objPanel{position:absolute;top:calc(6px + var(--safe-t));right:calc(6px + var(--safe-r));max-width:58vw;
     padding:6px 10px;border-radius:9px;background:rgba(10,13,8,.78);
     border:1px solid var(--line);font-size:11px;line-height:1.5;text-align:right}
+  #vehTable{width:100%;border-collapse:collapse;font-size:10px;color:#b8a880;margin-top:4px}
+  #vehTable th{font-weight:600;color:#c8b184;text-align:right;padding:3px 4px;border-bottom:1px solid #3a3226;font-size:10px}
+  #vehTable td{padding:3px 4px;border-bottom:1px solid #2a2418;vertical-align:top;line-height:1.6}
+  #vehTable td.off{color:#5b5342;text-align:center}
   #mapDesc{font-size:10.5px;color:#9d9070;line-height:1.7;margin-top:6px}
   #mapList .chip[disabled]{opacity:.42;cursor:default}
   #objPanel .t{color:var(--accent2);font-size:10px;letter-spacing:.5px}
@@ -402,6 +406,11 @@
       </div>
     </div>
 
+    <div class="sec" id="secVeh">
+      <h2>المركبات — نفس الدور جنب بعض</h2>
+      <table id="vehTable"></table>
+    </div>
+
     <button class="start" id="startBtn">ابدأ المعركة</button>
     <div class="foot">
       <b>مجاني بالكامل</b> · يشتغل أوفلاين · من غير أي تحميل إضافي<br>
@@ -547,6 +556,22 @@ const FACTIONS = [
   }
 ];
 
+/* ---------------- مواصفات المركبة حسب الفصيل (المرجع: factions) ---------------- */
+function vehSpec(typeKey, fac) {
+  const t = UTYPES[typeKey];
+  if (!t || !t.vehicle) return null;
+  const o = (t.fac && t.fac[fac]) || null;
+  return {
+    allowed: !t.only || t.only.indexOf(fac) >= 0,
+    role: t.role || '',
+    name: (o && o.name) || t.name,
+    cost: (o && o.cost !== undefined) ? o.cost : (t.cost || 0),
+    hp: (o && o.hp) || t.hp,
+    crew: (o && o.crew) || t.crew || 2,
+    seats: (o && o.seats !== undefined) ? o.seats : (t.seats || 0)
+  };
+}
+
 /* ---------------- أنواع الجنود ---------------- */
 const UTYPES = {
   rifle: {
@@ -581,23 +606,32 @@ const UTYPES = {
   },
   flak: {
     key: 'flak', name: 'فلابانزر', short: 'AA', icon: '⌖',
-    hp: 240, speed: 5.28, sight: 54.8, w: 'flak35', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 400
+    hp: 240, speed: 5.28, sight: 54.8, w: 'flak35', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 400, role: 'مضاد طيران', only: [0],
+    fac: { 0: { name: 'فلابانزر', cost: 400, hp: 240, crew: 3 } }
   },
   kub: {
     key: 'kub', name: 'كوب', short: 'كوب', icon: '⌖',
-    hp: 240, speed: 5.28, sight: 61.9, w: 'sam3m9', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 285
+    hp: 240, speed: 5.28, sight: 61.9, w: 'sam3m9', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 285, role: 'مضاد طيران', only: [1],
+    fac: { 1: { name: 'كوب', cost: 285, hp: 240, crew: 3 } }
   },
   heli: {
     key: 'heli', name: 'مروحية هجومية', short: 'مروحية', icon: '✈',
-    hp: 330, speed: 5.7, sight: 56, w: 'hellfire', ws: ['chin', 'rocket', 'hellfire'], vehicle: true, flying: true, crew: 2, tickets: 4
+    hp: 330, speed: 5.7, sight: 56, w: 'hellfire', ws: ['chin', 'rocket', 'hellfire'], vehicle: true, flying: true, crew: 2, tickets: 4,
+    role: 'مروحية هجومية', only: [0, 1],
+    // المرجع: Apache غرب 1552/330/طاقم 2 · Hind شرق 1552/375/طاقم 3 و12 مقعد — المتمردين مفيش عندهم مروحيات
+    fac: { 0: { name: 'أباتشي', cost: 1552, hp: 330, crew: 2 }, 1: { name: 'هيند', cost: 1552, hp: 375, crew: 3, seats: 12 } }
   },
   tank: {
     key: 'tank', name: 'دبابة', short: 'دبابة', icon: '▰',
-    hp: 560, speed: 2.5, sight: 25, w: 'cannon', vehicle: true, crew: 2, tickets: 4
+    hp: 560, speed: 2.5, sight: 25, w: 'cannon', vehicle: true, crew: 2, tickets: 4, role: 'دبابة قتال رئيسية',
+    // المرجع: 2A7V غرب 1220/360/طاقم 4 · T-90 شرق 1344/360/طاقم 3 · T-72 متمردين 1344/360/طاقم 3
+    fac: { 0: { name: '2A7V', cost: 1220, hp: 360, crew: 4 }, 1: { name: 'T-90', cost: 1344, hp: 360, crew: 3 }, 2: { name: 'T-72', cost: 1344, hp: 360, crew: 3 } }
   },
   apc: {
     key: 'apc', name: 'مدرعة', short: 'مدرعة', icon: '▭',
-    hp: 420, speed: 3.0, sight: 22, w: 'hmg', vehicle: true, crew: 2, tickets: 3
+    hp: 420, speed: 3.0, sight: 22, w: 'hmg', vehicle: true, crew: 2, tickets: 3, role: 'ناقلة جنود مدرعة', only: [0, 1],
+    // المرجع: M1130 غرب 430/300/طاقم 3 و16 مقعد · BTR-80 شرق 430/300/طاقم 3 و16 مقعد — المتمردين مفيش عندهم
+    fac: { 0: { name: 'M1130', cost: 430, hp: 300, crew: 3, seats: 16 }, 1: { name: 'BTR-80', cost: 430, hp: 300, crew: 3, seats: 16 } }
   },
   lead: {
     key: 'lead', name: 'قائد فرقة', short: 'قائد', icon: '★',
@@ -686,6 +720,18 @@ const MAPS = [
     size: 64, blurb: 'شتا. تخطيط قرية حقيقية وخنادق حواليها' },
   { id: 'autumn', name: 'خريف واقعي', season: 'autumn', towns: 4, flagsInTowns: true, air: true, open: true,
     size: 64, blurb: 'خريف. مدينة حقيقية وبلداتها، ونقطة في كل واحدة' }
+];
+
+/* مقارنة المركبات — نفس الدور جنب بعض (المرجع: defilade.wikitactics.com/factions) */
+const VEHROLES = [
+  { role: 'عربية خدمة', cells: [{ n: 'Utility غربي', cost: 227, hp: 300, crew: 2, seats: 14 }, { n: 'Utility شرقي', cost: 227, hp: 300, crew: 2, seats: 16 }, null] },
+  { role: 'مدفعية صاروخية', cells: [null, { n: 'Grad', cost: 671, hp: 102, crew: 3 }, { n: 'Katyusha', cost: 186, hp: 90, crew: 3 }] },
+  { role: 'مروحية هجومية', cells: [{ n: 'Apache', cost: 1552, hp: 330, crew: 2 }, { n: 'Hind', cost: 1552, hp: 375, crew: 3, seats: 12 }, null], type: 'heli' },
+  { role: 'دبابة قتال رئيسية', cells: [{ n: '2A7V', cost: 1220, hp: 360, crew: 4 }, { n: 'T-90', cost: 1344, hp: 360, crew: 3 }, { n: 'T-72', cost: 1344, hp: 360, crew: 3 }], type: 'tank' },
+  { role: 'مركبة قتال مشاة', cells: [{ n: 'M2A3', cost: 842, hp: 300, crew: 3, seats: 14 }, { n: 'BMP', cost: 842, hp: 300, crew: 3, seats: 16 }, null] },
+  { role: 'مضاد طيران', cells: [{ n: 'Flakpanzer', cost: 400, hp: 240, crew: 3 }, { n: 'Kub', cost: 285, hp: 240, crew: 3 }, null], type: 'flak' },
+  { role: 'عربية مصفحة', cells: [{ n: 'MRAP غربي', cost: 440, hp: 255, crew: 2, seats: 7 }, { n: 'MRAP شرقي', cost: 410, hp: 210, crew: 2, seats: 8 }, null] },
+  { role: 'ناقلة جنود مدرعة', cells: [{ n: 'M1130', cost: 430, hp: 300, crew: 3, seats: 16 }, { n: 'BTR-80', cost: 430, hp: 300, crew: 3, seats: 16 }, null], type: 'apc' }
 ];
 
 /* ألوان الفصل: نفس خريطة المواد، بس بألوان الفصل بتاع الخريطة */
@@ -1727,10 +1773,11 @@ function makeUnit(side, fac, typeKey, x, y) {
   if (!FACTIONS[fac]) { const fi = FACTIONS.findIndex(f => f.key === fac); fac = fi >= 0 ? fi : (side === 1 ? 1 : 0); }
   const t = UTYPES[typeKey], w = WEAPONS[t.w];
   const f = FACTIONS[fac];
+  const vs = t.vehicle ? vehSpec(typeKey, fac) : null;
   return {
     id: UID++, side, fac, type: typeKey,
-    name: pick(NAMES[fac] || NAMES[side] || NAMES[0]),
-    x, y, hp: t.hp, maxHp: t.hp,
+    name: vs ? vs.name : pick(NAMES[fac] || NAMES[side] || NAMES[0]),
+    x, y, hp: vs ? vs.hp : t.hp, maxHp: vs ? vs.hp : t.hp,
     mag: w.mag, mags: w.mags, ammo: w.mag * w.mags,
     wa: t.ws ? t.ws.reduce((o, k) => { o[k] = WEAPONS[k].inf ? Infinity : WEAPONS[k].mag * WEAPONS[k].mags; return o; }, {}) : null,
     speed: t.speed, sight: t.sight,
@@ -1904,7 +1951,7 @@ function killUnit(u, from) {
   if (u.vehicle) {
     W.decor.push({ t: 'wreck', x: Math.floor(u.x), y: Math.floor(u.y) });
     explode(u.x, u.y, 2.6, 40);
-    const crew = UTYPES[u.type].crew || 2;
+    const crew = (u.vehicle ? vehSpec(u.type, u.fac) : null)?.crew || UTYPES[u.type].crew || 2;
     for (let i = 0; i < crew; i++) {
       const b = spawnUnit(u.side, u.fac, 'rifle', u.x + rnd(-0.8, 0.8), u.y + rnd(-0.8, 0.8));
       b.morale = 60; b.bubble = 'خرجت من الدبابة'; b.bubbleT = 2.5;
@@ -3280,6 +3327,18 @@ function bindSetup() {
   });
   paintMapDesc();
   window.__genRepaint = paintMapDesc;
+  // لوحة مقارنة المركبات: نفس الدور في التلات فصائل
+  const vh = document.getElementById('vehTable');
+  if (vh) {
+    const cell = (c, fac, type) => {
+      if (!c) return '<td class="off">—</td>';
+      let tag = '';
+      if (type) { const vs = vehSpec(type, fac); tag = vs && vs.allowed ? ' · في اللعبة' : ' · مش في اللعبة'; }
+      return `<td>${c.n}<br><b>${ar(c.cost)}</b> إمداد · ${ar(c.hp)} صحة · طاقم ${ar(c.crew)}${c.seats ? ' · ' + ar(c.seats) + ' مقعد' : ''}${tag}</td>`;
+    };
+    vh.innerHTML = '<tr><th>الدور</th><th>غربي</th><th>شرقي</th><th>متمردين</th></tr>' +
+      VEHROLES.map(r => `<tr><th>${r.role}</th>${r.cells.map((c, i) => cell(c, i, r.type)).join('')}</tr>`).join('');
+  }
   const gnum = k => v => { SETUP.gen[k] = Number(v); paintMapDesc(); };
   group('#genSize', 'z', 'size', gnum('size'));
   group('#genSeason', 's', 'season', v => { SETUP.gen.season = v; paintMapDesc(); });
@@ -3710,7 +3769,11 @@ function spawnWave(n, sx, sy) {
   const plan = defPlan(n);
   const xp = n * 40;
   MODE.queue = MODE.queue || [];
-  const push = (type, count) => { for (let i = 0; i < count; i++) MODE.queue.push({ type, x: s.x + rnd(-2, 2), y: s.y + rnd(-3, 3), xp }); };
+  const push = (type, count) => {
+    const vs = UTYPES[type] && UTYPES[type].vehicle ? vehSpec(type, G.enemyFac) : null;
+    if (vs && !vs.allowed) return;
+    for (let i = 0; i < count; i++) MODE.queue.push({ type, x: s.x + rnd(-2, 2), y: s.y + rnd(-3, 3), xp });
+  };
   push('apc', plan.ifv);                       // أول موجة: ٢ مدرعات مليانة
   const comp = ['rifle', 'rifle', 'mg', 'medic', 'marks', 'at'];
   for (let i = 0; i < plan.men; i++) push(comp[i % comp.length], 1);
