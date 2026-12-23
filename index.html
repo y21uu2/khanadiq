@@ -295,6 +295,7 @@
         <button class="ob" data-o="hold"><span class="g">▣</span>ثبّت</button>
         <button class="ob" data-o="dig"><span class="g">⛏</span>احفر</button>
         <button class="ob" data-o="tunnel" style="display:none"><span class="g">◍</span>نفق</button>
+        <button class="ob" data-o="buy"><span class="g">✚</span>شراء فرقة</button>
         <button class="ob" data-o="grenade"><span class="g">✦</span>قنبلة</button>
         <button class="ob" data-o="smoke"><span class="g">◌</span>دخان</button>
         <button class="ob" data-o="build"><span class="g">🏗</span>بناء</button>
@@ -686,6 +687,9 @@ const TUN_T = 120;
 // فرق: ٢٠ فرقة × ٥ رجالة (المرجع) — النزول ١٠ لكل جانب لأن المحرك ثنائي الجانب (قرارنا)
 const SQUAD_COUNT = 20;
 const SQUAD_SIZE = 5;
+// ابحث ودمّر: خريطة كبيرة ٨٠×٨٠ وسعر الفرقة اللي بتشتريها (قرارنا، المرجع ميديش أرقام)
+const SND_MAP = 80;
+const BUY_COMP = ['rifle', 'rifle', 'mg', 'medic'];
 const TUN_RANGE = 60;   // أقصى مسافة بين المدخل والمخرج (قرارنا)
 
 /* ---------------- المودات ---------------- */
@@ -700,8 +704,8 @@ const MODES = [
     long: 'خمسة قطاعات في خط. تقدر تاخد القطاع اللي جنبك بس. كل قطاع بتاخده بيحرك الخط ويقربك من قاعدة العدو.' },
   { id: 'squads', name: 'فرق', icon: '⚑', desc: 'فرقة صغيرة، مفيش تعزيزات، آخر واحد واقف',
     long: 'فرقة صغيرة ضد فرقة. مفيش تعزيزات ومفيش تعويض. اللي يفضل واقف في الأرض يكسب.' },
-  { id: 'snd', name: 'ابحث ودمّر', icon: '💥', desc: 'فجّر مخازن العدو الثلاثة قبل الوقت يخلص',
-    long: 'عند العدو ثلاثة مخازن إمداد. وصّل مهندس للمخزن، حط الشحنة، وابعد. العدو بيدافع بكل حاجة عنده.' },
+  { id: 'snd', name: 'ابحث ودمّر', icon: '💥', desc: 'كل فريق بيشتري جيشه وبعدين يصطاد التاني على خريطة كبيرة',
+    long: 'المرجع: «Each team buys an army, then hunts the others on a big map». مفيش تعزيزات تلقائية — إنت اللي بتشتري رجالتك بالإمداد، والخريطة أكبر، واللي يفضل واقف يكسب.' },
   { id: 'defend', name: 'دفاع', icon: '⛨', desc: 'موجات بلا نهاية — اصمد لحد ما المقر يقع',
     long: 'إنت في الخندق والعدو بيجي في موجات. كل موجة أقوى من اللي قبلها. اصمد لآخر الوقت.' }
 ];
@@ -1020,7 +1024,7 @@ function genMap(seed, modeId, mapId) {
   W.map = M;
   const GEN = SETUP.gen || { size: 64, season: 'desert', towns: 3, rivers: 0, hills: 3 };
   if (M.gen) { M.size = GEN.size; M.season = GEN.season; M.towns = GEN.towns; M.rivers = GEN.rivers; M.hills = GEN.hills; }
-  W.w = W.h = M.size || 64;
+  W.w = W.h = (modeId === 'snd') ? SND_MAP : (M.size || 64);
   const R = mulberry32(seed);
   W.mat = new Uint8Array(W.w * W.h);
   W.cover = new Uint8Array(W.w * W.h);
@@ -1288,14 +1292,8 @@ function genMap(seed, modeId, mapId) {
     }
   }
 
-  if (modeId === 'snd') {
-    const z = W.zones[0];
-    W.cache = [
-      { x: Math.floor(W.w * 0.72), y: Math.floor(W.h * 0.28), hp: 100, planted: false, dead: false },
-      { x: Math.floor(W.w * 0.8), y: Math.floor(W.h * 0.62), hp: 100, planted: false, dead: false },
-      { x: Math.floor(W.w * 0.62), y: Math.floor(W.h * 0.82), hp: 100, planted: false, dead: false }
-    ];
-  }
+  // ابحث ودمّر: خريطة كبيرة ومفيش مخازن — الجيش بيتشترى والكسب بآخر فريق واقف (المرجع)
+  if (modeId === 'snd') { W.cache = []; }
 
   if (modeId === 'defend') {
     const s = W.spawn[0];
@@ -3417,7 +3415,7 @@ function modeHUD() {
         s: `مفيش تعزيزات — آخر فرقة واقفة. النزول ${ar(SQUAD_COUNT / 2)} فرقة لكل جانب (قرارنا: المحرك ثنائي الجانب)` };
     }
     case 'snd':
-      return { t: 'ابحث ودمّر', v: `المخازن المتبقية ${ar(W.cache.filter(c => !c.dead).length)} من ${ar(W.cache.length)}`, s: 'وصّل مهندس للمخزن وحط الشحنة' };
+      return { t: 'ابحث ودمّر', v: `رجالتنا ${ar(alive)} · العدو ${ar(enemy)}`, s: `اشتري جيشك بالإمداد — مفيش تعزيزات. خريطة ${ar(W.w)}×${ar(W.h)}` };
     case 'defend':
       const waveTarget = MODE.callAt != null ? MODE.callAt : (MODE.wave === 0 ? DEFW.prep : MODE.waveStart + (DEFW.timer + (MODE.wave - 1) * DEFW.timerGrow));
       const plan = MODE.wavePlan ? ` · ${ar(MODE.wavePlan.men)} راجل` : '';
@@ -3551,14 +3549,8 @@ function updateMode(dt) {
   }
 
   if (MODE.id === 'snd') {
-    for (const c of W.cache) {
-      if (c.dead) continue;
-      if (c.planted) {
-        c.fuse -= dt;
-        if (c.fuse <= 0) { c.dead = true; explode(c.x, c.y, 3.2, 40); MODE.planted++; toast('مخزن اتدمّر'); if (W.cache.every(x => x.dead)) endGame(true, 'كل مخازن العدو اتدمّرت'); }
-      }
-    }
-    if (MODE.t > 300) endGame(false, 'الوقت خلص والمخازن لسه واقفة');
+    // ابحث ودمّر بالمرجع: اصطاد الفريق التاني — مفيش مخازن
+    if (MODE.t > 900) endGame(false, 'الوقت خلص — محدش اصطاد التاني');
     checkElimination();
   }
 
@@ -3598,7 +3590,7 @@ function updateMode(dt) {
   }
 
   // تعزيزات (مش في وضع الفرق)
-  if (MODE.id !== 'squads' && MODE.id !== 'defend' && MODE.id !== 'skirmish') {
+  if (MODE.id !== 'squads' && MODE.id !== 'defend' && MODE.id !== 'skirmish' && MODE.id !== 'snd') {
     MODE.reinfT -= dt;
     if (MODE.reinfT <= 0) {
       MODE.reinfT = DIFF[G.diff].reinforce;
@@ -3665,6 +3657,26 @@ function armyCap(side) {
 
 // سعر الفرد = سعر فرقته في الأصل ÷ عدد أفرادها (نفس رقم الأصل على نفس عدده)
 const MAN_PRICE = { rifle: 30, mg: 37.2, medic: 42, eng: 71.8, at: 47.3, marks: 294, lead: 19.7 };
+// شراء فرقة في ابحث ودمّر: الإمداد + رجالة، ومفيش تعزيزة ببلاش
+function buySquad(side) {
+  if (MODE.id !== 'snd') { hint('الشراء في وضع «ابحث ودمّر» بس', 2200); return false; }
+  const facKey = side === 0 ? G.fac : G.enemyFac;
+  const share = (FACTIONS[facKey] && FACTIONS[facKey].infPrice) || 1;
+  let cost = 0;
+  for (const t of BUY_COMP) cost += (MAN_PRICE[t] || 30) * share;
+  cost = Math.round(cost);
+  if (side === 0) {
+    if ((G.manpower || 0) < BUY_COMP.length) { hint('الرجالة مش كفاية — الفرقة محتاجة ' + ar(BUY_COMP.length), 2400); return false; }
+    if (G.supply < cost) { hint('الإمداد مش كفاية — الفرقة بـ' + ar(cost), 2400); return false; }
+    G.supply -= cost; G.stats.spent += cost;
+    G.manpower -= BUY_COMP.length;
+  }
+  const sp = W.spawn[side] || W.spawn[0];
+  spawnSquad(side, side === 0 ? G.fac : G.enemyFac, sp.x + (side === 0 ? 2 : -2), sp.y, BUY_COMP.length, BUY_COMP);
+  if (side === 0) { toast('فرقة اتشترت — ' + ar(cost) + ' إمداد'); MODE.bought = (MODE.bought || 0) + 1; }
+  return true;
+}
+
 function reinforceCost(side, n, comp) {
   const facKey = side === 0 ? G.fac : G.enemyFac;
   const share = (FACTIONS[facKey] && FACTIONS[facKey].infPrice) || 1;
@@ -6786,6 +6798,7 @@ function toggleBuildPanel() {
 }
 
 function setOrder(o) {
+  if (o === 'buy') { buySquad(0); G.orderMode = 'move'; return; }
   G.orderMode = o;
   const names = {
     move: 'دوس على الأرض عشان يتحركوا',
@@ -6869,6 +6882,7 @@ function applyOrder(x, y) {
   if (MODE.id === 'tutorial') tutNote(G.orderMode);
   if (G.buildType) { placeBuilding(G.buildType, x, y); G.buildType = null; return; }
   if (G.defType) { placeDefence(G.defType, x, y); G.defType = null; return; }
+  if (G.orderMode === 'buy') { buySquad(0); return; }
   if (FIRE[G.orderMode]) { callFire(G.orderMode, x, y); return; }
   const units = G.units.filter(u => G.sel.has(u.id) && !u.dead && u.down <= 0);
   if (!units.length) { hint('اختار جندي الأول', 1800); return; }
