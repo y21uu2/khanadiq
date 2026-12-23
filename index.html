@@ -2534,6 +2534,15 @@ function updateSky(s) {
   }
 }
 
+// ===== بونص البلدات على كل شحنة إمداد (الويكي الرسمي /economy: الأولى +30٪، التانية +20٪، كل واحدة بعدها +10٪) =====
+const VILLAGE_SHARES = [0.30, 0.20, 0.10];
+function villageBonus(side) {
+  const n = (W.zones || []).filter(z => z.owner === side).length;
+  let b = 0;
+  for (let i = 0; i < n; i++) b += VILLAGE_SHARES[Math.min(i, VILLAGE_SHARES.length - 1)];
+  return Math.round(b * 100) / 100;
+}
+
 // ===== الاقتصاد: تجمع الجنود + إنزال HQ + نقطة إمداد على الخريطة =====
 function updateSupply(s) {
   // ديفيلاد: ٣/د للفصائل و٤/د للمتمردين، +٣/د لكل نقطة محتلة
@@ -2591,8 +2600,10 @@ function updateSupply(s) {
     } else if (L.st === 'unload') {
       if (L.t >= 3.2) {
         L.st = 'wait'; L.t = 0;
-        G.supply = Math.min(16000, G.supply + L.load);
-        toast('عربية إمداد فرّغت +' + ar(L.load));
+        const vb = 1 + villageBonus(0);
+        const load = Math.round(L.load * vb);
+        G.supply = Math.min(16000, G.supply + load);
+        toast('عربية إمداد فرّغت +' + ar(load) + (vb > 1 ? ' (بلدة +' + ar(Math.round((vb - 1) * 100)) + '٪)' : ''));
         if (typeof SFX !== 'undefined' && SFX.ui) SFX.ui();
       }
     } else if (L.st === 'wait') {
@@ -6186,6 +6197,8 @@ function updateHUD(dt) {
   const armyNow = G.units.filter(u => u.side === 0 && !u.dead && !u.captured).length;
   const armyMax = armyCap(0);
   const lowS = G.supply < 200;
+  const vb0 = villageBonus(0);
+  const vilChip = vb0 > 0 ? `<span class="sl"><i>بلدة</i><b>+${num(Math.round(vb0 * 100))}٪</b></span>` : '';
   const basesChip = (MODE.id === 'skirmish')
     ? `<span class="sl${baseCount(0) >= BASE_LIMIT ? ' low' : ''}"><i>قواعد</i><b>${num(baseCount(0))}</b><s>/${num(BASE_LIMIT)}</s></span>`
     : '';
@@ -6203,7 +6216,7 @@ function updateHUD(dt) {
     `<span class="sl${armyNow >= armyMax ? ' low' : ''}"><i>جيش</i><b>${num(armyNow)}</b><s>/${num(armyMax)}</s></span>` +
     `<span class="sl"><i>تعزيزة</i><b>${num(reinforceCost(0, 1, ['rifle','rifle','mg','medic','eng','at']).cost)}</b><s>· خصم ${num(reinforceCost(0, 1, ['rifle']).disc)}٪</s></span>` +
     `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)} · ع ${num(veh0)}</s></span>` +
-    tkChip + tkChip0;
+    vilChip + tkChip + tkChip0;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
