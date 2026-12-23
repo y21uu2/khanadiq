@@ -6926,6 +6926,7 @@ function boot() {
     speed(s) { G.speed = s; },
     cap(n) { if (n === undefined) return armyCap(0); MODE.capTest = n; return MODE.capTest; },
     capProbe(v) { if (v === undefined) return { cap: armyCapDyn, ms: +capMs.toFixed(1), slow: capSlow, fast: capFast }; capMs = v; return { cap: armyCapDyn, ms: capMs }; },
+    unit(type, side, x, y) { const u = spawnUnit(side, side === 0 ? G.fac : G.enemyFac, type, x, y); return { id: u.id, hp: u.hp, flying: !!u.flying }; },
     refillInfo() { return { refill: (MODE.refill||[0,0]).map(v=>+v.toFixed(2)), spawn: (MODE.rfSpawn||[0,0]).slice(), fail: (MODE.rfFail||[0,0]).slice() }; },
     capStep(dir, k) { for (let i = 0; i < (k || 1); i++) capApply(dir < 0 ? -1 : 1); return armyCapDyn; },
     capThresh(a) {
