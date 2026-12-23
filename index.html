@@ -1484,6 +1484,8 @@ const BUILD = {
   // سعر المصنع والمهبط من جدول مباني المرجع (٣٤٠ و٣٠٠) — وزمن البناء قرارنا (المرجع مابيديش زمن للمباني)
   factory: { key: 'factory', name: 'مصنع', cost: 340, time: 20, icon: '🏭', desc: 'بيبني المركبات' },
   helipad: { key: 'helipad', name: 'مهبط', cost: 300, time: 18, icon: '🚁', desc: 'بيشتري المروحيات' },
+  // سعر الأبحاث من جدول مباني المرجع (٢٦٠) — زمن البناء قرارنا. بتفتح القناص والدبابة.
+  research:{ key: 'research', name: 'أبحاث', cost: 260, time: 16, icon: '🔬', desc: 'بتفتح القناص والدبابة' },
 };
 
 // دفاعات: نفس أسعار ديفيلاد (خندق ببلاش، سلك ٢، حيطة خرسانة ١١، حواجز دبابات ٧)
@@ -3558,11 +3560,22 @@ function hasFactory(kind) {
   const t = kind === 'air' ? 'helipad' : 'factory';
   return W.buildings.some(b => b.done && !b.rubble && b.side === 0 && b.type === t);
 }
+function hasResearch(side) {
+  return W.buildings.some(b => b.done && !b.rubble && b.type === 'research' && b.side === (side || 0));
+}
+const RESEARCH_LOCKS = { tank: 'دبابة', marks: 'قناص' };
+function researchLock(type, side) {
+  if (!RESEARCH_LOCKS[type]) return null;
+  if (hasResearch(side || 0)) return null;
+  return 'محتاج بناية أبحاث (٢٦٠ إمداد) الأول — بتفتح ' + RESEARCH_LOCKS[type];
+}
 function buyVehicle(type) {
   const t = UTYPES[type];
   if (!t || !t.vehicle) return false;
   const air = !!t.flying;
   if (!hasFactory(air ? 'air' : 'ground')) { hint(air ? 'محتاج مهبط الأول' : 'محتاج مصنع الأول', 2400); return false; }
+  const _lk = researchLock(type, 0);
+  if (_lk) { hint(_lk, 2600); return false; }
   const sp = vehSpec(type, G.fac);
   if (!sp.allowed) { hint('الفصيل ده مش مسموح له المركبة دي', 2400); return false; }
   const cost = sp.cost || t.cost || 0;
@@ -7584,7 +7597,8 @@ function toggleBuildPanel() {
     if (!hasFactory(air ? 'air' : 'ground')) continue;
     const vb = document.createElement('button');
     vb.className = 'bb';
-    vb.innerHTML = `${vt.icon || '🚜'} ${vt.name}<small>${ar(vehSpec(vk, G.fac).cost)} إمداد · ${ar(air ? VEH_BUILD_AIR : VEH_BUILD_GROUND)} ث</small>`;
+    const _lock = researchLock(vk, 0);
+    vb.innerHTML = `${vt.icon || '🚜'} ${_lock ? '🔒 ' : ''}${vt.name}<small>${_lock ? _lock : ar(vehSpec(vk, G.fac).cost) + ' إمداد · ' + ar(air ? VEH_BUILD_AIR : VEH_BUILD_GROUND) + ' ث'}</small>`;
     vb.onclick = (e) => { e.stopPropagation(); buyVehicle(vk); };
     row.appendChild(vb);
   }
@@ -7739,6 +7753,7 @@ function applyOrder(x, y) {
     if (UTYPES[G.sbx.placeType] && UTYPES[G.sbx.placeType].vehicle && !vehSpec(G.sbx.placeType, facKey).allowed) {
       hint('الفصيل ده مش مسموح له المركبة دي', 2400); return;
     }
+    { const lk = researchLock(G.sbx.placeType, 0); if (lk) { hint(lk, 2600); return; } }
     spawnUnit(side, facKey, G.sbx.placeType, x, y);
     hint('اتحطت: ' + (UTYPES[G.sbx.placeType] ? UTYPES[G.sbx.placeType].name : G.sbx.placeType) + ' · ' + (side === 0 ? 'أزرق' : 'أحمر'), 1600);
     return;
