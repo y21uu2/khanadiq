@@ -660,7 +660,7 @@ function vehSpec(typeKey, fac) {
     cost: (o && o.cost !== undefined) ? o.cost : (t.cost || 0),
     hp: (o && o.hp) || t.hp,
     speed: (o && o.speed) || t.speed,
-    crew: (o && o.crew) || t.crew || 2,
+    crew: (o && o.crew !== undefined) ? o.crew : (t.crew !== undefined ? t.crew : 2),
     seats: (o && o.seats !== undefined) ? o.seats : (t.seats || 0)
   };
 }
