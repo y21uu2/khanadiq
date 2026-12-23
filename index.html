@@ -683,6 +683,9 @@ const RANK_XP = [0, 60, 160, 320, 560];
 const JAM_T = 60;
 // نفق المتمردين: ١٢٠ ث حفر (الخندق ٨٫٣ ث للخانة) — قرارنا إحنا، المرجع بيقول إن أي فرقة بتحفرها بس من غير أرقام
 const TUN_T = 120;
+// فرق: ٢٠ فرقة × ٥ رجالة (المرجع) — النزول ١٠ لكل جانب لأن المحرك ثنائي الجانب (قرارنا)
+const SQUAD_COUNT = 20;
+const SQUAD_SIZE = 5;
 const TUN_RANGE = 60;   // أقصى مسافة بين المدخل والمخرج (قرارنا)
 
 /* ---------------- المودات ---------------- */
@@ -3408,8 +3411,11 @@ function modeHUD() {
       const mo = MODE.morale || [100, 100];
       return { t: 'المعنويات', v: `إحنا ${ar(Math.round(mo[0]))} · العدو ${ar(Math.round(mo[1]))} من ${ar(100)}`, s: `قطاعاتنا ${ar(mine)} · قاعدة العدو ${ar(Math.floor(MODE.hqT || 0))}/${ar(180)} ث (٣٫٥ خانة = ٧٠ م)${MODE.t < 900 ? ' · النزيف بعد ' + ar(Math.max(0, Math.ceil(900 - MODE.t))) + ' ث' : ''}` };
     }
-    case 'squads':
-      return { t: 'فرقة ضد فرقة', v: `رجالتنا ${ar(alive)} · العدو ${ar(enemy)}`, s: 'مفيش تعزيزات — آخر واحد واقف' };
+    case 'squads': {
+      const sq0 = Math.ceil(alive / SQUAD_SIZE), sq1 = Math.ceil(enemy / SQUAD_SIZE);
+      return { t: 'فرق — ٢٠ فرقة × ٥', v: `فرقنا ${ar(sq0)} · فرقهم ${ar(sq1)} (رجالة ${ar(alive)} · ${ar(enemy)})`,
+        s: `مفيش تعزيزات — آخر فرقة واقفة. النزول ${ar(SQUAD_COUNT / 2)} فرقة لكل جانب (قرارنا: المحرك ثنائي الجانب)` };
+    }
     case 'snd':
       return { t: 'ابحث ودمّر', v: `المخازن المتبقية ${ar(W.cache.filter(c => !c.dead).length)} من ${ar(W.cache.length)}`, s: 'وصّل مهندس للمخزن وحط الشحنة' };
     case 'defend':
@@ -7141,11 +7147,29 @@ function startGame(mode, fac, diff) {
     ? ['lead', 'rifle', 'rifle', 'medic', 'rifle']
     : ['lead', 'rifle', 'rifle', 'mg', 'mg', 'medic', 'eng', 'at', 'rifle'];
 
-  const p = spawnSquad(0, fac, s0.x + 1, s0.y, playerComp.length, playerComp);
-  if (G.mode !== 'squads') spawnSquad(0, fac, s0.x + 3, s0.y + 2, 1, ['tank']);
-  const eCount = Math.max(4, Math.round(enemyComp.length * mul));
-  spawnSquad(1, G.enemyFac, s1.x - 1, s1.y, eCount, enemyComp);
-  if (G.mode !== 'squads') spawnSquad(1, G.enemyFac, s1.x - 3, s1.y - 2, 1, ['tank']);
+  if (mode === 'squads') {
+    // المرجع: عشرين فرقة × ٥ بينزلوا وأخر واحد واقف. المحرك ثنائي الجانب، فالنزول ١٠ لكل جانب (قرارنا، معلّم على الشاشة).
+    const dropSquads = (side, facKey, comp) => {
+      for (let sq = 0; sq < SQUAD_COUNT / 2; sq++) {
+        let x = 0, y = 0, tries = 0;
+        do {
+          x = Math.floor(W.w * (0.1 + Math.random() * 0.8));
+          y = Math.floor(W.h * (0.1 + Math.random() * 0.8));
+          tries++;
+        } while (tries < 40 && blocksMove(x, y));
+        spawnSquad(side, facKey, x, y, SQUAD_SIZE, comp);
+      }
+    };
+    dropSquads(0, fac, playerComp);
+    dropSquads(1, G.enemyFac, enemyComp);
+    MODE.dropNote = true;
+  } else {
+    spawnSquad(0, fac, s0.x + 1, s0.y, playerComp.length, playerComp);
+    spawnSquad(0, fac, s0.x + 3, s0.y + 2, 1, ['tank']);
+    const eCount = Math.max(4, Math.round(enemyComp.length * mul));
+    spawnSquad(1, G.enemyFac, s1.x - 1, s1.y, eCount, enemyComp);
+    spawnSquad(1, G.enemyFac, s1.x - 3, s1.y - 2, 1, ['tank']);
+  }
   G.playerUnits = G.units.filter(u => u.side === 0);
   // قاعدة العدو: مبنى بيتاخد في ٣٠ ثانية (زي الأصل)
   if (W.spawn[1]) W.buildings.push({ type: 'fob', x: W.spawn[1].x, y: W.spawn[1].y, hp: 100, prog: 1, done: true, side: 1, cap: 0 });
