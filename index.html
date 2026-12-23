@@ -7969,7 +7969,8 @@ function diagRows() {
     ['الضباب', MODE.fog !== 'off', String(MODE.fog)],
     ['الأصوات', !!(typeof SFX !== 'undefined' && SFX.on), (typeof SFX !== 'undefined' && SFX.on) ? 'شغالة' : 'مقفولة'],
     ['الأبحاث', hasResearch(0), hasResearch(0) ? 'مبنية' : 'لسه'],
-    ['المشاهدة (AI للجانبين)', WATCH.on, WATCH.on ? 'شغالة' : 'مقفولة']
+    ['المشاهدة (AI للجانبين)', WATCH.on, WATCH.on ? 'شغالة' : 'مقفولة'],
+    ['أخطاء (استثناءات)', ERRS.n === 0, ar(ERRS.n) + (ERRS.last ? ' · آخر: ' + ERRS.last : '')]
   ];
 }
 function diagRender() {
@@ -8291,6 +8292,8 @@ function checkOrientation() {
    ============================================================ */
 
 let lastT = 0, fpsAcc = 0, fpsN = 0, qT = 0, hidPause = false;
+const ERRS = { n: 0, last: '' };
+window.addEventListener('error', e => { ERRS.n++; ERRS.last = String(e.message || 'error').slice(0, 80); });
 // اللاعب بيسيب التاب (واتساب مثلًا) ويرجع: منحسبش الوقت اللي عدّى — نوقف ونكمل من نفس اللحظة
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -8491,7 +8494,7 @@ function loop(t) {
   G.cam.x += G.cam.vx * dt; G.cam.y += G.cam.vy * dt;
   G.cam.vx *= 0.86; G.cam.vy *= 0.86;
   R.draw(dt);
-  } catch (e) { console.error('loop', e); }
+  } catch (e) { ERRS.n++; ERRS.last = String((e && e.message) || e).slice(0, 80); console.error('loop', e); }
   requestAnimationFrame(loop);   // لازم يتنفّذ مهما حصل — من غيره اللعبة بتتجمد للأبد
 }
 
