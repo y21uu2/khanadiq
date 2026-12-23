@@ -3392,6 +3392,39 @@ function villageBonus(side) {
 }
 
 // ===== الاقتصاد: تجمع الجنود + إنزال HQ + نقطة إمداد على الخريطة =====
+/* ---------- لوري الإمداد (البند ٢٦) ---------- */
+const LORRY_CAP = 3;          // السقف ٣ — قرارنا، المرجع مابيديش رقم
+const LORRY_COST = 430;       // في المودات اللي مفيش فيها تذاكر: سعر الإمداد = سعر المدرعة (أرخص مركبة)
+function lorryPriceLabel() { return MODE.tickets ? '١ تذكرة' : ar(LORRY_COST) + ' إمداد'; }
+function lorryEdgeSpot() {
+  const hq = W.spawn[0];
+  const cands = [{ x: 4, y: hq.y }, { x: W.w - 4, y: hq.y }, { x: hq.x, y: 4 }, { x: hq.x, y: W.h - 4 }];
+  cands.sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y));
+  return cands[0];
+}
+function spawnLorry(fromEdge) {
+  const hq = W.spawn[0];
+  const e = fromEdge ? lorryEdgeSpot() : { x: hq.x, y: hq.y };
+  G.lorries.push({ x: e.x, y: e.y, tx: hq.x, ty: hq.y, st: fromEdge ? 'in' : 'out', t: 0,
+    load: Math.round(rnd(90, 150)), facing: 0 });
+}
+function buyLorry() {
+  G.lorryOwned = G.lorryOwned || 1;
+  if (G.lorryOwned >= LORRY_CAP) { hint('سقف اللوري ' + ar(LORRY_CAP) + ' — قرارنا، المرجع مابيديش رقم', 2600); return false; }
+  if (MODE.tickets) {
+    if (MODE.tickets[0] <= 1) { hint('التذاكر مش كفاية — اللوري بتذكرة واحدة', 2400); SFX.field('w_supply'); return false; }
+    MODE.tickets[0] -= 1;
+  } else {
+    if (G.supply < LORRY_COST) { hint('الإمداد مش كفاية — اللوري بـ' + ar(LORRY_COST), 2400); SFX.field('w_supply'); return false; }
+    G.supply -= LORRY_COST;
+  }
+  G.lorryOwned++;
+  spawnLorry(true);
+  toast('لوري إمداد اتشترى — بقى عندك ' + ar(G.lorryOwned) + ' من ' + ar(LORRY_CAP));
+  if (typeof SFX !== 'undefined' && SFX.field) SFX.field('build');
+  return true;
+}
+
 function updateSupply(s) {
   // ديفيلاد: ٣/د للفصائل و٤/د للمتمردين، +٣/د لكل نقطة محتلة
   const zOwn = (W.zones || []).filter(z => z.owner === 0).length;
@@ -3430,18 +3463,24 @@ function updateSupply(s) {
   // عربيات الإمداد: بتروح الخط الأمامي، تفرّغ 3.2 ث، تستنى 18 ث، ترجع
   const hq = W.spawn[0];
   const front = W.zones.find(z => z.owner === 0) || { x: hq.x + 8, y: hq.y + 2 };
+  G.lorryOwned = Math.max(1, G.lorryOwned || 1);
   G.lorryT -= s;
-  if (G.lorryT <= 0 && G.lorries.length < 2) {
-    G.lorryT = rnd(65, 90);
-    G.lorries.push({ x: hq.x, y: hq.y, tx: front.x + rnd(-2, 2), ty: front.y + rnd(-2, 2), st: 'out', t: 0, load: Math.round(rnd(90, 150)), facing: 0 });
+  if (G.lorryT <= 0) {
+    // الفاصل = الأساس ÷ عدد اللوري (١ زي الأول · ٢ نص · ٣ التلت)
+    G.lorryT = rnd(65, 90) / G.lorryOwned;
+    if (G.lorries.length < G.lorryOwned) spawnLorry(false);
   }
   for (let i = G.lorries.length - 1; i >= 0; i--) {
     const L = G.lorries[i];
     L.t += s;
-    if (L.st === 'out' || L.st === 'back') {
+    if (L.st === 'in' || L.st === 'out' || L.st === 'back') {
       const tx = L.st === 'out' ? L.tx : hq.x, ty = L.st === 'out' ? L.ty : hq.y;
       const dx = tx - L.x, dy = ty - L.y, d = Math.hypot(dx, dy);
-      if (d < 0.25) { L.st = L.st === 'out' ? 'unload' : 'gone'; L.t = 0; }
+      if (d < 0.25) {
+        if (L.st === 'in') { L.st = 'out'; L.t = 0; L.tx = front.x + rnd(-2, 2); L.ty = front.y + rnd(-2, 2); }
+        else L.st = L.st === 'out' ? 'unload' : 'gone';
+        L.t = 0;
+      }
       else {
         L.x += dx / d * 1.7 * s; L.y += dy / d * 1.7 * s;
         L.facing = Math.atan2(dy, dx);
@@ -7277,7 +7316,8 @@ function updateHUD(dt) {
     `<span class="sl${armyNow >= armyMax ? ' low' : ''}"><i>جيش</i><b>${num(armyNow)}</b><s>/${num(armyMax)}</s></span>` +
     `<span class="sl"><i>تعزيزة</i><b>${num(reinforceCost(0, 1, ['rifle','rifle','mg','medic','eng','at']).cost)}</b><s>· خصم ${num(reinforceCost(0, 1, ['rifle']).disc)}٪</s></span>` +
     `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)} · ع ${num(veh0)}</s></span>` +
-    vilChip + tkChip + tkChip0;
+    vilChip + tkChip + tkChip0 +
+    `<span class="sl"><i>لوري</i><b>${num(G.lorryOwned || 1)}</b><s>/${num(LORRY_CAP)} · جاي بعد ${num(Math.max(0, Math.ceil(G.lorryT || 0)))}ث · حمل ٩٠–١٥٠</s></span>`;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
@@ -7367,6 +7407,11 @@ function toggleBuildPanel() {
     };
     row.appendChild(el);
   });
+  const lb = document.createElement('button');
+  lb.className = 'bb';
+  lb.innerHTML = `🚚 لوري إمداد<small>${lorryPriceLabel()} · ${ar((G.lorryOwned || 1))}/${ar(LORRY_CAP)}</small>`;
+  lb.onclick = (e) => { e.stopPropagation(); buyLorry(); };
+  row.appendChild(lb);
 }
 
 function setOrder(o) {
@@ -7731,7 +7776,7 @@ function startGame(mode, fac, diff) {
   G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0, spent: 0, built: 0, reinf: 0, manSpent: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
   G.manpower = FACTIONS[fac].pool; G.manCap = (mode === 'defend' ? 126 : FACTIONS[fac].cap); G.airT = rnd(26, 42); G.dropT = rnd(55, 85); G.crates = [];
-  G.lorries = []; G.lorryT = rnd(30, 45);
+  G.lorries = []; G.lorryT = rnd(30, 45); G.lorryOwned = 1;
   G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); G.visT = 0; G.visDirty = true;
   G.dayT = 0.28; G.weather = 'clear'; G.weatherT = rnd(70, 120); G.storm = 0;
   G.lens = false; G.lensData = null; G.showPaths = true; G.supply = (mode === 'tutorial' ? 1600 : 840); G.buildType = null; G.defType = null; G.mines = []; G.mgs = []; G.outposts = [];
