@@ -704,6 +704,27 @@ const UTYPES = {
     fac: { 0: { name: 'M2A3', cost: 842, hp: 300, crew: 3, seats: 14 },
            1: { name: 'BMP', cost: 842, hp: 300, crew: 3, seats: 16 } }
   },
+  grad: {
+    key: 'grad', name: 'راجمة غراد', short: 'Grad', icon: '🚀',
+    hp: 102, speed: 1.343, sight: 20, w: 'grad', vehicle: true, crew: 3, tickets: 3, cost: 671, only: [1], role: 'مدفعية صاروخية',
+    // المرجع: Grad 671 إمداد · 102 صحة · طاقم 3 · 5.64 م/ث (=1.343 خ/ث) · صواريخ 45–340 م (=10.7–81 خانة)
+    // الضرر/الدفعة/التلقيم: قرارنا (المرجع مابيديش أرقام ضرر للصواريخ)
+  },
+  katyusha: {
+    key: 'katyusha', name: 'كاتيوشا', short: 'Katyusha', icon: '🚀',
+    hp: 90, speed: 1.686, sight: 20, w: 'katyusha', vehicle: true, crew: 3, tickets: 3, cost: 186, only: [2], role: 'مدفعية صاروخية',
+    // المرجع: Katyusha 186 إمداد · 90 صحة · طاقم 3 · 7.08 م/ث (=1.686 خ/ث) · المدى: قرارنا (زي غراد)
+  },
+  tos: {
+    key: 'tos', name: 'TOS-1A', short: 'TOS', icon: '🔥',
+    hp: 300, speed: 1.086, sight: 20, w: 'tos', vehicle: true, crew: 3, tickets: 3, cost: 2000, only: [1], role: 'مدفعية حارقة',
+    // المرجع: TOS-1A 2000 إمداد · 300 صحة · طاقم 3 · 4.56 م/ث (=1.086 خ/ث) · المدى: قرارنا
+  },
+  howitzer: {
+    key: 'howitzer', name: 'مدفع M119', short: 'M119', icon: '💥',
+    hp: 426, speed: 1.2, sight: 20, w: 'howitzer', vehicle: true, crew: 3, tickets: 3, cost: 650, only: [0], role: 'مدفع ذاتي الحركة',
+    // المرجع: M119 650 إمداد · 426 صحة · طاقم 3 · 5.04 م/ث (=1.2 خ/ث) · المدى: قرارنا
+  },
   mrap: {
     key: 'mrap', name: 'مدرعة MRAP', short: 'MRAP', icon: '🚙',
     hp: 255, speed: 1.543, sight: 22, w: 'hmg', vehicle: true, crew: 2, tickets: 3, role: 'ناقلة جنود مدرعة مسلحة',
@@ -765,6 +786,10 @@ const WEAPONS = {
   // ضرر الصاروخ = صحة 2A7V (360) ÷ 4 صواريخ أمامية ÷ معامل الدرع الأمامي (1 عندنا) = 90
   rpg:  { name: 'آر بي جي', range: 17, dmg: 90, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
+  grad: { name: 'صواريخ غراد', range: 81, sight: 81, min: 10.7, dmg: 110, vsVehicle: 40, rpm: 30, burst: 16, cycle: 0.4, spread: 0.05, mags: 1, mag: 16, reload: 45, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.1 },
+  katyusha: { name: 'صواريخ كاتيوشا', range: 81, sight: 81, min: 10.7, dmg: 100, vsVehicle: 35, rpm: 30, burst: 8, cycle: 0.4, spread: 0.06, mags: 1, mag: 8, reload: 40, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.0 },
+  tos:  { name: 'حارق حراري', range: 40, sight: 40, min: 6, dmg: 260, vsVehicle: 60, rpm: 8, burst: 1, cycle: 7.5, spread: 0.03, mags: 1, mag: 24, reload: 30, sup: 4, tracer: '#ff8a3a', antiArmor: true, splash: 4 },
+  howitzer: { name: 'مدفع 155مم', range: 59.5, sight: 59.5, min: 12, dmg: 150, vsVehicle: 45, rpm: 6, burst: 1, cycle: 10, spread: 0.02, mags: 1, mag: 1, reload: 6, sup: 3, tracer: '#ffd27a', antiArmor: true, splash: 2.6 },
   tow:  { name: 'صاروخ TOW/موجّه', range: 46.2, sight: 46, min: 3, dmg: 180, vsVehicle: 360, rpm: 6, burst: 1, cycle: 6, spread: 0.012, mags: 1, mag: 2, reload: 12, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, splash: 0.9 },
   gun100:{ name: 'مدفع 100مم', range: 35.7, min: 1.5, dmg: 95, rpm: 12, burst: 1, spread: 0.02, mags: 30, mag: 1, sup: 3, tracer: '#ffd27a', antiArmor: true, splash: 2.2 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
