@@ -689,6 +689,8 @@ const TUN_RANGE = 60;   // أقصى مسافة بين المدخل والمخر�
 const MODES = [
   { id: 'tutorial', name: 'تعليمي', icon: '◎', desc: 'معركة قصيرة بتعلمك التحكم وأنت بتلعب',
     long: 'معركة قصيرة على الخريطة: اختار، حرّك، اهجم، احفر، ابنِ، واطلب ضربة. كل خطوة بتتعلّمها وإنت بتعملها. الأصل: التعليمي بيبدأ بـ1600 إمداد.' },
+  { id: 'infantry', name: 'مشاة', icon: '⌂', desc: 'سكرميش جوّه مدينة كبيرة، مفيش مدفعية ولا طيران',
+    long: 'معركة مشاة جوّه مدينة كبيرة: مفيش مدفعية ولا طيران ولا ضربات جوية. نفس قواعد السكرميش — نقاط سيطرة وتذاكر.' },
   { id: 'skirmish', name: 'سكرميش', icon: '⚔', desc: 'نقاط سيطرة في النص، مين يمسك الأكتر يكسب',
     long: 'استولِ على نقاط السيطرة الثلاث في نص الخريطة. كل نقطة بتحتاج جنود واقفين فيها. اللي يمسك الأغلبية يفضّل يفضّل نقاط العدو لحد ما يستسلم.' },
   { id: 'frontlines', name: 'خطوط أمامية', icon: '▤', desc: 'الخط بيتحرك قطاع قطاع لحد قاعدة العدو',
@@ -1121,7 +1123,7 @@ function genMap(seed, modeId, mapId) {
     return true;
   };
 
-  const wantB = modeId === 'squads' ? 9 : 20;
+  const wantB = modeId === 'squads' ? 9 : (modeId === 'infantry' ? 46 : 20);
   for (let n = 0, guard = 0; n < wantB && guard < 700; guard++) {
     const bw = rndi(4, 8), bh = rndi(4, 8);
     const cx = rndi(3, W.w - bw - 3), cy = rndi(3, W.h - bh - 3);
@@ -1210,7 +1212,7 @@ function genMap(seed, modeId, mapId) {
   }
 
   // مناطق السيطرة حسب المود
-  if (modeId === 'skirmish' || modeId === 'frontlines' || modeId === 'defend' || modeId === 'snd' || modeId === 'tutorial') {
+  if (modeId === 'skirmish' || modeId === 'frontlines' || modeId === 'defend' || modeId === 'snd' || modeId === 'tutorial' || modeId === 'infantry') {
     const cz = { x: Math.floor(W.w / 2), y: Math.floor(W.h / 2) };
     if (modeId === 'frontlines') {
       for (let i = 0; i < 5; i++) {
@@ -1221,8 +1223,9 @@ function genMap(seed, modeId, mapId) {
       }
     } else {
       let pts = [[0.25, 0.3], [0.5, 0.5], [0.75, 0.7]];
-      if (modeId === 'skirmish' || modeId === 'tutorial') {
-        if (M.flagsInTowns && W.towns.length) pts = W.towns.map(t => [t.x / W.w, t.y / W.h]);
+      if (modeId === 'skirmish' || modeId === 'tutorial' || modeId === 'infantry') {
+        if (modeId === 'infantry') { /* المشاة: النقاط في المدينة نفسها مش في بلدات */ }
+        else if (M.flagsInTowns && W.towns.length) pts = W.towns.map(t => [t.x / W.w, t.y / W.h]);
         else if (M.flags && M.flags.length) pts = M.flags;
         else if (M.bridgesHold && W.bridges && W.bridges.length) pts = W.bridges.slice(0, 4).map(b => [b[0] / W.w, b[1] / W.h]);
       }
@@ -3382,6 +3385,12 @@ function modeHUD() {
     case 'tutorial': {
       const st = TUT_STEPS[TUT.step];
       return { t: 'تعليمي', v: TUT.done ? 'خلصت — العب سكرميش' : (st ? st.text : ''), s: `خطوة ${ar(Math.min(TUT.step + 1, TUT_STEPS.length))} من ${ar(TUT_STEPS.length)}` };
+    }
+    case 'infantry': {
+      const mineI = W.zones.filter(z => z.owner === 0).length;
+      const theirsI = W.zones.filter(z => z.owner === 1).length;
+      const tkI = ticketsNow();
+      return { t: 'مشاة — مدينة', v: `إحنا ${ar(mineI)} · العدو ${ar(theirsI)} من ${ar(W.zones.length)}`, s: `تذاكرنا ${ar(tkI[0])} · تذاكرهم ${ar(tkI[1])} · مفيش مدفعية ولا طيران` };
     }
     case 'skirmish': {
       const mine = W.zones.filter(z => z.owner === 0).length;
@@ -6788,6 +6797,9 @@ function setOrder(o) {
 function callFire(type, x, y) {
   const f = FIRE[type];
   if (!f) return;
+  if (MODE.id === 'infantry') {
+    hint('وضع المشاة: مفيش مدفعية ولا طيران — ' + f.name, 2600); return;
+  }
   if (f.jet && FACTIONS[G.fac] && FACTIONS[G.fac].air === false) {
     hint('المتمردين مفيش عندهم ضربات جوية ولا طيران — ' + f.name, 2600); return;
   }
