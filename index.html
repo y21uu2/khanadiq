@@ -3078,7 +3078,7 @@ function armyCap(side) {
   if (MODE.capTest) return MODE.capTest;   // للقياس: سقف مؤقت نضبطه من __g.cap()
   // الأصل: سقف الجيش ٣٠٠ في الماتش. عندنا ٢٥٠ = أعلى سقف بيحافظ على ٣٠ فريم،
   // مقاس: ٢٥٠ سقف = ٢٨٣ وحدة على الخريطة = ٢٨٫٤ م/فريم (٣٥ فريم/ث)، و٣٠٠ = ٤١ م/فريم (٢٤ فريم/ث).
-  return 250;
+  return armyCapDyn;
 }
 
 // سعر الفرد = سعر فرقته في الأصل ÷ عدد أفرادها (نفس رقم الأصل على نفس عدده)
@@ -6389,6 +6389,9 @@ function checkOrientation() {
    ============================================================ */
 
 let lastT = 0, fpsAcc = 0, fpsN = 0, qT = 0;
+// سقف الجيش المتكيّف: الافتراضي ١٠٠، وبيتظبط على الجهاز وقت اللعب
+// الأصل ٣٠٠ — أقصانا ٢٥٠ مقاس على كروم سيرفر — الافتراضي ١٠٠ بيتكيّف
+let armyCapDyn = 100, capMs = 16, capSlow = 0, capFast = 0;
 
 function startGame(mode, fac, diff) {
   G.mode = mode; G.fac = fac; G.diff = diff;
@@ -6482,6 +6485,20 @@ function loop(t) {
   if (fpsAcc > 0.5) {
     G.fps = Math.round(fpsN / fpsAcc);
     fpsAcc = 0; fpsN = 0;
+    // متوسط زمن الفريم: فوق ٣٣ م/ف خمس ثواني ⇒ السقف −١٠٪ (بحد ٤٠)، تحت ٢٠ م/ف عشر ثواني ⇒ +١٠٪ (بحد ٢٥٠)
+    capMs = capMs * 0.75 + (dt * 1000) * 0.25;
+    if (capMs > 33) { capSlow += 0.5; capFast = 0; }
+    else if (capMs < 20) { capFast += 0.5; capSlow = 0; }
+    else { capSlow = 0; capFast = 0; }
+    if (capSlow >= 5) {
+      capSlow = 0;
+      const nv = Math.max(40, Math.round(armyCapDyn * 0.9));
+      if (nv !== armyCapDyn) { armyCapDyn = nv; hint('الجهاز بطيء — سقف الجيش بقى ' + ar(nv), 2200); }
+    } else if (capFast >= 10) {
+      capFast = 0;
+      const nv = Math.min(250, Math.round(armyCapDyn * 1.1));
+      if (nv !== armyCapDyn) armyCapDyn = nv;
+    }
     qT += 0.5;
     if (qT > 3 && G.running && !G.qualityLock) {
       qT = 0;
