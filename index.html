@@ -532,7 +532,7 @@ const WEAPONS = {
   rpg:  { name: 'آر بي جي', range: 17, dmg: 170, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
-  hellfire: { name: 'صاروخ هيلفاير', range: 56, dmg: 182, rpm: 25, burst: 1, spread: 0.012, mags: 1, mag: 8, sup: 3, tracer: '#ff9a5a', antiArmor: true, splash: 0.93 },
+  hellfire: { name: 'صاروخ هيلفاير', range: 56, min: 11, dmg: 182, rpm: 25, cycle: 2.4, burst: 1, spread: 0.012, mags: 1, mag: 8, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, vsVehicle: 330, splash: 0.93 },
   dmr:  { name: 'قناصة', range: 26, dmg: 62, rpm: 70, burst: 1, spread: 0.016, mags: 5, mag: 10, sup: 0.5, tracer: '#fff0c0' }
 };
 
@@ -1822,7 +1822,7 @@ function updateUnits(dt) {
     if (u.target && !u.target.dead) {
       const d = dist(u.x, u.y, u.target.x, u.target.y);
       const w = WEAPONS[UTYPES[u.type].w];
-      if (d <= w.range && canSee(u, u.target)) {
+      if (d <= w.range && d >= (w.min || 0) && canSee(u, u.target)) {
         u.facing = Math.atan2(u.target.y - u.y, u.target.x - u.x);
         if (!u.path) u.state = 'engage';
         aimAndFire(u, u.target, dt);
@@ -2043,7 +2043,7 @@ function aimAndFire(u, tgt, dt) {
   const supRate = supV >= 95 ? 0.35 : supV > 80 ? 0.40 : supV > 60 ? 0.55 : 1;
   const d = dist(u.x, u.y, tgt.x, tgt.y);
   u.aimT += dt;
-  const aimNeed = (0.55 + (u.suppression > 40 ? 0.5 : 0)) / supRate;
+  const aimNeed = (Math.max(0.55, w.cycle || 0) + (u.suppression > 40 ? 0.5 : 0)) / supRate;
   if (u.aimT < aimNeed) return;
   u.aimT = 0;
 
@@ -2066,6 +2066,7 @@ function aimAndFire(u, tgt, dt) {
     const blind = u.cover >= 2 && Math.random() < 0.25; // ضرب نار أعمى فوق الحاجز
     let p = 0.34 * fac.acc * (1 + u.rank * 0.055) * rangeMult * coverMult * stanceMult * supMult;
     if (blind) p *= 0.55;
+    if (w.guided) p = 1;
     if (u.limping > 0) p *= 0.8;
     if (Math.random() < p) {
       const falloff = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
@@ -2075,7 +2076,10 @@ function aimAndFire(u, tgt, dt) {
       bu.hits++; bu.dmg += dmg;
       const bt = ST.byTarget[tgt.id] || (ST.byTarget[tgt.id] = { side: tgt.side, hits: 0, dmg: 0 });
       bt.hits++; bt.dmg += dmg;
-      if (w.splash) { explode(tgt.x, tgt.y, w.splash, w.dmg * 0.5); }
+      if (w.splash) {
+        const dv = (w.vsVehicle && tgt.vehicle) ? dmg * (w.vsVehicle / w.dmg) : dmg;
+        G.rounds.push({ tgt, dmg: dv, owner: u, t: Math.max(0.05, d / 190), travel: Math.max(0.05, d / 190), splash: w.splash, splashDmg: w.dmg * 0.5 });
+      }
       else {
         // الرصاصة مقذوف: بتوصل بعد زمن حسب المسافة وسرعتها
         G.rounds.push({ tgt, dmg, owner: u, t: Math.max(0.02, d / 190), travel: Math.max(0.02, d / 190) });
@@ -2712,6 +2716,7 @@ function updateParts(dt) {
     const r = G.rounds[i];
     r.t -= dt;
     if (r.t <= 0) {
+      if (r.splash) explode(r.tgt.x, r.tgt.y, r.splash, r.splashDmg);
       if (r.tgt && !r.tgt.dead) damageUnit(r.tgt, r.dmg, r.owner, 'bullet');
       G.rounds.splice(i, 1);
     }
