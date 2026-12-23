@@ -824,7 +824,11 @@ function weaponFor(u, tgt) {
   // فالـIFV كان بيضرب «هيلفاير» مش TOW. دلوقتي بيختار من أسلحته هو بس.
   const pref = (tgt && tgt.vehicle) ? ['tow', 'rocket', 'hellfire', 'cannon', 'gun100', 'chin']
                                     : ['gun100', 'chin', 'rocket', 'hellfire', 'tow'];
+  // السلاح المفضّل لو ذخيرته خلصت أو الهدف برّه مداه → الوحدة تحوّل للسلاح اللي بعده (مش تسكت)
+  const hasAmmo = (k) => { const w = WEAPONS[k]; return !!w && (w.inf || ammoOf(u, w) > 0); };
+  for (const k of pref) if (t.ws.indexOf(k) >= 0 && inR(k) && hasAmmo(k)) return WEAPONS[k];
   for (const k of pref) if (t.ws.indexOf(k) >= 0 && inR(k)) return WEAPONS[k];
+  for (const k of t.ws) if (inR(k) && hasAmmo(k)) return WEAPONS[k];
   for (const k of t.ws) if (inR(k)) return WEAPONS[k];
   return WEAPONS[t.w];
 }
