@@ -2079,15 +2079,14 @@ function aimAndFire(u, tgt, dt) {
     tgt.incoming = (tgt.incoming || 0) + 1; tgt.lastHitT = G.time;
     const bu = ST.byUnit[u.id] || (ST.byUnit[u.id] = { side: u.side, shots: 0, hits: 0, dmg: 0 });
     bu.shots++;
-    // دقة
-    const coverMult = [1, 0.78, 0.52, 0.3][coverAt(tgt.x, tgt.y, u.x, u.y)] || 1;
-    const rangeMult = clamp(1 - (d / w.range) * 0.45, 0.4, 1);
-    const stanceMult = tgt.stance === 'prone' ? 0.6 : tgt.stance === 'crouch' ? 0.82 : 1;
+    // دقة: نموذج المسافة عندنا — المرجع مالوش جدول دقة.
+    // p = 1 − 0.65 × (المسافة ÷ أقصى مدى)، بحد أدنى 0.35 وأقصى 0.98 (جنب 98٪ · أقصى مدى 35٪)
     const supMult = (u.suppression > 40 ? 0.55 : 1) * supAcc;
     const blind = u.cover >= 2 && Math.random() < 0.25; // ضرب نار أعمى فوق الحاجز
-    let p = 0.34 * fac.acc * (1 + u.rank * 0.055) * rangeMult * coverMult * stanceMult * supMult;
+    let p = clamp(1 - 0.65 * (d / w.range), 0.35, 0.98) * supMult;
     if (blind) p *= 0.55;
-    if (w.guided) p = 1;
+    if (w.guided) p = 1;              // صاروخ موجّه بالليزر
+    if (w.atgm) p = 0.8;              // ATGM: 80٪ إصابة (المرجع)
     if (u.limping > 0) p *= 0.8;
     if (Math.random() < p) {
       const falloff = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
