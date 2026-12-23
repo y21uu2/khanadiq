@@ -3016,6 +3016,16 @@ function armyCap(side) {
   return side === 0 ? (MODE.id === 'snd' ? (MODE.armyStart || 9) : (barracks ? 13 : 10)) : 12;
 }
 
+// سعر الفرد = سعر فرقته في الأصل ÷ عدد أفرادها (نفس رقم الأصل على نفس عدده)
+const MAN_PRICE = { rifle: 30, mg: 37.2, medic: 42, eng: 71.8, at: 47.3, marks: 294, lead: 19.7 };
+function reinforceCost(side, n, comp) {
+  let base = 0;
+  for (let i = 0; i < n; i++) base += MAN_PRICE[comp[i % comp.length]] || 30;
+  const b = W.buildings.filter(x => x.done && !x.rubble && (x.type === 'barracks' || x.type === 'factory') && x.side === side).length;
+  const disc = Math.min(20, b * 2);
+  return { base: base, disc: disc, cost: Math.round(base * (1 - disc / 100)) };
+}
+
 function reinforce(side) {
   const cap = armyCap(side);
   const alive = G.units.filter(u => u.side === side && !u.dead && !u.captured).length;
@@ -3030,6 +3040,9 @@ function reinforce(side) {
   const n = Math.min(3, cap - alive);
   if (side === 0) {
     if ((G.manpower || 0) < n) { hint('الجنود مش كفاية — محتاج ' + ar(n) + ' والموجود ' + ar(Math.floor(G.manpower || 0)), 2200); return; }
+    const rc = reinforceCost(0, n, comp);
+    if (G.supply < rc.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(rc.cost) + ' والموجود ' + ar(Math.round(G.supply)), 2200); return; }
+    G.supply -= rc.cost; G.stats.spent += rc.cost;
     G.manpower -= n; G.stats.reinf = (G.stats.reinf || 0) + 1; G.stats.manSpent = (G.stats.manSpent || 0) + n;
   }
   const fac = side === 0 ? G.fac : G.enemyFac;
@@ -5952,6 +5965,7 @@ function updateHUD(dt) {
       `<s>+${dec(rate)}/د</s></span>` +
     `<span class="sl"><i>جنود</i><b>${num(mp)}</b><s>/${num(mcap)} +${dec(mrate)}/د</s></span>` +
     `<span class="sl${armyNow >= armyMax ? ' low' : ''}"><i>جيش</i><b>${num(armyNow)}</b><s>/${num(armyMax)}</s></span>` +
+    `<span class="sl"><i>تعزيزة</i><b>${num(reinforceCost(0, 1, ['rifle','rifle','mg','medic','eng','at']).cost)}</b><s>· خصم ${num(reinforceCost(0, 1, ['rifle']).disc)}٪</s></span>` +
     `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)} · ع ${num(veh0)}</s></span>` +
     tkChip;
   updateCards(dt);
