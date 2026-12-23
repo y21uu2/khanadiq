@@ -960,12 +960,19 @@ const BOOM_SPECS = {
   napalm:   { freq: 1200, vol: 0.80, dur: 1.60, oscFrom: 160, oscTo: 50, crack: 0.35 },
   mine:     { freq: 450,  vol: 0.85, dur: 0.90, oscFrom: 110, oscTo: 30, crack: 0.0 }
 };
+/* أصوات المحركات: ٤ أنواع، لوب ثانية واحدة — كلها قرارنا (مفيش أرقام صوت في المرجع) */
+const ENGINE_SPECS = {
+  truck: { freq: 220, vol: 0.30, dur: 1.0, oscFrom: 60,  oscTo: 60,  am: 0 },
+  tank:  { freq: 140, vol: 0.45, dur: 1.0, oscFrom: 45,  oscTo: 45,  am: 0 },
+  heli:  { freq: 320, vol: 0.35, dur: 1.0, oscFrom: 90,  oscTo: 90,  am: 11 },
+  drone: { freq: 900, vol: 0.18, dur: 1.0, oscFrom: 160, oscTo: 160, am: 0 }
+};
 /* مفتاح الدعم الناري → نوع صوت الانفجار */
 const BOOM_OF_FIRE = { mortar: 'mortar', arty: 'arty', rocket: 'rocket', airstrike: 'airstrike', a10: 'a10', a10gun: 'a10', guided: 'guided', napalm: 'napalm', mines: 'mine' };
 
 /* ---------- محرك صوت مركّب بالكود: مفيش أي ملف صوتي ---------- */
 const SFX = {
-  ctx: null, master: null, buf: null, last: {}, on: true, count: 0, budget: 0, budgetT: 0, booms: null, activeBoom: 0,
+  ctx: null, master: null, buf: null, last: {}, on: true, count: 0, budget: 0, budgetT: 0, booms: null, activeBoom: 0, engines: null, eng: {}, engT: 0,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1040,6 +1047,27 @@ const SFX = {
       }
       this.booms[kind] = buf;
     }
+    // لوبات المحركات: دورات كاملة بالظبط عشان اللوب ميلفش (ساين بعدد دورات صحيح + AM للروتور)
+    this.engines = {};
+    for (const kind of Object.keys(ENGINE_SPECS)) {
+      const SP = ENGINE_SPECS[kind];
+      const n = Math.floor(this.ctx.sampleRate * SP.dur);
+      const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      const cycles = Math.max(1, Math.round(SP.oscFrom * SP.dur));
+      let lp = 0, lp2 = 0;
+      const k1 = Math.min(0.95, 2 * Math.PI * SP.freq / this.ctx.sampleRate);
+      for (let i = 0; i < n; i++) {
+        const ph = i / n;
+        const noise = Math.random() * 2 - 1;
+        lp += k1 * (noise - lp);
+        lp2 += k1 * (lp - lp2);
+        const tone = Math.sin(2 * Math.PI * cycles * ph);
+        const am = SP.am ? (0.55 + 0.45 * Math.abs(Math.sin(Math.PI * SP.am * ph))) : 1;
+        d[i] = (lp2 * 0.9 + tone * 0.5) * am * SP.vol;
+      }
+      this.engines[kind] = buf;
+    }
     } catch (e) { this.prerenderErr = String(e).slice(0, 160); }
     return this.buffers;
   },
@@ -1091,6 +1119,64 @@ const SFX = {
     og.gain.exponentialRampToValueAtTime(0.0008, t + 0.15);
     o.connect(og); og.connect(this.master);
     o.start(t); o.stop(t + 0.17);
+  },
+  // محركات: لوب لكل مركبة قريبة من الكاميرا، سقف ٤ في نفس الوقت
+  kindOfUnit(u) {
+    const t = String(u.type || '');
+    if (t.indexOf('heli') >= 0) return 'heli';
+    if (t.indexOf('drone') >= 0) return 'drone';
+    if (u.vehicle) { if (t.indexOf('truck') >= 0 || t.indexOf('lorry') >= 0 || t.indexOf('sup') >= 0) return 'truck'; return 'tank'; }
+    return null;
+  },
+  stopEngines() {
+    if (!this.eng) return;
+    for (const k of Object.keys(this.eng)) { const e = this.eng[k]; try { e.src.stop(); } catch (err) {} }
+    this.eng = {};
+  },
+  updateEngines(dt) {
+    this.counts = this.counts || {};
+    if (!this.ctx || !this.on) { this.stopEngines(); return; }
+    this.engT = (this.engT || 0) - dt;
+    if (this.engT > 0) return;
+    this.engT = 0.2;
+    const MAX_ENGINES = 4, HEAR = 20;
+    const cx = G.cam.x / (TW / 2) * 0.5 + G.cam.y / (TH / 2) * 0.5;
+    const cy = G.cam.y / (TH / 2) * 0.5 - G.cam.x / (TW / 2) * 0.5;
+    const near = [];
+    for (const u of G.units) {
+      if (u.dead || !u.vehicle) continue;
+      const kind = this.kindOfUnit(u);
+      if (!kind) continue;
+      const d = Math.hypot(u.x - cx, u.y - cy);
+      if (d > HEAR) continue;
+      near.push({ u, kind, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    const keep = new Set();
+    for (let i = 0; i < near.length && i < MAX_ENGINES; i++) {
+      const it = near[i], id = it.u.id;
+      keep.add(String(id));
+      let e = this.eng[id];
+      if (!e || e.kind !== it.kind) {
+        if (e) { try { e.src.stop(); } catch (err) {} }
+        const buf = this.engines && this.engines[it.kind];
+        if (!buf) continue;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        const g = this.ctx.createGain(); g.gain.value = 0;
+        src.connect(g); g.connect(this.master); src.start();
+        e = this.eng[id] = { src, gain: g, kind: it.kind };
+        this.counts['eng_' + it.kind] = (this.counts['eng_' + it.kind] || 0) + 1;
+      }
+      const vol = (ENGINE_SPECS[it.kind].vol || 0.3) * clamp(1 - it.d / HEAR, 0.08, 1);
+      e.gain.gain.value = vol;
+    }
+    for (const k of Object.keys(this.eng)) {
+      if (keep.has(k)) continue;
+      try { this.eng[k].src.stop(); } catch (err) {}
+      delete this.eng[k];
+    }
+    this.activeEng = Object.keys(this.eng).length;
   },
   boom(kind) {
     // سقف الانفجارات المتزامنة: ٤ — الزيادة بتتسقط وتتحسب
@@ -7925,7 +8011,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) SFX.updateEngines(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
