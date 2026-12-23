@@ -8445,6 +8445,7 @@ function loop(t) {
     G.supRate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
     G.supply = Math.min(16000, G.supply + s * G.supRate);
     updateSupply(s); updateAmmoTrucks(s); updateDiggers(s); updateLandDrones(s); updateVisibility(s); updateSky(s);
+    if (DIAG.on) { DIAG.t = (DIAG.t || 0) + s; if (DIAG.t > 1) { DIAG.t = 0; diagRender(); } }
     digUpdate(s);
     G.droneCD = Math.max(0, G.droneCD - s);
     G.enemyDroneT -= s;
