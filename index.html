@@ -696,6 +696,13 @@ const UTYPES = {
     hp: 95, speed: 2.04, sight: 20, w: 'rpg',
     role: 'at'
   },
+  util: {
+    key: 'util', name: 'عربية خدمة', short: 'نقل', icon: '🚚',
+    hp: 300, speed: 1.314, sight: 18, w: 'none', vehicle: true, crew: 2, tickets: 2, role: 'نقل',
+    // المرجع: Utility غربي/شرقي 227 إمداد · 300 HP · طاقم 2 · 14 و16 مقعد · 5.52 م/ث (=1.314 خ/ث) · بدون سلاح
+    fac: { 0: { name: 'Utility غربي', cost: 227, hp: 300, crew: 2, seats: 14 },
+           1: { name: 'Utility شرقي', cost: 227, hp: 300, crew: 2, seats: 16 } }
+  },
   flak: {
     key: 'flak', name: 'فلابانزر', short: 'AA', icon: '⌖',
     hp: 240, speed: 1.257, sight: 54.8, w: 'flak35', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 400, role: 'مضاد طيران', only: [0],
@@ -734,6 +741,7 @@ const UTYPES = {
 
 /* ---------------- الأسلحة ---------------- */
 const WEAPONS = {
+  none: { name: 'بدون سلاح', range: 0, dmg: 0, rpm: 60, burst: 1, inf: true, mag: 1, mags: 1, sup: 0, tracer: '#000000' },
   ak:   { name: 'بندقية آلية', range: 15, dmg: 15, rpm: 522, burst: 3, spread: 0.055, mags: 4, mag: 30, reload: 2.3, sup: 0.9, tracer: '#ffd27a' },
   mg:   { name: 'رشاش متعدد', range: 19, dmg: 16.8, rpm: 800, burst: 8, spread: 0.075, mags: 2, mag: 100, reload: 6.2, sup: 2.2, tracer: '#ffc257' },
   smg:  { name: 'مسدس رشاش', range: 13, dmg: 13, rpm: 469, burst: 3, spread: 0.07, mags: 3, mag: 30, reload: 2.2, sup: 0.7, tracer: '#ffd27a' },
@@ -2360,6 +2368,7 @@ function segCircle(x0, y0, x1, y1, cx, cy, r) {
 }
 
 function findTarget(u) {
+  { const _w = WEAPONS[(UTYPES[u.type] || {}).w]; if (!_w || !_w.dmg) return null; }
   if (MODE.id === 'sandbox' && G.sbx && G.sbx.aiOff && sbxOn(u)) return null;   // AI OFF: مفيش هدف ومفيش نار
   let best = null, bd = 1e9;
   for (const o of G.units) {
@@ -2899,6 +2908,7 @@ function stepPath(u, dt, mul = 1) {
 function combatStats() { const s = G.stats || (G.stats = {}); if (!s.pSum) s.pSum = [0,0]; if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; if (!s.byUnit) s.byUnit = {}; if (!s.byTarget) s.byTarget = {}; return s; }
 function aimAndFire(u, tgt, dt) {
   const w = weaponFor(u, tgt);
+  if (!w || !w.dmg) return;   // مركبة نقل بدون سلاح
   if (u.jamT > 0) return;
   if (u.reloadT > 0) return;
   if (!w.inf && ammoOf(u, w) <= 0) return;
