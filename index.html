@@ -307,6 +307,8 @@
         <button class="ob" data-o="buy"><span class="g">✚</span>شراء فرقة</button>
         <button class="ob" data-o="grenade"><span class="g">✦</span>قنبلة</button>
         <button class="ob" data-o="smoke"><span class="g">◌</span>دخان</button>
+        <button class="ob" data-o="mount"><span class="g">⤒</span>اركب</button>
+        <button class="ob" data-o="dismount"><span class="g">⤓</span>انزل</button>
         <button class="ob" data-o="build"><span class="g">🏗</span>بناء</button>
         <button class="ob" data-o="drone"><span class="g">✈</span>درون</button>
         <button class="ob" data-o="mortar"><span class="g">⌁</span>هاون</button>
@@ -2445,6 +2447,18 @@ function killUnit(u, from) {
   if (u.vehicle) {
     W.decor.push({ t: 'wreck', x: Math.floor(u.x), y: Math.floor(u.y) });
     explode(u.x, u.y, 2.6, 40, 'arty');
+    // قرارنا (مفيش نص في المرجع): الركاب بينزلوا مصابين بنص صحتهم، مش بيموتوا مع العربية
+    if (u.carrying && u.carrying.length) {
+      for (const p of u.carrying) {
+        p.carriedBy = null; p.path = null; p.state = 'move';
+        p.hp = Math.max(1, Math.round((p.maxHp || p.hp) * 0.5));
+        p.x = u.x + rnd(-1.4, 1.4); p.y = u.y + rnd(-1.4, 1.4);
+        G.units.push(p);
+        if (p.side === 0) G.playerUnits.push(p);
+      }
+      if (u.side === 0) toast('الناقلة اتدمّرت — الركاب نزلوا مصابين');
+      u.carrying = [];
+    }
     const crew = (u.vehicle ? vehSpec(u.type, u.fac) : null)?.crew || UTYPES[u.type].crew || 2;
     for (let i = 0; i < crew; i++) {
       const b = spawnUnit(u.side, u.fac, 'rifle', u.x + rnd(-0.8, 0.8), u.y + rnd(-0.8, 0.8));
@@ -7428,7 +7442,9 @@ function setOrder(o) {
     dig: 'دوس على الأرض — هيحفروا خندق',
     grenade: 'دوس على الهدف — هيرموا قنبلة',
     smoke: 'دوس على الأرض — هيرموا دخان',
-    drone: 'دوس على الهدف — درون انتحاري'
+    drone: 'دوس على الهدف — درون انتحاري',
+    mount: 'دوس على الناقلة — الجنود المختارين هيركبوا',
+    dismount: 'دوس على الناقلة — الركاب هينزلوا'
   };
   hint(names[o] || '', 2600);
   updateHUD(0);
@@ -7499,6 +7515,48 @@ function updateMissions(dt) {
   }
 }
 
+/* ---------- الركوب والنزول (البند ٢٧) ---------- */
+function transportSeats(u) { const sp = vehSpec(u.type, u.fac); return (sp && sp.seats) || 0; }
+function mountUnits(units, x, y) {
+  const veh = G.units.find(u => !u.dead && u.vehicle && u.side === 0 && transportSeats(u) > 0 && dist(u.x, u.y, x, y) < 3);
+  if (!veh) { hint('مفيش ناقلة قريبة من هنا', 2000); return 0; }
+  const seats = transportSeats(veh);
+  veh.carrying = veh.carrying || [];
+  let n = 0, refused = 0, far = 0;
+  for (const u of units) {
+    if (u.vehicle || u.dead || u.down > 0) continue;
+    if (veh.carrying.length >= seats) { refused++; continue; }
+    if (dist(u.x, u.y, veh.x, veh.y) > 1.5) { far++; continue; }
+    u.carriedBy = veh; u.path = null;
+    veh.carrying.push(u);
+    const i = G.units.indexOf(u); if (i >= 0) G.units.splice(i, 1);
+    n++;
+  }
+  hint('ركبوا ' + ar(n) + '/' + ar(seats) + (refused ? ' — ' + ar(refused) + ' مرفوض (الناقلة مليانة)' : '') + (far ? ' — ' + ar(far) + ' بعيد عن الناقلة' : ''), 2800);
+  if (typeof SFX !== 'undefined' && SFX.field) SFX.field('build');
+  return n;
+}
+function dismountVehicle(veh) {
+  if (!veh.carrying || !veh.carrying.length) return 0;
+  let n = 0;
+  for (const u of veh.carrying) {
+    u.carriedBy = null; u.path = null; u.state = 'move';
+    u.x = veh.x + rnd(-1.2, 1.2); u.y = veh.y + rnd(-1.2, 1.2);
+    G.units.push(u);
+    if (u.side === 0) G.playerUnits.push(u);
+    n++;
+  }
+  veh.carrying = [];
+  return n;
+}
+function dismountAt(x, y) {
+  const veh = G.units.find(u => !u.dead && u.vehicle && u.side === 0 && u.carrying && u.carrying.length && dist(u.x, u.y, x, y) < 3);
+  if (!veh) { hint('مفيش ناقلة فيها جنود هنا', 2000); return 0; }
+  const n = dismountVehicle(veh);
+  hint('نزلوا ' + ar(n) + ' جندي', 2200);
+  return n;
+}
+
 function applyOrder(x, y) {
   if (MODE.id === 'tutorial') tutNote(G.orderMode);
   if (G.buildType) { placeBuilding(G.buildType, x, y); G.buildType = null; return; }
@@ -7531,6 +7589,8 @@ function applyOrder(x, y) {
   const units = G.units.filter(u => G.sel.has(u.id) && !u.dead && u.down <= 0);
   if (!units.length) { hint('اختار جندي الأول', 1800); return; }
   const mode = G.orderMode;
+  if (mode === 'mount') { mountUnits(units, x, y); return; }
+  if (mode === 'dismount') { dismountAt(x, y); return; }
   if (mode === 'hold') { units.forEach(u => orderHold(u)); }
   else if (mode === 'dig') {
     const eng = units.filter(u => u.type === 'eng');
