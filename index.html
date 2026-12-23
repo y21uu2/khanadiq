@@ -815,7 +815,7 @@ function mulberry32(a) {
 const W = {
   w: MAPW, h: MAPH,
   mat: null, cover: null, los: null, block: null, cost: null, prog: null,
-  decor: [], zones: [], spawn: [{ x: 6, y: 32 }, { x: 57, y: 32 }],
+  decor: [], zones: [], towns: [], spawn: [{ x: 6, y: 32 }, { x: 57, y: 32 }],
   aids: [], cache: [], line: 0, digQueue: [], buildings: []
 };
 
@@ -856,7 +856,7 @@ function genMap(seed, modeId) {
   W.block = new Uint8Array(W.w * W.h);
   W.cost = new Float32Array(W.w * W.h).fill(1);
   W.prog = new Float32Array(W.w * W.h);
-  W.decor = []; W.zones = []; W.aids = []; W.cache = []; W.digQueue = []; W.buildings = [];
+  W.decor = []; W.zones = []; W.towns = []; W.aids = []; W.cache = []; W.digQueue = []; W.buildings = [];
   W.spawn = [{ x: 7, y: W.h / 2 }, { x: W.w - 8, y: W.h / 2 }];
 
   // أرضية أساسية
@@ -991,6 +991,17 @@ function genMap(seed, modeId) {
       if (inB(x, y) && matAt(x, y) !== MAT.WALL) setTile(x, y, MAT.SANDBAG);
     }
   };
+
+  // بلدات: نظام منفصل عن العلم — استيلاء 60 ث على مربعها من غير عدو (الويكي الرسمي /economy)
+  if (modeId === 'skirmish' || modeId === 'frontlines' || modeId === 'defend') {
+    const tpts = [[0.3, 0.72], [0.7, 0.28], [0.5, 0.16]];
+    tpts.forEach((p, i) => {
+      const tx = Math.floor(W.w * p[0]), ty = Math.floor(W.h * p[1]);
+      W.towns.push({ x: tx, y: ty, r: 4.0, id: i, name: 'بلدة ' + ['١', '٢', '٣'][i], owner: -1, cap: 0, capSide: -1 });
+      sandbagLine(tx - 3, ty - 4, 6, true);
+      sandbagLine(tx - 3, ty + 4, 6, true);
+    });
+  }
 
   // مناطق السيطرة حسب المود
   if (modeId === 'skirmish' || modeId === 'frontlines' || modeId === 'defend' || modeId === 'snd') {
@@ -2143,6 +2154,10 @@ function placeBuilding(type, x, y) {
   const b = BUILD[type];
   if (!b) return false;
   if (type === 'fob' && baseCount(0) >= BASE_LIMIT) { hint('حد القواعد — ' + ar(BASE_LIMIT) + ' والمقر محسوب', 2200); return false; }
+  // الأصل: قواعدك 184 م بينها على الأقل = 43.8 خانة (4.2 م للخانة)
+  if (type === 'fob' && W.buildings.some(o => o.type === 'fob' && o.side === 0 && !o.rubble && dist(o.x, o.y, x, y) < 43.8)) {
+    hint('قواعدك لازم بينها ' + ar(43.8) + ' خانة (184 م) على الأقل', 2200); return false;
+  }
   if (G.supply < b.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(b.cost), 2000); return false; }
   if (W.buildings.some(o => dist(o.x, o.y, x, y) < 3)) { hint('فيه مبنى قريب أوي', 1800); return false; }
   if (blocksMove(Math.floor(x), Math.floor(y))) { hint('المكان مش فاضي', 1800); return false; }
@@ -2537,7 +2552,7 @@ function updateSky(s) {
 // ===== بونص البلدات على كل شحنة إمداد (الويكي الرسمي /economy: الأولى +30٪، التانية +20٪، كل واحدة بعدها +10٪) =====
 const VILLAGE_SHARES = [0.30, 0.20, 0.10];
 function villageBonus(side) {
-  const n = (W.zones || []).filter(z => z.owner === side).length;
+  const n = (W.towns || []).filter(t => t.owner === side).length;
   let b = 0;
   for (let i = 0; i < n; i++) b += VILLAGE_SHARES[Math.min(i, VILLAGE_SHARES.length - 1)];
   return Math.round(b * 100) / 100;
@@ -3157,7 +3172,25 @@ function updateMode(dt) {
   }
 }
 
+function updateTowns(dt) {
+  if (!W.towns) return;
+  for (const t of W.towns) {
+    let mine = 0, theirs = 0;
+    for (const u of G.units) {
+      if (u.dead || u.captured) continue;
+      if (dist(u.x, u.y, t.x + 0.5, t.y + 0.5) > t.r) continue;
+      if (u.side === 0) mine++; else theirs++;
+    }
+    const who = (mine > 0 && theirs === 0) ? 0 : (theirs > 0 && mine === 0) ? 1 : -1;
+    if (who === -1) { t.cap = Math.max(0, t.cap - dt * 2); t.capSide = -1; continue; }
+    if (t.owner === who) continue;
+    if (t.capSide !== who) { t.capSide = who; t.cap = 0; }
+    t.cap += dt;
+    if (t.cap >= 60) { t.owner = who; t.cap = 60; toast((who === 0 ? 'مسكنا ' : 'العدو خد ') + t.name); }
+  }
+}
 function updateZones(dt) {
+  updateTowns(dt);
   for (const z of W.zones) {
     let mine = 0, theirs = 0;
     for (const u of G.units) {
