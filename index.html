@@ -6426,6 +6426,17 @@ let lastT = 0, fpsAcc = 0, fpsN = 0, qT = 0;
 // الأصل ٣٠٠ — أقصانا ٢٥٠ مقاس على كروم سيرفر — الافتراضي ١٠٠ بيتكيّف
 let armyCapDyn = 100, capMs = 16, capSlow = 0, capFast = 0;
 let capSlowMs = 33, capFastMs = 20, capSlowWin = 5, capFastWin = 10;   // عتبات ونوافذ قابلة للتحديد للاختبار
+// خطوة تعديل واحدة للسقف: -1 نزول ١٠٪ (بحد ٤٠)، +1 طلوع ١٠٪ (بحد ٢٥٠)
+function capApply(dir) {
+  if (dir < 0) {
+    const nv = Math.max(40, Math.round(armyCapDyn * 0.9));
+    if (nv !== armyCapDyn) { armyCapDyn = nv; hint('الجهاز بطيء — سقف الجيش بقى ' + ar(nv), 2200); }
+  } else {
+    const nv = Math.min(250, Math.round(armyCapDyn * 1.1));
+    if (nv !== armyCapDyn) armyCapDyn = nv;
+  }
+  return armyCapDyn;
+}
 
 function startGame(mode, fac, diff) {
   G.mode = mode; G.fac = fac; G.diff = diff;
@@ -6524,15 +6535,8 @@ function loop(t) {
     if (capMs > capSlowMs) { capSlow += 0.5; capFast = 0; }
     else if (capMs < capFastMs) { capFast += 0.5; capSlow = 0; }
     else { capSlow = 0; capFast = 0; }
-    if (capSlow >= capSlowWin) {
-      capSlow = 0;
-      const nv = Math.max(40, Math.round(armyCapDyn * 0.9));
-      if (nv !== armyCapDyn) { armyCapDyn = nv; hint('الجهاز بطيء — سقف الجيش بقى ' + ar(nv), 2200); }
-    } else if (capFast >= capFastWin) {
-      capFast = 0;
-      const nv = Math.min(250, Math.round(armyCapDyn * 1.1));
-      if (nv !== armyCapDyn) armyCapDyn = nv;
-    }
+    if (capSlow >= capSlowWin) { capSlow = 0; capApply(-1); }
+    else if (capFast >= capFastWin) { capFast = 0; capApply(1); }
     qT += 0.5;
     if (qT > 3 && G.running && !G.qualityLock) {
       qT = 0;
@@ -6808,6 +6812,7 @@ function boot() {
     speed(s) { G.speed = s; },
     cap(n) { if (n === undefined) return armyCap(0); MODE.capTest = n; return MODE.capTest; },
     capProbe(v) { if (v === undefined) return { cap: armyCapDyn, ms: +capMs.toFixed(1), slow: capSlow, fast: capFast }; capMs = v; return { cap: armyCapDyn, ms: capMs }; },
+    capStep(dir, k) { for (let i = 0; i < (k || 1); i++) capApply(dir < 0 ? -1 : 1); return armyCapDyn; },
     capThresh(a) {
       if (a) { if (a.slowMs != null) capSlowMs = a.slowMs; if (a.fastMs != null) capFastMs = a.fastMs;
                if (a.slowWin != null) capSlowWin = a.slowWin; if (a.fastWin != null) capFastWin = a.fastWin; }
