@@ -3444,8 +3444,10 @@ function updateVisibility(s) {
       if (dx * dx + dy * dy <= r2) { G.vis[y * W.w + x] = 1; G.seen[y * W.w + x] = 1; }
     }
   };
-  const vr = 9.5 * (1 - G.storm * 0.42);
-  for (const u of G.units) if (!u.dead && u.side === 0) mark(u.x, u.y, vr);
+  // الضباب على نظر الوحدة (قرارنا — طلب المالك ١:٢٠ م): القناص بنظر ٢٧ بيشوف أبعد من البندقية ١٩،
+  // والفلاب ٥٤٫٨ بتكشف أوسع. العاصفة بتقلل الكشف ٤٢٪.
+  const stormK = 1 - G.storm * 0.42;
+  for (const u of G.units) if (!u.dead && u.side === 0) mark(u.x, u.y, Math.max(4, (u.sight || 9.5) * stormK));
   for (const z of W.zones) if (z.owner === 0) mark(z.x + 0.5, z.y + 0.5, 7);
   const hq = W.spawn[0];
   if (hq) mark(hq.x, hq.y, 10);
