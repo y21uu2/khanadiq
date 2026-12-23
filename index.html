@@ -492,7 +492,7 @@ const UTYPES = {
   },
   eng: {
     key: 'eng', name: 'مهندس', short: 'مهندس', icon: '⛏',
-    hp: 100, speed: 2.45, sight: 17, w: 'smg',
+    hp: 100, speed: 2.45, sight: 17, w: 'enggun',
     role: 'engineer'
   },
   marks: {
@@ -526,16 +526,17 @@ const UTYPES = {
 
 /* ---------------- الأسلحة ---------------- */
 const WEAPONS = {
-  ak:   { name: 'بندقية آلية', range: 15, dmg: 26, rpm: 420, burst: 3, spread: 0.055, mags: 6, mag: 30, sup: 0.9, tracer: '#ffd27a' },
-  mg:   { name: 'رشاش متعدد', range: 19, dmg: 22, rpm: 620, burst: 8, spread: 0.075, mags: 4, mag: 100, sup: 2.2, tracer: '#ffc257' },
-  smg:  { name: 'مسدس رشاش', range: 10, dmg: 17, rpm: 600, burst: 3, spread: 0.07, mags: 5, mag: 30, sup: 0.7, tracer: '#ffd27a' },
+  ak:   { name: 'بندقية آلية', range: 15, dmg: 15, rpm: 522, burst: 3, spread: 0.055, mags: 4, mag: 30, reload: 2.3, sup: 0.9, tracer: '#ffd27a' },
+  mg:   { name: 'رشاش متعدد', range: 19, dmg: 16.8, rpm: 800, burst: 8, spread: 0.075, mags: 2, mag: 100, reload: 6.2, sup: 2.2, tracer: '#ffc257' },
+  smg:  { name: 'مسدس رشاش', range: 13, dmg: 13, rpm: 469, burst: 3, spread: 0.07, mags: 3, mag: 30, reload: 2.2, sup: 0.7, tracer: '#ffd27a' },
+  enggun:{ name: 'بندقية المهندس', range: 14, dmg: 13, rpm: 480, burst: 3, spread: 0.06, mags: 3, mag: 30, reload: 2.3, sup: 0.8, tracer: '#ffd27a' },
   rpg:  { name: 'آر بي جي', range: 17, dmg: 170, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
   chin:  { name: 'مدفع 30مم', range: 29.8, dmg: 58.8, vsVehicle: 22, rpm: 625, burst: 10, cycle: 2.16, spread: 0.05, mags: 1, mag: 10, sup: 1.4, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.21 },
   rocket:{ name: 'قاذف صواريخ', range: 38.1, min: 6.2, dmg: 137.2, vsVehicle: 52, rpm: 6, burst: 6, cycle: 0.78, spread: 0.03, mags: 1, mag: 38, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 0.66 },
   hellfire: { name: 'صاروخ هيلفاير', range: 56, min: 11, dmg: 182, rpm: 25, cycle: 2.4, burst: 1, spread: 0.012, mags: 1, mag: 8, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, vsVehicle: 330, splash: 0.93 },
-  dmr:  { name: 'قناصة', range: 26, dmg: 62, rpm: 70, burst: 1, spread: 0.016, mags: 5, mag: 10, sup: 0.5, tracer: '#fff0c0' }
+  dmr:  { name: 'قناصة', range: 30, dmg: 58, rpm: 38, burst: 1, spread: 0.016, mags: 4, mag: 5, reload: 3.4, sup: 0.5, tracer: '#fff0c0' }
 };
 for (const k in WEAPONS) WEAPONS[k].key = k;
 function ammoOf(u, w) { return (u.wa && u.wa[w.key] !== undefined) ? u.wa[w.key] : u.ammo; }
@@ -2114,7 +2115,7 @@ function aimAndFire(u, tgt, dt) {
   u.muzzle = 0.08;
   SFX.shot(u.vehicle ? 'cannon' : (w === WEAPONS.mg || w === WEAPONS.hmg ? 'mg' : 'rifle'));
   u.fireT = 60 / w.rpm * 3;
-  if (!w.inf && ammoOf(u, w) <= 0) { u.reloadT = 2.2; if (u.side === 0) SFX.say('s_no_ammo', 7); }
+  if (!w.inf && ammoOf(u, w) <= 0) { u.reloadT = w.reload || 2.2; if (u.side === 0) SFX.say('s_no_ammo', 7); }
 }
 
 /* ---------------- البناء ---------------- */
