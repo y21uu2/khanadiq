@@ -774,6 +774,11 @@ const UTYPES = {
     role: 'مروحية صواريخ', only: [1], cost: 1552,
     // المرجع: KA-52 شرق 1552 إمداد · 345 صحة · طاقم 2 · 24 م/ث · «Rocket helicopter»
   },
+  ammotruck: {
+    key: 'ammotruck', name: 'شاحنة ذخيرة', short: 'ذخيرة', icon: '🚚',
+    hp: 198, speed: 1.6, sight: 18, w: 'none', vehicle: true, crew: 0, tickets: 2, cost: 308, role: 'شاحنة ذخيرة',
+    // المرجع: Ammo truck 308 إمداد · 198 صحة · طاقم 0 · 6.72 م/ث (=1.6 خ/ث) · من نقطة التمركز · بدون طابور
+  },
   uh60: {
     key: 'uh60', name: 'UH-60 نقل', short: 'UH-60', icon: '🚁',
     hp: 300, speed: 5.714, sight: 40, w: 'none', vehicle: true, flying: true, crew: 4, tickets: 4, seats: 12,
@@ -3566,6 +3571,44 @@ function buyLorry() {
   toast('لوري إمداد اتشترى — بقى عندك ' + ar(G.lorryOwned) + ' من ' + ar(LORRY_CAP));
   if (typeof SFX !== 'undefined' && SFX.field) SFX.field('build');
   return true;
+}
+
+/* ---------- شاحنة الذخيرة (بند ٥): بدون طابور، وبتعبّي ذخيرة الوحدات حوالينها ---------- */
+const AMMO_CAP = 2;        // سقفنا — المرجع مابيديش رقم
+const AMMO_REFILL = 6;     // ثانية لمخزن كامل — قرارنا
+function buyAmmoTruck() {
+  G.ammoOwned = G.ammoOwned || 0;
+  if (G.ammoOwned >= AMMO_CAP) { hint('سقف شاحنات الذخيرة ' + ar(AMMO_CAP) + ' — قرارنا', 2400); return false; }
+  if (G.supply < UTYPES.ammotruck.cost) { hint('الإمداد مش كفاية — الشاحنة بـ' + ar(UTYPES.ammotruck.cost), 2400); SFX.field('w_supply'); return false; }
+  G.supply -= UTYPES.ammotruck.cost; G.stats.spent += UTYPES.ammotruck.cost;
+  const hq = W.spawn[0];
+  spawnUnit(0, G.fac, 'ammotruck', hq.x + rnd(-2, 2), hq.y + rnd(-2, 2));
+  G.ammoOwned++;
+  toast('شاحنة ذخيرة اتشترت — بقى عندك ' + ar(G.ammoOwned) + ' من ' + ar(AMMO_CAP));
+  if (typeof SFX !== 'undefined' && SFX.field) SFX.field('build');
+  return true;
+}
+function updateAmmoTrucks(dt) {
+  for (const t of G.units) {
+    if (t.dead || t.type !== 'ammotruck') continue;
+    for (const o of G.units) {
+      if (o === t || o.dead || o.side !== t.side) continue;
+      if (dist(t.x, t.y, o.x, o.y) > 4.5) continue;
+      let did = false;
+      if (o.wa) {
+        for (const k in o.wa) {
+          const w = WEAPONS[k]; if (!w || w.inf || !w.mag) continue;
+          const full = w.mag * (w.mags || 1);
+          if (o.wa[k] < full) { o.wa[k] = Math.min(full, o.wa[k] + (w.mag / AMMO_REFILL) * dt); did = true; }
+        }
+      } else if (typeof o.ammo === 'number') {
+        const w = WEAPONS[(UTYPES[o.type] || {}).w]; if (!w || !w.mag) continue;
+        const full = w.mag * (w.mags || 1);
+        if (o.ammo < full) { o.ammo = Math.min(full, o.ammo + (w.mag / AMMO_REFILL) * dt); did = true; }
+      }
+      if (did && o.side === 0 && Math.random() < dt * 2) { o.bubble = 'ذخيرة'; o.bubbleT = 1.2; }
+    }
+  }
 }
 
 /* ---------- المصنع وطابور المركبات (البند ٢٨) ---------- */
@@ -7603,6 +7646,11 @@ function toggleBuildPanel() {
   lb.innerHTML = `🚚 لوري إمداد<small>${lorryPriceLabel()} · ${ar((G.lorryOwned || 1))}/${ar(LORRY_CAP)}</small>`;
   lb.onclick = (e) => { e.stopPropagation(); buyLorry(); };
   row.appendChild(lb);
+  const ab = document.createElement('button');
+  ab.className = 'bb';
+  ab.innerHTML = `🚚 شاحنة ذخيرة<small>${ar(UTYPES.ammotruck.cost)} إمداد · بدون طابور · ${ar((G.ammoOwned || 0))}/${ar(AMMO_CAP)}</small>`;
+  ab.onclick = (e) => { e.stopPropagation(); buyAmmoTruck(); };
+  row.appendChild(ab);
   // المركبات: بتظهر لما يكون فيه مصنع/مهبط مكتمل
   for (const vk of Object.keys(UTYPES)) {
     const vt = UTYPES[vk];
@@ -8169,7 +8217,7 @@ function loop(t) {
     updateOutposts(s);
     G.supRate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
     G.supply = Math.min(16000, G.supply + s * G.supRate);
-    updateSupply(s); updateVisibility(s); updateSky(s);
+    updateSupply(s); updateAmmoTrucks(s); updateVisibility(s); updateSky(s);
     digUpdate(s);
     G.droneCD = Math.max(0, G.droneCD - s);
     G.enemyDroneT -= s;
@@ -8441,7 +8489,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) { SFX.updateEngines(dt); SFX.updateAmbience(); } updateProduction(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateAmmoTrucks(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) { SFX.updateEngines(dt); SFX.updateAmbience(); } updateProduction(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
