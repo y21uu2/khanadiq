@@ -334,6 +334,31 @@
       </div>
     </div>
 
+    <div class="sec" id="secSetup">
+      <h2>إعداد المعركة</h2>
+      <div class="chips" id="tickList">
+        <button class="chip on" data-t="0">حسب الخريطة</button>
+        <button class="chip" data-t="200">٢٠٠</button>
+        <button class="chip" data-t="400">٤٠٠</button>
+        <button class="chip" data-t="600">٦٠٠</button>
+        <button class="chip" data-t="800">٨٠٠</button>
+      </div>
+      <div class="chips" id="ruleList">
+        <button class="chip on" data-r="conquest">سيطرة</button>
+        <button class="chip" data-r="legacy">إرث</button>
+      </div>
+      <div class="chips" id="fogList">
+        <button class="chip" data-f="off">ضباب مقفول</button>
+        <button class="chip on" data-f="on">ضباب عادي</button>
+        <button class="chip" data-f="black">ضباب أسود</button>
+      </div>
+      <div class="chips" id="baseList">
+        <button class="chip" data-b="4">حد القواعد ٤</button>
+        <button class="chip on" data-b="5">حد القواعد ٥</button>
+        <button class="chip" data-b="6">حد القواعد ٦</button>
+      </div>
+    </div>
+
     <button class="start" id="startBtn">ابدأ المعركة</button>
     <div class="foot">
       <b>مجاني بالكامل</b> · يشتغل أوفلاين · من غير أي تحميل إضافي<br>
@@ -2146,7 +2171,7 @@ function aimAndFire(u, tgt, dt) {
 
 /* ---------------- البناء ---------------- */
 // الأصل: حد القواعد ٤/٥/٦ حسب حجم الخريطة، والمقر محسوب في الحد. خريطتنا متوسطة ⇒ ٥.
-const BASE_LIMIT = 5;
+let BASE_LIMIT = 5;
 function baseCount(side) {
   return (side === 0 ? 1 : 0) + W.buildings.filter(b => b.type === 'fob' && b.side === side && !b.rubble).length;
 }
@@ -2966,10 +2991,29 @@ const MODE = {
   caches: 0, planted: 0, sector: 0, msg: '', msgT: 0
 };
 
+// إعداد المعركة من القائمة (الأصل: سيطرة/إرث · تذاكر 200/400/600/800 أو حسب الخريطة · ضباب مقفول/عادي/أسود · حد قواعد 4/5/6)
+const SETUP = { tickets: 0, rules: 'conquest', fog: 'on', baseLimit: 5 };
+function bindSetup() {
+  const group = (sel, attr, key, cast) => {
+    document.querySelectorAll(sel + ' .chip').forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll(sel + ' .chip').forEach(o => o.classList.toggle('on', o === b));
+        SETUP[key] = cast ? cast(b.dataset[attr]) : b.dataset[attr];
+      };
+    });
+  };
+  group('#tickList', 't', 'tickets', Number);
+  group('#ruleList', 'r', 'rules');
+  group('#fogList', 'f', 'fog');
+  group('#baseList', 'b', 'baseLimit', Number);
+}
+
 function initMode(id) {
   MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.capTest = 0; MODE.rule = 'conquest'; MODE.hadBase = [false, false];
-  MODE.startTickets = MODE.startTickets || 150;
-  MODE.fog = MODE.fog || 'on';   // الأصل: ضباب الحرب مطفي / شغال / أسود
+  MODE.startTickets = (id === 'skirmish' && SETUP.tickets) ? SETUP.tickets : (MODE.startTickets || 150);
+  MODE.rule = (id === 'skirmish') ? SETUP.rules : MODE.rule;
+  MODE.fog = (id === 'skirmish') ? SETUP.fog : (MODE.fog || 'on');   // الأصل: ضباب الحرب مطفي / شغال / أسود
+  if (id === 'skirmish') BASE_LIMIT = SETUP.baseLimit;
   MODE.reinf = 0; MODE.reinfT = 12; MODE.over = false; MODE.result = ''; MODE.reason = '';
   MODE.tickets = [MODE.startTickets, MODE.startTickets];
   MODE.caches = W.cache.length;
@@ -6992,6 +7036,7 @@ function boot() {
   } catch (e) { console.warn('menu backdrop', e); }
   setupInput();
   initUI();
+  bindSetup();
   checkOrientation();
   window.addEventListener('resize', checkOrientation);
   window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 300));
