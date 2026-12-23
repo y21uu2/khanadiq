@@ -2993,10 +2993,10 @@ function updateZones(dt) {
       if (u.side === 0) mine++; else theirs++;
     }
     if (mine > 0 && theirs === 0) {
-      z.prog += dt * (14 + mine * 5);
+      z.prog += dt * (100 / 40);   // الأصل: العلم بيتاخد بعد ٤٠ ثانية وانت لوحدك عليه
       if (z.prog >= 100) { z.prog = 100; if (z.owner !== 0) { z.owner = 0; if (G.mode !== 'squads') toast('مسكنا ' + z.name); } }
     } else if (theirs > 0 && mine === 0) {
-      z.prog -= dt * (14 + theirs * 5);
+      z.prog -= dt * (100 / 40);
       if (z.prog <= -100) { z.prog = -100; if (z.owner !== 1) { z.owner = 1; toast('العدو خد ' + z.name); } }
     }
   }
