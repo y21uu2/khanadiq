@@ -948,9 +948,24 @@ const SHOT_SPECS = {
   hellfire:{ filter: 'lowpass',  freq: 450,  q: 0.5, vol: 0.65, dur: 0.45, oscFrom: 105, oscTo: 32 }
 };
 
+/* نغمات الانفجارات: ٩ أنواع — كلها قرارنا (مفيش أرقام صوت في المرجع) */
+const BOOM_SPECS = {
+  grenade:  { freq: 900,  vol: 0.50, dur: 0.55, oscFrom: 130, oscTo: 40, crack: 0.0 },
+  mortar:   { freq: 500,  vol: 0.70, dur: 0.80, oscFrom: 100, oscTo: 30, crack: 0.0 },
+  arty:     { freq: 300,  vol: 0.95, dur: 1.40, oscFrom: 90,  oscTo: 25, crack: 0.0 },
+  rocket:   { freq: 600,  vol: 0.65, dur: 0.70, oscFrom: 120, oscTo: 35, crack: 0.0 },
+  airstrike:{ freq: 240,  vol: 1.00, dur: 1.80, oscFrom: 80,  oscTo: 22, crack: 0.0 },
+  a10:      { freq: 700,  vol: 0.80, dur: 0.60, oscFrom: 140, oscTo: 45, crack: 0.0 },
+  guided:   { freq: 200,  vol: 1.00, dur: 2.00, oscFrom: 70,  oscTo: 20, crack: 0.0 },
+  napalm:   { freq: 1200, vol: 0.80, dur: 1.60, oscFrom: 160, oscTo: 50, crack: 0.35 },
+  mine:     { freq: 450,  vol: 0.85, dur: 0.90, oscFrom: 110, oscTo: 30, crack: 0.0 }
+};
+/* مفتاح الدعم الناري → نوع صوت الانفجار */
+const BOOM_OF_FIRE = { mortar: 'mortar', arty: 'arty', rocket: 'rocket', airstrike: 'airstrike', a10: 'a10', a10gun: 'a10', guided: 'guided', napalm: 'napalm', mines: 'mine' };
+
 /* ---------- محرك صوت مركّب بالكود: مفيش أي ملف صوتي ---------- */
 const SFX = {
-  ctx: null, master: null, buf: null, last: {}, on: true, count: 0, budget: 0, budgetT: 0,
+  ctx: null, master: null, buf: null, last: {}, on: true, count: 0, budget: 0, budgetT: 0, booms: null, activeBoom: 0,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1004,6 +1019,27 @@ const SFX = {
       }
       this.buffers[kind] = buf;
     }
+    // نفس الطريقة للانفجارات: بافر واحد لكل نوع، ومفيش بناء وقت الانفجار
+    this.booms = {};
+    for (const kind of Object.keys(BOOM_SPECS)) {
+      const SP = BOOM_SPECS[kind];
+      const n = Math.floor(this.ctx.sampleRate * SP.dur);
+      const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      let lp = 0, lp2 = 0;
+      const k1 = Math.min(0.95, 2 * Math.PI * SP.freq / this.ctx.sampleRate);
+      for (let i = 0; i < n; i++) {
+        const t = i / this.ctx.sampleRate;
+        const env = Math.exp(-t / (SP.dur * 0.42));
+        const noise = Math.random() * 2 - 1;
+        lp += k1 * (noise - lp);
+        lp2 += k1 * (lp - lp2);
+        const sub = Math.sin(2 * Math.PI * (SP.oscFrom - (SP.oscFrom - SP.oscTo) * Math.min(1, t / 0.35)) * t) * Math.exp(-t / 0.22);
+        const crack = (Math.random() < 0.004 ? (Math.random() * 2 - 1) : 0) * SP.crack;
+        d[i] = (lp2 * 2.2 + sub * 0.9 + crack) * env * SP.vol * 0.9;
+      }
+      this.booms[kind] = buf;
+    }
     } catch (e) { this.prerenderErr = String(e).slice(0, 160); }
     return this.buffers;
   },
@@ -1056,9 +1092,28 @@ const SFX = {
     o.connect(og); og.connect(this.master);
     o.start(t); o.stop(t + 0.17);
   },
-  boom(size) {
-    if (!this.gate('boom', 55)) return;
-    const c = this.ctx, t = c.currentTime, s = Math.min(2.2, 0.6 + (size || 2) * 0.35);
+  boom(kind) {
+    // سقف الانفجارات المتزامنة: ٤ — الزيادة بتتسقط وتتحسب
+    const MAX_BOOMS = 4;
+    this.counts = this.counts || {};
+    if (!this.ctx || !this.on) return;
+    if (!kind || typeof kind === 'number') kind = kind >= 4 ? 'guided' : kind >= 2.5 ? 'arty' : 'grenade';
+    if (!BOOM_SPECS[kind]) kind = 'arty';
+    if ((this.activeBoom || 0) >= MAX_BOOMS) { this.dropped = (this.dropped || 0) + 1; this.counts.boomDropped = (this.counts.boomDropped || 0) + 1; return; }
+    if (!this.gate('boom', 55)) { this.dropped = (this.dropped || 0) + 1; this.counts.boomDropped = (this.counts.boomDropped || 0) + 1; return; }
+    this.counts['boom_' + kind] = (this.counts['boom_' + kind] || 0) + 1;
+    const buf = this.booms && this.booms[kind];
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      src.connect(this.master);
+      this.activeBoom = (this.activeBoom || 0) + 1;
+      src.onended = () => { this.activeBoom = Math.max(0, (this.activeBoom || 1) - 1); };
+      src.start();
+      return;
+    }
+    const c = this.ctx, t = c.currentTime, s = Math.min(2.2, 0.6 + 2 * 0.35);
     const src = c.createBufferSource(); src.buffer = this.noiseBuf();
     src.playbackRate.value = 0.75;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass';
@@ -2179,7 +2234,7 @@ function killUnit(u, from) {
   }
   if (u.vehicle) {
     W.decor.push({ t: 'wreck', x: Math.floor(u.x), y: Math.floor(u.y) });
-    explode(u.x, u.y, 2.6, 40);
+    explode(u.x, u.y, 2.6, 40, 'arty');
     const crew = (u.vehicle ? vehSpec(u.type, u.fac) : null)?.crew || UTYPES[u.type].crew || 2;
     for (let i = 0; i < crew; i++) {
       const b = spawnUnit(u.side, u.fac, 'rifle', u.x + rnd(-0.8, 0.8), u.y + rnd(-0.8, 0.8));
@@ -2992,7 +3047,7 @@ function updateDrones(dt) {
         toast('شبكة التمويه صدّت الدرون');
         continue;
       }
-      explode(d.tx, d.ty, 2.6, 95);
+      explode(d.tx, d.ty, 2.6, 95, 'guided');
       G.drones.splice(i, 1);
       if (d.side === 0) toast('الدرون ضرب');
       continue;
@@ -3223,8 +3278,8 @@ function updateSupply(s) {
   }
 }
 
-function explode(x, y, r, dmg) {
-  SFX.boom(r);
+function explode(x, y, r, dmg, kind) {
+  SFX.boom(kind || (r >= 4 ? 'guided' : r >= 2.5 ? 'arty' : 'grenade'));
   // اهتزاز الكاميرا: أقوى كل ما الانفجار قريب من مركز الكاميرا
   if (R && R.camera) {
     const dcam = Math.hypot(x - (G.cam.x / (TW / 2) * 0.5 + G.cam.y / (TH / 2) * 0.5), y - (G.cam.y / (TH / 2) * 0.5 - G.cam.x / (TW / 2) * 0.5));
@@ -3312,7 +3367,7 @@ function updateParts(dt) {
       p.p += dt / p.dur;
       if (p.p >= 1) {
         if (p.t === 'grenade') {
-          explode(p.tx, p.ty, 2.4, 62);
+          explode(p.tx, p.ty, 2.4, 62, 'grenade');
           // العدو ممكن يرجّع القنبلة
           if (Math.random() < 0.12) {
             const near = G.units.find(u => !u.dead && u.down <= 0 && u.side !== p.owner.side && dist(u.x, u.y, p.tx, p.ty) < 1.6 && u.cover >= 2);
@@ -3329,7 +3384,7 @@ function updateParts(dt) {
     } else if (p.t === 'shell') {
       p.life -= dt;
       if (p.life <= 0) {
-        explode(p.x, p.y, p.radius || 1.8, p.dmg || 50);
+        explode(p.x, p.y, p.radius || 1.8, p.dmg || 50, p.k || 'mortar');
         dust(p.x, p.y);
         G.parts.splice(i, 1);
       }
@@ -3346,7 +3401,7 @@ function updateParts(dt) {
     const r = G.rounds[i];
     r.t -= dt;
     if (r.t <= 0) {
-      if (r.splash) explode(r.tgt.x, r.tgt.y, r.splash, r.splashDmg);
+      if (r.splash) explode(r.tgt.x, r.tgt.y, r.splash, r.splashDmg, 'rocket');
       if (r.tgt && !r.tgt.dead) damageUnit(r.tgt, r.dmg, r.owner, 'bullet');
       G.rounds.splice(i, 1);
     }
@@ -3362,7 +3417,7 @@ function updateParts(dt) {
   for (let i = G.mines.length - 1; i >= 0; i--) {
     const mn = G.mines[i];
     const hit = G.units.find(u => !u.dead && u.side !== mn.side && dist(u.x, u.y, mn.x, mn.y) < 0.9);
-    if (hit) { explode(mn.x, mn.y, mn.r, mn.dmg); G.mines.splice(i, 1); }
+    if (hit) { explode(mn.x, mn.y, mn.r, mn.dmg, 'mine'); G.mines.splice(i, 1); }
   }
   for (let i = SMOKE.length - 1; i >= 0; i--) { SMOKE[i].t -= dt; if (SMOKE[i].t <= 0) SMOKE.splice(i, 1); }
   for (let i = G.bullets.length - 1; i >= 0; i--) { const b = G.bullets[i]; b.life -= dt; if (b.life <= 0) G.bullets.splice(i, 1); }
@@ -7168,7 +7223,7 @@ function updateMissions(dt) {
     if (f.mine) {
       G.mines.push({ x: px, y: py, r: f.radius, dmg: f.dmg, side: m.side });
     } else {
-      G.parts.push({ t: 'shell', x: px, y: py, life: f.fall, max: f.fall, radius: f.radius, dmg: f.dmg });
+      G.parts.push({ t: 'shell', x: px, y: py, life: f.fall, max: f.fall, radius: f.radius, dmg: f.dmg, k: BOOM_OF_FIRE[f.key] || 'arty' });
       SFX.whistle(f.fall);
     }
     m.i++;
