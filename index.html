@@ -2863,20 +2863,20 @@ const DIFF = [
 ];
 
 const MODE = {
-  id: 'skirmish', t: 0, tickets: [150, 150], wave: 0, waveT: 0, nextWave: 20,
+  id: 'skirmish', t: 0, tickets: [150, 150], wave: 0,
   reinf: 0, reinfT: 0, capT: [0, 0], over: false, result: '', reason: '',
   caches: 0, planted: 0, sector: 0, msg: '', msgT: 0
 };
 
 function initMode(id) {
-  MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.waveT = 0; MODE.nextWave = 22;
+  MODE.id = id; MODE.t = 0; MODE.wave = 0;
   MODE.reinf = 0; MODE.reinfT = 12; MODE.over = false; MODE.result = ''; MODE.reason = '';
   MODE.tickets = [150, 150];
   MODE.caches = W.cache.length;
   MODE.planted = 0;
   MODE.sector = 0;
   G.tickets = [300, 300];
-  if (id === 'defend') { MODE.nextWave = 18; MODE.wave = 0; MODE.callAt = null; MODE.waveStart = 0; MODE.waveSpawned = 0; }
+  if (id === 'defend') { MODE.wave = 0; MODE.callAt = null; MODE.waveStart = 0; MODE.waveSpawned = 0; }
   if (id === 'snd') { MODE.caches = W.cache.length; }
   if (id === 'squads') { MODE.tickets = [0, 0]; }
 }
@@ -2912,7 +2912,8 @@ function modeHUD() {
     case 'snd':
       return { t: 'ابحث ودمّر', v: `المخازن المتبقية ${ar(W.cache.filter(c => !c.dead).length)} من ${ar(W.cache.length)}`, s: 'وصّل مهندس للمخزن وحط الشحنة' };
     case 'defend':
-      return { t: 'الدفاع', v: `الموجة ${ar(MODE.wave)} من ٣`, s: `الموجة الجاية بعد ${ar(Math.max(0, Math.ceil(MODE.nextWave - MODE.t)))} ثانية` };
+      const waveTarget = MODE.callAt != null ? MODE.callAt : (MODE.wave === 0 ? 300 : MODE.waveStart + (120 + (MODE.wave - 1) * 20));
+      return { t: 'الدفاع', v: `الموجة ${ar(MODE.wave)} من ٣`, s: `الموجة الجاية بعد ${ar(Math.max(0, Math.ceil(waveTarget - MODE.t)))} ثانية` };
   }
   return { t: 'المهمة', v: '—', s: '' };
 }
