@@ -530,7 +530,8 @@ const WEAPONS = {
   mg:   { name: 'رشاش متعدد', range: 19, dmg: 16.8, rpm: 800, burst: 8, spread: 0.075, mags: 2, mag: 100, reload: 6.2, sup: 2.2, tracer: '#ffc257' },
   smg:  { name: 'مسدس رشاش', range: 13, dmg: 13, rpm: 469, burst: 3, spread: 0.07, mags: 3, mag: 30, reload: 2.2, sup: 0.7, tracer: '#ffd27a' },
   enggun:{ name: 'بندقية المهندس', range: 14, dmg: 13, rpm: 480, burst: 3, spread: 0.06, mags: 3, mag: 30, reload: 2.3, sup: 0.8, tracer: '#ffd27a' },
-  rpg:  { name: 'آر بي جي', range: 17, dmg: 170, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
+  // ضرر الصاروخ = صحة 2A7V (360) ÷ 4 صواريخ أمامية ÷ معامل الدرع الأمامي (1 عندنا) = 90
+  rpg:  { name: 'آر بي جي', range: 17, dmg: 90, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
   chin:  { name: 'مدفع 30مم', range: 29.8, dmg: 58.8, vsVehicle: 22, rpm: 625, burst: 10, cycle: 2.16, spread: 0.05, mags: 1, mag: 10, sup: 1.4, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.21 },
