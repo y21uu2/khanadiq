@@ -4311,7 +4311,7 @@ function updateMode(dt) {
   if (MODE.over) return;
 
   if (MODE.id === 'tutorial') { tutTick(); return; }
-  if (MODE.id === 'skirmish') {
+  if (MODE.id === 'skirmish' || MODE.id === 'infantry') {   // مشاة = نفس قواعد السكرميش (من غير مدفعية/طيران)
     updateZones(dt);
     const mine = W.zones.filter(z => z.owner === 0).length;
     const theirs = W.zones.filter(z => z.owner === 1).length;
