@@ -774,6 +774,11 @@ const UTYPES = {
     role: 'مروحية صواريخ', only: [1], cost: 1552,
     // المرجع: KA-52 شرق 1552 إمداد · 345 صحة · طاقم 2 · 24 م/ث · «Rocket helicopter»
   },
+  digger: {
+    key: 'digger', name: 'حفار', short: 'حفار', icon: '🚜',
+    hp: 195, speed: 1.029, sight: 16, w: 'none', vehicle: true, crew: 1, tickets: 2, cost: 320, role: 'مركبة بناء',
+    // المرجع: Digger 320 إمداد · 195 صحة · طاقم 1 · 4.32 م/ث (=1.029 خ/ث) · بناء · من المصنع أو نقطة التمركز
+  },
   ammotruck: {
     key: 'ammotruck', name: 'شاحنة ذخيرة', short: 'ذخيرة', icon: '🚚',
     hp: 198, speed: 1.6, sight: 18, w: 'none', vehicle: true, crew: 0, tickets: 2, cost: 308, role: 'شاحنة ذخيرة',
@@ -3352,7 +3357,7 @@ function updateBuildings(dt) {
     if (b.done) continue;
     const builders = G.units.filter(u => u.side === 0 && !u.dead && u.buildSite === b && dist(u.x, u.y, b.x, b.y) < 3);
     if (builders.length) {
-      b.prog += dt * (builders.some(u => u.type === 'eng') ? 0.14 : 0.07) * builders.length;
+      b.prog += dt * (builders.some(u => u.type === 'eng' || u.type === 'digger') ? 0.14 : 0.07) * builders.length;
       if (Math.random() < dt * 2) dust(b.x, b.y);
       if (b.prog >= 1) {
         b.prog = 1; b.done = true;
@@ -3587,6 +3592,19 @@ function buyAmmoTruck() {
   toast('شاحنة ذخيرة اتشترت — بقى عندك ' + ar(G.ammoOwned) + ' من ' + ar(AMMO_CAP));
   if (typeof SFX !== 'undefined' && SFX.field) SFX.field('build');
   return true;
+}
+function updateDiggers(dt) {
+  for (const u of G.units) {
+    if (u.dead || u.type !== 'digger' || u.side !== 0) continue;
+    if (u.buildSite && !u.buildSite.done && !u.buildSite.rubble) {
+      const d = dist(u.x, u.y, u.buildSite.x, u.buildSite.y);
+      if (d > 2.6 && !u.path) { const p = pathFor(u, u.buildSite.x, u.buildSite.y); if (p) { u.path = p; u.pi = 0; } }
+      continue;
+    }
+    u.buildSite = null;
+    const site = W.buildings.find(b => !b.done && !b.rubble && b.side === 0 && dist(u.x, u.y, b.x, b.y) < 30);
+    if (site) u.buildSite = site;
+  }
 }
 function updateAmmoTrucks(dt) {
   for (const t of G.units) {
@@ -8217,7 +8235,7 @@ function loop(t) {
     updateOutposts(s);
     G.supRate = 0.9 + W.zones.filter(z => z.owner === 0).length * 0.5;
     G.supply = Math.min(16000, G.supply + s * G.supRate);
-    updateSupply(s); updateAmmoTrucks(s); updateVisibility(s); updateSky(s);
+    updateSupply(s); updateAmmoTrucks(s); updateDiggers(s); updateVisibility(s); updateSky(s);
     digUpdate(s);
     G.droneCD = Math.max(0, G.droneCD - s);
     G.enemyDroneT -= s;
@@ -8489,7 +8507,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateAmmoTrucks(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) { SFX.updateEngines(dt); SFX.updateAmbience(); } updateProduction(dt);
+        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateAmmoTrucks(dt); updateDiggers(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) { SFX.updateEngines(dt); SFX.updateAmbience(); } updateProduction(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
