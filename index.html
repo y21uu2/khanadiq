@@ -232,10 +232,10 @@
   #touchHelp{display:none;font-size:10.5px;color:#9d9070;line-height:1.6;margin:4px 0 8px}
   #keysBtn{display:none;width:fit-content;font-size:11px;padding:3px 10px;border-radius:7px;
     border:1px solid rgba(214,182,120,.3);background:rgba(30,36,24,.9);color:#c9bb95;margin:4px auto 8px}
-  #qRow,#ruleRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
-  #qRow .qbtn,#ruleRow .rbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
+  #qRow,#ruleRow,#tickRow{display:flex;align-items:center;gap:4px;justify-content:center;margin:0 0 10px;font-size:10px;color:#9d9070}
+  #qRow .qbtn,#ruleRow .rbtn,#tickRow .tbtn{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid rgba(214,182,120,.28);
     background:rgba(30,36,24,.9);color:#c9bb95}
-  #qRow .qbtn.on,#ruleRow .rbtn.on{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border-color:transparent;font-weight:700}
+  #qRow .qbtn.on,#ruleRow .rbtn.on,#tickRow .tbtn.on{background:linear-gradient(180deg,#e0a33c,#c07c1f);color:#1a1208;border-color:transparent;font-weight:700}
   #keysHelp{font-size:9.5px;color:#8d7c58;line-height:1.6;margin:6px 0 10px;padding:6px 8px;border:1px solid rgba(214,182,120,.18);border-radius:8px;background:rgba(0,0,0,.22)}
     background:linear-gradient(180deg,rgba(38,44,30,.98),rgba(18,22,15,.98));border:1px solid var(--line2)}
   #pause h3{margin:0 0 10px;font-size:16px}
@@ -361,6 +361,13 @@
       <button class="qbtn" data-q="0">منخفضة</button>
       <button class="qbtn" data-q="1">متوسطة</button>
       <button class="qbtn" data-q="2">عالية</button>
+    </div>
+    <div id="tickRow" class="hidden"><span>تذاكر</span>
+      <button class="tbtn" data-t="150">١٥٠</button>
+      <button class="tbtn" data-t="200">٢٠٠</button>
+      <button class="tbtn" data-t="400">٤٠٠</button>
+      <button class="tbtn" data-t="600">٦٠٠</button>
+      <button class="tbtn" data-t="800">٨٠٠</button>
     </div>
     <div id="ruleRow" class="hidden"><span>القاعدة</span>
       <button class="rbtn" data-r="conquest">سيطرة</button>
@@ -2874,8 +2881,9 @@ const MODE = {
 
 function initMode(id) {
   MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.capTest = 0; MODE.rule = 'conquest'; MODE.hadBase = [false, false];
+  MODE.startTickets = MODE.startTickets || 150;
   MODE.reinf = 0; MODE.reinfT = 12; MODE.over = false; MODE.result = ''; MODE.reason = '';
-  MODE.tickets = [150, 150];
+  MODE.tickets = [MODE.startTickets, MODE.startTickets];
   MODE.caches = W.cache.length;
   MODE.planted = 0;
   MODE.sector = 0;
@@ -2952,7 +2960,7 @@ function updateMode(dt) {
         else { MODE.rfFail[sd]++; break; }
       }
     }
-    const bleedRate = (150 / 1800) / flagN;
+    const bleedRate = (MODE.startTickets / 1800) / flagN;
     if (MODE.rule === 'conquest') {
       if (mine > theirs) MODE.tickets[1] -= dt * bleedRate * (mine - theirs);
       if (theirs > mine) MODE.tickets[0] -= dt * bleedRate * (theirs - mine);
@@ -6088,8 +6096,8 @@ function updateHUD(dt) {
   const lowS = G.supply < 200;
   // شيب التذاكر في وضع السيطرة بس: البحث والتدمير إقصاء ومفيهوش تذاكر في الأصل
   const tkChip = MODE.id === 'skirmish'
-    ? `<span class="sl${tk2[0] < 37.5 ? ' low blink' : ''}"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>` +
-      `${tk2[0] < 37.5 ? '<span class="sl low blink"><i>تذاكرنا قليلة</i></span>' : ''}`
+    ? `<span class="sl${tk2[0] < (MODE.startTickets || 150) * 0.25 ? ' low blink' : ''}"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>` +
+      `${tk2[0] < (MODE.startTickets || 150) * 0.25 ? '<span class="sl low blink"><i>تذاكرنا قليلة</i></span>' : ''}`
     : '';
   document.getElementById('statLine').innerHTML =
     `<span class="sl${G.supply < 150 ? ' low' : ''}${lowS ? ' rate' : ''}"><i>إمداد</i><b>${num(Math.round(G.supply))}</b>` +
@@ -6146,6 +6154,8 @@ function togglePause(v) {
   document.getElementById('pause').classList.toggle('hidden', !G.paused);
   const rrEl = document.getElementById('ruleRow');
   if (rrEl) rrEl.classList.toggle('hidden', G.mode !== 'skirmish');
+  const tkEl = document.getElementById('tickRow');
+  if (tkEl) tkEl.classList.toggle('hidden', G.mode !== 'skirmish');
 }
 
 /* ---------- الأوامر ---------- */
@@ -6367,6 +6377,22 @@ function initUI() {
     if (rr) rr.classList.toggle('hidden', G.mode !== 'skirmish');
     document.querySelectorAll('#ruleRow .rbtn').forEach(b => b.classList.toggle('on', b.dataset.r === (MODE.rule || 'conquest')));
   };
+  const syncTickBtns = () => {
+    const tr = document.getElementById('tickRow');
+    if (tr) tr.classList.toggle('hidden', G.mode !== 'skirmish');
+    document.querySelectorAll('#tickRow .tbtn').forEach(b => b.classList.toggle('on', +b.dataset.t === (MODE.startTickets || 150)));
+  };
+  document.querySelectorAll('#tickRow .tbtn').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      MODE.startTickets = +b.dataset.t;
+      MODE.tickets = [MODE.startTickets, MODE.startTickets];
+      syncTickBtns();
+      toast('تذاكر البداية: ' + ar(MODE.startTickets));
+      if (window.SFX && SFX.ui) SFX.ui();
+    };
+  });
+  syncTickBtns();
   document.querySelectorAll('#ruleRow .rbtn').forEach(b => {
     b.onclick = (e) => {
       e.stopPropagation();
