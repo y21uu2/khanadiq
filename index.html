@@ -507,7 +507,7 @@ const UTYPES = {
   },
   heli: {
     key: 'heli', name: 'مروحية هجومية', short: 'مروحية', icon: '✈',
-    hp: 330, speed: 5.7, sight: 56, w: 'hellfire', vehicle: true, flying: true, crew: 2, tickets: 4
+    hp: 330, speed: 5.7, sight: 56, w: 'hellfire', ws: ['chin', 'rocket', 'hellfire'], vehicle: true, flying: true, crew: 2, tickets: 4
   },
   tank: {
     key: 'tank', name: 'دبابة', short: 'دبابة', icon: '▰',
@@ -532,9 +532,24 @@ const WEAPONS = {
   rpg:  { name: 'آر بي جي', range: 17, dmg: 170, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
+  chin:  { name: 'مدفع 30مم', range: 29.8, dmg: 58.8, vsVehicle: 22, rpm: 625, burst: 10, cycle: 2.16, spread: 0.05, mags: 1, mag: 10, sup: 1.4, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.21 },
+  rocket:{ name: 'قاذف صواريخ', range: 38.1, min: 6.2, dmg: 137.2, vsVehicle: 52, rpm: 6, burst: 6, cycle: 0.78, spread: 0.03, mags: 1, mag: 38, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 0.66 },
   hellfire: { name: 'صاروخ هيلفاير', range: 56, min: 11, dmg: 182, rpm: 25, cycle: 2.4, burst: 1, spread: 0.012, mags: 1, mag: 8, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, vsVehicle: 330, splash: 0.93 },
   dmr:  { name: 'قناصة', range: 26, dmg: 62, rpm: 70, burst: 1, spread: 0.016, mags: 5, mag: 10, sup: 0.5, tracer: '#fff0c0' }
 };
+for (const k in WEAPONS) WEAPONS[k].key = k;
+function ammoOf(u, w) { return (u.wa && u.wa[w.key] !== undefined) ? u.wa[w.key] : u.ammo; }
+function setAmmo(u, w, v) { if (u.wa && u.wa[w.key] !== undefined) u.wa[w.key] = v; else u.ammo = v; }
+// وحدة بأكتر من سلاح: تختار حسب نوع الهدف والمسافة (مركبة: هيلفاير الأول، رجالة: المدفع الأول)
+function weaponFor(u, tgt) {
+  const t = UTYPES[u.type];
+  if (!t.ws) return WEAPONS[t.w];
+  const d = tgt ? dist(u.x, u.y, tgt.x, tgt.y) : 0;
+  const inR = (k) => { const w = WEAPONS[k]; return d >= (w.min || 0) && d <= w.range; };
+  const order = (tgt && tgt.vehicle) ? ['hellfire', 'rocket', 'chin'] : ['chin', 'rocket', 'hellfire'];
+  for (const k of order) if (inR(k)) return WEAPONS[k];
+  return WEAPONS[t.w];
+}
 
 /* ---------------- الأسماء ---------------- */
 const NAMES = {
@@ -1486,6 +1501,7 @@ function makeUnit(side, fac, typeKey, x, y) {
     name: pick(NAMES[fac] || NAMES[side] || NAMES[0]),
     x, y, hp: t.hp, maxHp: t.hp,
     mag: w.mag, mags: w.mags, ammo: w.mag * w.mags,
+    wa: t.ws ? t.ws.reduce((o, k) => { o[k] = WEAPONS[k].inf ? Infinity : WEAPONS[k].mag * WEAPONS[k].mags; return o; }, {}) : null,
     speed: t.speed, sight: t.sight,
     state: 'idle', target: null, path: null, pi: 0, dest: null, orderMode: 'auto', hold: false,
     fireT: rnd(0, 0.4), aimT: 0, reloadT: 0, burst: 0, burstT: 0, burstN: 0,
@@ -1616,7 +1632,7 @@ function orderDig(u, x, y) {
 /* ---------------- ضرر ---------------- */
 function damageUnit(t, dmg, from, cause) {
   if (!t || t.dead) return;
-  if (t.vehicle && cause === 'bullet' && !(from && WEAPONS[UTYPES[from.type].w].antiArmor)) dmg *= 0.12;
+  if (t.vehicle && cause === 'bullet' && !(from && weaponFor(from, t).antiArmor)) dmg *= 0.12;
   if (t.vehicle && cause === 'blast') dmg *= 0.55;
   t.hp -= dmg;
   t.hitFlash = 0.25;
@@ -1822,7 +1838,7 @@ function updateUnits(dt) {
     // قتال
     if (u.target && !u.target.dead) {
       const d = dist(u.x, u.y, u.target.x, u.target.y);
-      const w = WEAPONS[UTYPES[u.type].w];
+      const w = weaponFor(u, u.target);
       if (d <= w.range && d >= (w.min || 0) && canSee(u, u.target)) {
         u.facing = Math.atan2(u.target.y - u.y, u.target.x - u.x);
         if (!u.path) u.state = 'engage';
@@ -1840,7 +1856,7 @@ function updateUnits(dt) {
     }
 
     // ذخيرة خلصت — يلم من القتلى
-    if (u.ammo <= 0 && !u.reloadT) {
+    if (!u.wa && u.ammo <= 0 && !u.reloadT) {
       const corpse = nearestCorpse(u);
       if (corpse) {
         if (dist(u.x, u.y, corpse.x, corpse.y) < 1.4) {
@@ -1856,7 +1872,7 @@ function updateUnits(dt) {
     // إعادة تلقيم
     if (u.reloadT > 0) {
       u.reloadT -= dt;
-      if (u.reloadT <= 0 && u.ammo > 0) { u.bubble = 'تلقيم'; u.bubbleT = 1; }
+      if (u.reloadT <= 0 && (u.ammo > 0 || u.wa)) { u.bubble = 'تلقيم'; u.bubbleT = 1; }
     }
 
     // عقل الجندي: تغطية محسوبة + نداء
@@ -2035,9 +2051,9 @@ function stepPath(u, dt, mul = 1) {
 /* ---------------- القتال ---------------- */
 function combatStats() { const s = G.stats || (G.stats = {}); if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; if (!s.byUnit) s.byUnit = {}; if (!s.byTarget) s.byTarget = {}; return s; }
 function aimAndFire(u, tgt, dt) {
-  const w = WEAPONS[UTYPES[u.type].w];
+  const w = weaponFor(u, tgt);
   if (u.reloadT > 0) return;
-  if (u.ammo <= 0) return;
+  if (!w.inf && ammoOf(u, w) <= 0) return;
   // الكبت مبيوقفش النار أبدًا: بيقلل الدقة ومعدل النار بس
   const supV = u.suppression || 0;
   const supAcc = supV >= 95 ? 0.25 : supV > 80 ? 0.30 : supV > 60 ? 0.45 : 1;
@@ -2050,13 +2066,13 @@ function aimAndFire(u, tgt, dt) {
   if (u.aimT < aimNeed) return;
   u.aimT = 0;
 
-  const burst = Math.min(w.burst, Math.ceil(u.ammo));
+  const burst = w.inf ? w.burst : Math.min(w.burst, Math.ceil(ammoOf(u, w)));
   const shots = [];
   const fac = FACTIONS[u.fac];
   G.lastShotT = G.time;
   const ST = combatStats();
   for (let i = 0; i < burst; i++) {
-    u.ammo--; if (u.ammo <= 0) break;
+    if (!w.inf) { setAmmo(u, w, ammoOf(u, w) - 1); if (ammoOf(u, w) <= 0) break; }
     ST.shots[u.side === 0 ? 0 : 1]++;
     tgt.incoming = (tgt.incoming || 0) + 1; tgt.lastHitT = G.time;
     const bu = ST.byUnit[u.id] || (ST.byUnit[u.id] = { side: u.side, shots: 0, hits: 0, dmg: 0 });
@@ -2098,7 +2114,7 @@ function aimAndFire(u, tgt, dt) {
   u.muzzle = 0.08;
   SFX.shot(u.vehicle ? 'cannon' : (w === WEAPONS.mg || w === WEAPONS.hmg ? 'mg' : 'rifle'));
   u.fireT = 60 / w.rpm * 3;
-  if (u.ammo <= 0) { u.reloadT = 2.2; if (u.side === 0) SFX.say('s_no_ammo', 7); }
+  if (!w.inf && ammoOf(u, w) <= 0) { u.reloadT = 2.2; if (u.side === 0) SFX.say('s_no_ammo', 7); }
 }
 
 /* ---------------- البناء ---------------- */
@@ -6117,7 +6133,7 @@ function updateCards(dt) {
       <div class="ico">${u.type === 'medic' ? '✚' : u.type === 'mg' ? '⁝' : u.type === 'marks' ? '◎' : u.type === 'eng' ? '⛏' : u.type === 'lead' ? '★' : '🔫'}</div>
       <div class="hpn">${u.name}</div>
       <div class="bar"><i style="width:${hp}%;background:${hp > 50 ? '#7fa64a' : hp > 25 ? '#d8a03a' : '#b8452f'}"></i></div>
-      <div class="st">${st} · ${ar(u.ammo)}</div>`;
+      <div class="st">${st} · ${(()=>{const w=weaponFor(u,u.target); return w.inf ? '∞' : ar(ammoOf(u,w));})()}</div>`;
     el.onclick = (e) => {
       e.stopPropagation();
       if (u.dead) return;
