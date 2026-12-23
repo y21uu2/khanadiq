@@ -546,7 +546,7 @@ function weaponFor(u, tgt) {
   if (!t.ws) return WEAPONS[t.w];
   const d = tgt ? dist(u.x, u.y, tgt.x, tgt.y) : 0;
   const inR = (k) => { const w = WEAPONS[k]; return d >= (w.min || 0) && d <= w.range; };
-  const order = (tgt && tgt.vehicle) ? ['hellfire', 'rocket', 'chin'] : ['chin', 'rocket', 'hellfire'];
+  const order = (tgt && tgt.vehicle) ? ['rocket', 'hellfire', 'chin'] : ['chin', 'rocket', 'hellfire'];
   for (const k of order) if (inR(k)) return WEAPONS[k];
   return WEAPONS[t.w];
 }
