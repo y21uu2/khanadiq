@@ -3073,7 +3073,13 @@ function aimAndFire(u, tgt, dt) {
   u.muzzle = 0.08;
   SFX.shot(w.key || (u.vehicle ? 'cannon' : 'ak'));
   u.fireT = 60 / w.rpm * 3;
-  if (!w.inf && ammoOf(u, w) <= 0) { u.reloadT = w.reload || 2.2; if (u.side === 0) { SFX.say('s_no_ammo', 7); SFX.field('reload'); } }
+  if (!w.inf && ammoOf(u, w) <= 0) {
+    // لو الوحدة عندها سلاح تاني بذخيرة، متقفلهاش تلقيم — تحوّل له فورًا
+    const wsList = (UTYPES[u.type] && UTYPES[u.type].ws) || [];
+    const hasAlt = wsList.some(k => k !== w.key && (WEAPONS[k].inf || ammoOf(u, WEAPONS[k]) > 0));
+    if (!hasAlt) u.reloadT = w.reload || 2.2;
+    if (u.side === 0) { SFX.say('s_no_ammo', 7); SFX.field('reload'); }
+  }
 }
 
 /* ---------------- البناء ---------------- */
