@@ -704,6 +704,16 @@ const UTYPES = {
     fac: { 0: { name: 'M2A3', cost: 842, hp: 300, crew: 3, seats: 14 },
            1: { name: 'BMP', cost: 842, hp: 300, crew: 3, seats: 16 } }
   },
+  technical: {
+    key: 'technical', name: 'تقنية مسلحة', short: 'Technical', icon: '🛻',
+    hp: 90, speed: 1.9, sight: 18, w: 'techgun', vehicle: true, crew: 2, tickets: 2, cost: 390, only: [2], role: 'عربة هجوم سريع مسلحة',
+    // المرجع: Technical 390 إمداد · 90 صحة · طاقم 2 · 7.98 م/ث (=1.9 خ/ث) · رشاش 78 م (=18.6 خانة)
+  },
+  quad: {
+    key: 'quad', name: 'عربة 4x4', short: '4x4', icon: '🚙',
+    hp: 72, speed: 2.286, sight: 16, w: 'none', vehicle: true, crew: 1, tickets: 1, cost: 300, only: [2], role: 'عربة هجوم سريع',
+    // المرجع: 4x4 300 إمداد · 72 صحة · طاقم 1 · 9.6 م/ث (=2.286 خ/ث) · بلا سلاح
+  },
   grad: {
     key: 'grad', name: 'راجمة غراد', short: 'Grad', icon: '🚀',
     hp: 102, speed: 1.343, sight: 20, w: 'grad', vehicle: true, crew: 3, tickets: 3, cost: 671, only: [1], role: 'مدفعية صاروخية',
@@ -786,6 +796,7 @@ const WEAPONS = {
   // ضرر الصاروخ = صحة 2A7V (360) ÷ 4 صواريخ أمامية ÷ معامل الدرع الأمامي (1 عندنا) = 90
   rpg:  { name: 'آر بي جي', range: 17, dmg: 90, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
+  techgun: { name: 'رشاش تقيل (تقنية)', range: 18.6, sight: 18.6, min: 1, dmg: 40, vsVehicle: 12, rpm: 500, burst: 8, cycle: 0.96, spread: 0.05, mags: 6, mag: 100, reload: 5, sup: 1.6, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.2 },
   grad: { name: 'صواريخ غراد', range: 81, sight: 81, min: 10.7, dmg: 110, vsVehicle: 40, rpm: 30, burst: 16, cycle: 0.4, spread: 0.05, mags: 1, mag: 16, reload: 45, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.1 },
   katyusha: { name: 'صواريخ كاتيوشا', range: 81, sight: 81, min: 10.7, dmg: 100, vsVehicle: 35, rpm: 30, burst: 8, cycle: 0.4, spread: 0.06, mags: 1, mag: 8, reload: 40, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.0 },
   tos:  { name: 'حارق حراري', range: 40, sight: 40, min: 6, dmg: 260, vsVehicle: 60, rpm: 8, burst: 1, cycle: 7.5, spread: 0.03, mags: 1, mag: 24, reload: 30, sup: 4, tracer: '#ff8a3a', antiArmor: true, splash: 4 },
