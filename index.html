@@ -2044,7 +2044,9 @@ function aimAndFire(u, tgt, dt) {
   const supRate = supV >= 95 ? 0.35 : supV > 80 ? 0.40 : supV > 60 ? 0.55 : 1;
   const d = dist(u.x, u.y, tgt.x, tgt.y);
   u.aimT += dt;
-  const aimNeed = (Math.max(0.55, w.cycle || 0) + (u.suppression > 40 ? 0.5 : 0)) / supRate;
+  // معدل النار من الجدول: الدفعة كاملة بتاخد burst*60/rpm ثانية (أو دورة صريحة للسلاح)
+  const cyc = w.cycle || (w.burst * 60 / w.rpm);
+  const aimNeed = (cyc + (u.suppression > 40 ? 0.5 : 0)) / supRate;
   if (u.aimT < aimNeed) return;
   u.aimT = 0;
 
