@@ -2936,6 +2936,18 @@ function updateMode(dt) {
     const theirs = W.zones.filter(z => z.owner === 1).length;
     // نزيف الأصل: 150 تذكرة تخلص في 30 دقيقة (1800 ث) لو ماسك كل الأعلام
     const flagN = Math.max(1, W.zones.length);
+    // الأصل: كل علم +٣ رجالة في الدقيقة تحت سقف التعبئة (صفر أعلام = مفيش تعبئة)
+    MODE.refill = MODE.refill || [0, 0];
+    for (const sd of [0, 1]) {
+      const held = W.zones.filter(z => z.owner === sd).length;
+      if (!held) { MODE.refill[sd] = 0; continue; }
+      MODE.refill[sd] += dt * (3 / 60) * held;
+      let guard = 0;
+      while (MODE.refill[sd] >= 1 && guard++ < 20) {
+        if (reinforce(sd, 1) > 0) MODE.refill[sd] -= 1;
+        else { MODE.refill[sd] = 0; break; }
+      }
+    }
     const bleedRate = (150 / 1800) / flagN;
     if (MODE.rule === 'conquest') {
       if (mine > theirs) MODE.tickets[1] -= dt * bleedRate * (mine - theirs);
@@ -3050,7 +3062,7 @@ function updateMode(dt) {
   }
 
   // تعزيزات (مش في وضع الفرق)
-  if (MODE.id !== 'squads' && MODE.id !== 'defend') {
+  if (MODE.id !== 'squads' && MODE.id !== 'defend' && MODE.id !== 'skirmish') {
     MODE.reinfT -= dt;
     if (MODE.reinfT <= 0) {
       MODE.reinfT = DIFF[G.diff].reinforce;
@@ -3107,22 +3119,22 @@ function reinforceCost(side, n, comp) {
   return { base: base, disc: disc, cost: Math.round(base * (1 - disc / 100)) };
 }
 
-function reinforce(side) {
+function reinforce(side, only) {
   const cap = armyCap(side);
   const alive = G.units.filter(u => u.side === side && !u.dead && !u.captured).length;
   if (alive >= cap) {
-    if (side === 0) hint('الجيش كامل — ' + ar(alive) + '/' + ar(cap), 2000);
-    return;
+    if (side === 0 && !only) hint('الجيش كامل — ' + ar(alive) + '/' + ar(cap), 2000);
+    return 0;
   }
   const s = W.spawn[side];
   const comp = side === 0
     ? ['rifle', 'rifle', 'mg', 'medic', 'eng', 'at']
     : ['rifle', 'rifle', 'rifle', 'mg', 'medic', 'eng', 'at'];
-  const n = Math.min(3, cap - alive);
+  const n = Math.min(only || 3, cap - alive);
   if (side === 0) {
-    if ((G.manpower || 0) < n) { hint('الجنود مش كفاية — محتاج ' + ar(n) + ' والموجود ' + ar(Math.floor(G.manpower || 0)), 2200); return; }
+    if ((G.manpower || 0) < n) { hint('الجنود مش كفاية — محتاج ' + ar(n) + ' والموجود ' + ar(Math.floor(G.manpower || 0)), 2200); return 0; }
     const rc = reinforceCost(0, n, comp);
-    if (G.supply < rc.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(rc.cost) + ' والموجود ' + ar(Math.round(G.supply)), 2200); return; }
+    if (G.supply < rc.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(rc.cost) + ' والموجود ' + ar(Math.round(G.supply)), 2200); return 0; }
     G.supply -= rc.cost; G.stats.spent += rc.cost;
     G.manpower -= n; G.stats.reinf = (G.stats.reinf || 0) + 1; G.stats.manSpent = (G.stats.manSpent || 0) + n;
   }
@@ -3154,11 +3166,12 @@ function reinforce(side) {
   const squad = spawnSquad(side, fac, sx + rnd(-1, 1), sy + rnd(-2, 2), n, comp);
   if (side === 0) {
     G.playerUnits.push(...squad);
-    toast('تعزيزات وصلت: ' + ar(n));
+    if (!only) toast('تعزيزات وصلت: ' + ar(n));
   } else {
     if (AI.squads.length) AI.squads[AI.squads.length - 1].units.push(...squad);
     else AI.init();
   }
+  return squad.length;
 }
 
 /* ---------- أرقام وضع الدفاع من defilade.wikitactics.com/defend ---------- */
