@@ -962,10 +962,10 @@ const BOOM_SPECS = {
 };
 /* أصوات المحركات: ٤ أنواع، لوب ثانية واحدة — كلها قرارنا (مفيش أرقام صوت في المرجع) */
 const ENGINE_SPECS = {
-  truck: { freq: 220, vol: 0.30, dur: 1.0, oscFrom: 60,  oscTo: 60,  am: 0 },
   tank:  { freq: 140, vol: 0.45, dur: 1.0, oscFrom: 45,  oscTo: 45,  am: 0 },
   heli:  { freq: 320, vol: 0.35, dur: 1.0, oscFrom: 90,  oscTo: 90,  am: 11 },
-  drone: { freq: 900, vol: 0.18, dur: 1.0, oscFrom: 160, oscTo: 160, am: 0 }
+  drone: { freq: 900, vol: 0.18, dur: 1.0, oscFrom: 160, oscTo: 160, am: 0 },
+  jet:   { freq: 700, vol: 0.40, dur: 1.0, oscFrom: 120, oscTo: 120, am: 0 }
 };
 /* مفتاح الدعم الناري → نوع صوت الانفجار */
 const BOOM_OF_FIRE = { mortar: 'mortar', arty: 'arty', rocket: 'rocket', airstrike: 'airstrike', a10: 'a10', a10gun: 'a10', guided: 'guided', napalm: 'napalm', mines: 'mine' };
@@ -1124,8 +1124,7 @@ const SFX = {
   kindOfUnit(u) {
     const t = String(u.type || '');
     if (t.indexOf('heli') >= 0) return 'heli';
-    if (t.indexOf('drone') >= 0) return 'drone';
-    if (u.vehicle) { if (t.indexOf('truck') >= 0 || t.indexOf('lorry') >= 0 || t.indexOf('sup') >= 0) return 'truck'; return 'tank'; }
+    if (u.vehicle) return 'tank';
     return null;
   },
   stopEngines() {
@@ -1151,10 +1150,25 @@ const SFX = {
       if (d > HEAR) continue;
       near.push({ u, kind, d });
     }
+    // درونات الضربة (G.drones) — مش وحدات
+    for (const dr of (G.drones || [])) {
+      const d = Math.hypot(dr.x - cx, dr.y - cy);
+      if (d > HEAR) continue;
+      near.push({ u: dr, kind: 'drone', d });
+    }
+    // طيران الضربات الجوية (part t === 'jet')
+    for (const pt of (G.parts || [])) {
+      if (pt.t !== 'jet') continue;
+      const d = Math.hypot(pt.x - cx, pt.y - cy);
+      if (d > HEAR) continue;
+      near.push({ u: pt, kind: 'jet', d });
+    }
     near.sort((a, b) => a.d - b.d);
     const keep = new Set();
     for (let i = 0; i < near.length && i < MAX_ENGINES; i++) {
-      const it = near[i], id = it.u.id;
+      const it = near[i];
+      let id = it.u.id;
+      if (id == null) { if (it.u.__eid == null) it.u.__eid = (this.__eidn = (this.__eidn || 0) + 1); id = 'o' + it.u.__eid; }
       keep.add(String(id));
       let e = this.eng[id];
       if (!e || e.kind !== it.kind) {
