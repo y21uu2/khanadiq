@@ -2876,7 +2876,7 @@ function initMode(id) {
   MODE.planted = 0;
   MODE.sector = 0;
   G.tickets = [300, 300];
-  if (id === 'defend') { MODE.nextWave = 18; MODE.wave = 0; }
+  if (id === 'defend') { MODE.nextWave = 18; MODE.wave = 0; MODE.callAt = null; MODE.waveStart = 0; MODE.waveSpawned = 0; }
   if (id === 'snd') { MODE.caches = W.cache.length; }
   if (id === 'squads') { MODE.tickets = [0, 0]; }
 }
@@ -2995,18 +2995,31 @@ function updateMode(dt) {
   }
 
   if (MODE.id === 'defend') {
-    if (MODE.t > MODE.nextWave && MODE.wave < 3) {
-      MODE.wave++;
-      MODE.nextWave = MODE.t + 45;
-      const lane = waveLane(MODE.wave);
-      spawnWave(MODE.wave, lane.x, lane.y);
-      G.waveArrows.push({ x: lane.x, y: lane.y, tx: lane.tx, ty: lane.ty, life: 16, max: 16 });
+    // الأصل: تحضير ٥ دقايق، الموجة الجاية لما ٧٠٪ من اللي فاتت يخرج من القتال أو بعد مؤقت ٢ دقيقة (+٢٠ ث كل موجة)، وإنذار ٣٠ ث قبلها
+    const foesAlive = G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered).length;
+    if (MODE.wave < 3) {
+      if (MODE.callAt === null || MODE.callAt === undefined) {
+        const timerDue = MODE.wave === 0 ? MODE.t >= 300 : MODE.t >= MODE.waveStart + (120 + (MODE.wave - 1) * 20);
+        const pctOut = MODE.waveSpawned ? (1 - foesAlive / MODE.waveSpawned) >= 0.7 : false;
+        if (timerDue || (MODE.wave > 0 && pctOut)) {
+          MODE.callAt = MODE.t + 30;
+          toast('الموجة الجاية بعد ٣٠ ثانية');
+        }
+      } else if (MODE.t >= MODE.callAt) {
+        MODE.wave++;
+        MODE.callAt = null;
+        MODE.waveStart = MODE.t;
+        const lane = waveLane(MODE.wave);
+        spawnWave(MODE.wave, lane.x, lane.y);
+        MODE.waveSpawned = G.units.filter(u => u.side === 1 && !u.dead).length;
+        G.waveArrows.push({ x: lane.x, y: lane.y, tx: lane.tx, ty: lane.ty, life: 16, max: 16 });
+      }
     }
     for (let i = G.waveArrows.length - 1; i >= 0; i--) {
       G.waveArrows[i].life -= dt;
       if (G.waveArrows[i].life <= 0) G.waveArrows.splice(i, 1);
     }
-    if (MODE.wave >= 3 && MODE.t > MODE.nextWave) {
+    if (MODE.wave >= 3 && foesAlive === 0) {
       endGame(true, 'صمدت قدام الموجات التلاتة');
     }
     // لو كل رجالة اللاعب ماتت
