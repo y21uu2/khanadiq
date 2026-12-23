@@ -505,6 +505,14 @@ const UTYPES = {
     hp: 95, speed: 2.3, sight: 20, w: 'rpg',
     role: 'at'
   },
+  flak: {
+    key: 'flak', name: 'فلابانزر', short: 'AA', icon: '⌖',
+    hp: 240, speed: 5.28, sight: 54.8, w: 'flak35', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 400
+  },
+  kub: {
+    key: 'kub', name: 'كوب', short: 'كوب', icon: '⌖',
+    hp: 240, speed: 5.28, sight: 61.9, w: 'sam3m9', vehicle: true, crew: 3, tickets: 1, aa: true, cost: 285
+  },
   heli: {
     key: 'heli', name: 'مروحية هجومية', short: 'مروحية', icon: '✈',
     hp: 330, speed: 5.7, sight: 56, w: 'hellfire', ws: ['chin', 'rocket', 'hellfire'], vehicle: true, flying: true, crew: 2, tickets: 4
@@ -536,6 +544,8 @@ const WEAPONS = {
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
   chin:  { name: 'مدفع 30مم', range: 29.8, dmg: 58.8, vsVehicle: 22, rpm: 625, burst: 10, cycle: 2.16, spread: 0.05, mags: 1, mag: 10, sup: 1.4, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.21 },
   rocket:{ name: 'قاذف صواريخ', range: 38.1, min: 6.2, dmg: 137.2, vsVehicle: 52, rpm: 6, burst: 6, cycle: 0.78, spread: 0.03, mags: 1, mag: 38, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 0.66 },
+  flak35:{ name: 'مدفع 35مم مزدوج', range: 54.8, min: 2.1, dmg: 58.8, vsVehicle: 30, rpm: 550, burst: 10, cycle: 1.79, spread: 0.05, mags: 1, mag: 640, reload: 36, sup: 1.5, tracer: '#ffe08a', antiArmor: true, splash: 0.21, hpShareAir: 0.017 },
+  sam3m9:{ name: 'صاروخ 3M9', range: 61.9, min: 10.5, dmg: 330, rpm: 23, burst: 1, cycle: 2.6, spread: 0.01, mags: 1, mag: 3, reload: 30, sup: 2, tracer: '#ff9a5a', antiArmor: true, guided: true, airOnly: true, splash: 0.95 },
   hellfire: { name: 'صاروخ هيلفاير', range: 56, min: 11, dmg: 182, rpm: 25, cycle: 2.4, burst: 1, spread: 0.012, mags: 1, mag: 8, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, vsVehicle: 330, splash: 0.93 },
   dmr:  { name: 'قناصة', range: 30, dmg: 58, rpm: 38, burst: 1, spread: 0.016, mags: 4, mag: 5, reload: 3.4, sup: 0.5, tracer: '#fff0c0' }
 };
@@ -1591,6 +1601,7 @@ function findTarget(u) {
     if (o.side === u.side || o.dead || o.captured || o.down > 0 || o.surrendered) continue;
     const d = dist(u.x, u.y, o.x, o.y);
     if (d > u.sight + 4) continue;
+    if (u.aa && !o.flying) continue;   // مضاد الطيران بيضرب الطاير بس
     if (!canSee(u, o)) continue;
     // القناص بيفضّل الأهداف البعيدة، الرشاش بيفضّل القريب
     let score = d;
@@ -1841,7 +1852,7 @@ function updateUnits(dt) {
     if (u.target && !u.target.dead) {
       const d = dist(u.x, u.y, u.target.x, u.target.y);
       const w = weaponFor(u, u.target);
-      if (d <= w.range && d >= (w.min || 0) && canSee(u, u.target)) {
+      if (d <= w.range && d >= (w.min || 0) && (!w.airOnly || u.target.flying) && canSee(u, u.target)) {
         u.facing = Math.atan2(u.target.y - u.y, u.target.x - u.x);
         if (!u.path) u.state = 'engage';
         aimAndFire(u, u.target, dt);
@@ -2090,7 +2101,8 @@ function aimAndFire(u, tgt, dt) {
     if (u.limping > 0) p *= 0.8;
     if (Math.random() < p) {
       const falloff = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
-      const dmg = w.dmg * falloff * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
+      let dmg = w.dmg * falloff * (blind ? 0.6 : 1) * (1 - (FACTIONS[tgt.fac].armor - 0.86) * 0.5);
+      if (w.hpShareAir && tgt.flying) dmg = tgt.maxHp * w.hpShareAir;
       ST.hits[u.side === 0 ? 0 : 1]++;
       ST.dmg[tgt.side === 0 ? 0 : 1] += dmg;
       bu.hits++; bu.dmg += dmg;
