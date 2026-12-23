@@ -599,6 +599,8 @@ const RANK_XP = [0, 60, 160, 320, 560];
 
 /* ---------------- المودات ---------------- */
 const MODES = [
+  { id: 'tutorial', name: 'تعليمي', icon: '◎', desc: 'معركة قصيرة بتعلمك التحكم وأنت بتلعب',
+    long: 'معركة قصيرة على الخريطة: اختار، حرّك، اهجم، احفر، ابنِ، واطلب ضربة. كل خطوة بتتعلّمها وإنت بتعملها. الأصل: التعليمي بيبدأ بـ1600 إمداد.' },
   { id: 'skirmish', name: 'سكرميش', icon: '⚔', desc: 'نقاط سيطرة في النص، مين يمسك الأكتر يكسب',
     long: 'استولِ على نقاط السيطرة الثلاث في نص الخريطة. كل نقطة بتحتاج جنود واقفين فيها. اللي يمسك الأغلبية يفضّل يفضّل نقاط العدو لحد ما يستسلم.' },
   { id: 'frontlines', name: 'خطوط أمامية', icon: '▤', desc: 'الخط بيتحرك قطاع قطاع لحد قاعدة العدو',
@@ -3036,6 +3038,10 @@ function modeHUD() {
   const alive = G.units.filter(u => u.side === 0 && !u.dead).length;
   const enemy = G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered).length;
   switch (MODE.id) {
+    case 'tutorial': {
+      const st = TUT_STEPS[TUT.step];
+      return { t: 'تعليمي', v: TUT.done ? 'خلصت — العب سكرميش' : (st ? st.text : ''), s: `خطوة ${ar(Math.min(TUT.step + 1, TUT_STEPS.length))} من ${ar(TUT_STEPS.length)}` };
+    }
     case 'skirmish': {
       const mine = W.zones.filter(z => z.owner === 0).length;
       const theirs0 = W.zones.filter(z => z.owner === 1).length;
@@ -3067,10 +3073,40 @@ function modeHUD() {
 }
 
 /* ---------- تحديث الوضع ---------- */
+// تعليمي: خطوات بتتقدم بالفعل نفسه (اختيار، تحريك، هجوم، حفر، بناء، ضربة)
+const TUT_STEPS = [
+  { key: 'select', text: 'اختار رجالتك — اضغط على جندي' },
+  { key: 'move', text: 'حرّكهم — اوامر ← تحرك ← اضغط على الأرض' },
+  { key: 'attack', text: 'اهجم — اوامر ← هجوم ← اضغط على العدو' },
+  { key: 'dig', text: 'احفر خندق — اوامر ← احفر ← اضغط على الأرض' },
+  { key: 'build', text: 'ابنِ نقطة تمركز — اوامر ← بناء ← نقطة تمركز' },
+  { key: 'fire', text: 'اطلب ضربة — اوامر ← مدفعية أو هاون ← اضغط على الهدف' }
+];
+const TUT = { step: 0, saw: {}, done: false };
+function tutNote(mode) { TUT.saw[mode] = true; }
+function tutTick() {
+  if (TUT.done) return;
+  const st = TUT_STEPS[TUT.step];
+  if (!st) { TUT.done = true; return; }
+  let ok = false;
+  if (st.key === 'select') ok = G.sel.size > 0;
+  else if (st.key === 'move') ok = !!TUT.saw.move || G.units.some(u => u.side === 0 && !u.dead && u.path && u.path.length);
+  else if (st.key === 'attack') ok = !!TUT.saw.attack || (G.stats && G.stats.kills > 0);
+  else if (st.key === 'dig') ok = !!TUT.saw.dig;
+  else if (st.key === 'build') ok = (G.stats && G.stats.built > 0);
+  else if (st.key === 'fire') ok = (G.missions || []).length > 0 || !!TUT.saw.arty || !!TUT.saw.mortar || !!TUT.saw.rocket;
+  if (ok) {
+    TUT.step++;
+    if (TUT.step >= TUT_STEPS.length) { TUT.done = true; toast('خلصت التعليمي — جاهز للمعركة'); }
+    else toast('تمام — ' + TUT_STEPS[TUT.step].text);
+  }
+}
+
 function updateMode(dt) {
   MODE.t += dt;
   if (MODE.over) return;
 
+  if (MODE.id === 'tutorial') { tutTick(); return; }
   if (MODE.id === 'skirmish') {
     updateZones(dt);
     const mine = W.zones.filter(z => z.owner === 0).length;
@@ -6457,6 +6493,7 @@ function updateMissions(dt) {
 }
 
 function applyOrder(x, y) {
+  if (MODE.id === 'tutorial') tutNote(G.orderMode);
   if (G.buildType) { placeBuilding(G.buildType, x, y); G.buildType = null; return; }
   if (G.defType) { placeDefence(G.defType, x, y); G.defType = null; return; }
   if (FIRE[G.orderMode]) { callFire(G.orderMode, x, y); return; }
@@ -6701,11 +6738,12 @@ function startGame(mode, fac, diff) {
   G.lorries = []; G.lorryT = rnd(30, 45);
   G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); G.visT = 0; G.visDirty = true;
   G.dayT = 0.28; G.weather = 'clear'; G.weatherT = rnd(70, 120); G.storm = 0;
-  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = 840; G.buildType = null; G.defType = null; G.mines = []; G.mgs = []; G.outposts = [];
+  G.lens = false; G.lensData = null; G.showPaths = true; G.supply = (mode === 'tutorial' ? 1600 : 840); G.buildType = null; G.defType = null; G.mines = []; G.mgs = []; G.outposts = [];
 
   genMap(G.seed, mode);
   R.buildTerrain();
   initMode(mode);
+  if (mode === 'tutorial') { TUT.step = 0; TUT.saw = {}; TUT.done = false; }
 
   const s0 = W.spawn[0], s1 = W.spawn[1];
   const mul = DIFF[diff].enemyMul;
