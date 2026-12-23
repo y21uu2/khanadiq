@@ -961,17 +961,28 @@ function genMap(seed, modeId, mapId) {
     const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
     for (let k = 0; k < M.rivers; k++) {
       const [dx, dy] = dirs[k % 4];
+      const cells = [];
       for (let st = 5; st < Math.max(W.w, W.h); st++) {
         for (let wd = 0; wd < 2; wd++) {
           const x = cx + dx * st + (dy ? wd : 0);
           const y = cy + dy * st + (dx ? wd : 0);
           if (!inB(x, y)) continue;
-          if (W.mat[idx(x, y)] === MAT.ROAD) { if (wd === 0) W.bridges.push([x, y]); continue; }
+          cells.push([x, y]);
+          if (W.mat[idx(x, y)] === MAT.ROAD) continue;
           setTile(x, y, MAT.WATER);
         }
       }
+      // كوبري كل ١٢ خانة على طول النهر: ٤ بلاطات بالعرض — الكباري هي اللي بتعدّي
+      for (let bi = 10; bi < cells.length; bi += 12) {
+        const [bx, by] = cells[bi];
+        for (let a = -1; a <= 2; a++) {
+          const x = dx ? bx : bx + a, y = dy ? by : by + a;
+          if (!inB(x, y)) continue;
+          setTile(x, y, MAT.ROAD);
+        }
+        W.bridges.push([bx, by]);
+      }
     }
-    W.bridges.forEach(([x, y]) => { setTile(x, y, MAT.ROAD); });
   }
 
   // حارات جانبية
@@ -1159,13 +1170,15 @@ function genMap(seed, modeId, mapId) {
   // قرية الجبهة الشرقية: خندق حوالين القرية
   if (M.trenches && W.towns.length) {
     const t = W.towns[0];
-    for (let a = 0; a < 360; a += 6) {
-      const rad = a * Math.PI / 180;
-      const x = Math.round(t.x + Math.cos(rad) * 8), y = Math.round(t.y + Math.sin(rad) * 8);
-      if (!inB(x, y)) continue;
-      const m = W.mat[idx(x, y)];
-      if (m === MAT.ROAD || m === MAT.WALL || m === MAT.FLOOR || m === MAT.WATER) continue;
-      setTile(x, y, MAT.TRENCH);
+    for (const rad0 of [7, 8]) {
+      for (let a = 0; a < 360; a += 5) {
+        const rad = a * Math.PI / 180;
+        const x = Math.round(t.x + Math.cos(rad) * rad0), y = Math.round(t.y + Math.sin(rad) * rad0);
+        if (!inB(x, y)) continue;
+        const m = W.mat[idx(x, y)];
+        if (m === MAT.ROAD || m === MAT.WALL || m === MAT.FLOOR || m === MAT.WATER) continue;
+        setTile(x, y, MAT.TRENCH);
+      }
     }
   }
 
