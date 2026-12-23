@@ -2869,7 +2869,7 @@ const MODE = {
 };
 
 function initMode(id) {
-  MODE.id = id; MODE.t = 0; MODE.wave = 0;
+  MODE.id = id; MODE.t = 0; MODE.wave = 0; MODE.capTest = 0;
   MODE.reinf = 0; MODE.reinfT = 12; MODE.over = false; MODE.result = ''; MODE.reason = '';
   MODE.tickets = [150, 150];
   MODE.caches = W.cache.length;
@@ -3075,6 +3075,7 @@ function checkElimination() {
 
 /* ---------- تعزيزات ---------- */
 function armyCap(side) {
+  if (MODE.capTest) return MODE.capTest;   // للقياس: سقف مؤقت نضبطه من __g.cap()
   // سقف الجيش: نفس حدود التشكيل بتاعتنا لكل وضع (ديفيلاد بيحطه في شاشة المقاعد)
   const barracks = W.buildings.some(b => b.done && b.type === 'barracks' && b.side === 0);
   return side === 0 ? (MODE.id === 'snd' ? (MODE.armyStart || 9) : (barracks ? 13 : 10)) : 12;
@@ -6754,6 +6755,7 @@ function boot() {
     selectAll() { G.units.filter(u => u.side === 0 && !u.dead).forEach(u => G.sel.add(u.id)); updateCards(1); },
     order(o, x, y) { G.orderMode = o; applyOrder(x, y); },
     speed(s) { G.speed = s; },
+    cap(n) { if (n === undefined) return armyCap(0); MODE.capTest = n; return MODE.capTest; },
     quality(q) { if (q === undefined) return { q: G.quality, auto: G.qualityAuto, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled, maxParts: G.maxParts }; G.quality = q; G.qualityAuto = false; G.qualityLock = true; R.applyQuality(); return { q: G.quality, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled }; },
     lens(v) { G.lens = v; if (v) R.computeLens(); },
     cam(x, y, z) { G.cam.x = x; G.cam.y = y; if (z) G.cam.z = z; clampCam(); },
