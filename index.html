@@ -1031,7 +1031,7 @@ function genMap(seed, modeId) {
   }
 
   // مناطق السيطرة حسب المود
-  if (modeId === 'skirmish' || modeId === 'frontlines' || modeId === 'defend' || modeId === 'snd') {
+  if (modeId === 'skirmish' || modeId === 'frontlines' || modeId === 'defend' || modeId === 'snd' || modeId === 'tutorial') {
     const cz = { x: Math.floor(W.w / 2), y: Math.floor(W.h / 2) };
     if (modeId === 'frontlines') {
       for (let i = 0; i < 5; i++) {
