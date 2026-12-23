@@ -2084,9 +2084,15 @@ function aimAndFire(u, tgt, dt) {
 }
 
 /* ---------------- البناء ---------------- */
+// الأصل: حد القواعد ٤/٥/٦ حسب حجم الخريطة، والمقر محسوب في الحد. خريطتنا متوسطة ⇒ ٥.
+const BASE_LIMIT = 5;
+function baseCount(side) {
+  return (side === 0 ? 1 : 0) + W.buildings.filter(b => b.type === 'fob' && b.side === side && !b.rubble).length;
+}
 function placeBuilding(type, x, y) {
   const b = BUILD[type];
   if (!b) return false;
+  if (type === 'fob' && baseCount(0) >= BASE_LIMIT) { hint('حد القواعد — ' + ar(BASE_LIMIT) + ' والمقر محسوب', 2200); return false; }
   if (G.supply < b.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(b.cost), 2000); return false; }
   if (W.buildings.some(o => dist(o.x, o.y, x, y) < 3)) { hint('فيه مبنى قريب أوي', 1800); return false; }
   if (blocksMove(Math.floor(x), Math.floor(y))) { hint('المكان مش فاضي', 1800); return false; }
@@ -6094,6 +6100,11 @@ function updateHUD(dt) {
   const armyNow = G.units.filter(u => u.side === 0 && !u.dead && !u.captured).length;
   const armyMax = armyCap(0);
   const lowS = G.supply < 200;
+  const basesChip = (MODE.id === 'skirmish')
+    ? `<span class="sl${baseCount(0) >= BASE_LIMIT ? ' low' : ''}"><i>قواعد</i><b>${num(baseCount(0))}</b><s>/${num(BASE_LIMIT)}</s></span>`
+    : '';
+  // شيب التذاكر والقواعد في سكرميش
+  const tkChip0 = MODE.id === 'skirmish' ? basesChip : '';
   // شيب التذاكر في وضع السيطرة بس: البحث والتدمير إقصاء ومفيهوش تذاكر في الأصل
   const tkChip = MODE.id === 'skirmish'
     ? `<span class="sl${tk2[0] < (MODE.startTickets || 150) * 0.25 ? ' low blink' : ''}"><i>تذاكر</i><span dir="ltr" style="display:flex;gap:3px"><b class="us">${num(tk2[0])}</b><s class="them">· ${num(tk2[1])}</s></span></span>` +
@@ -6106,7 +6117,7 @@ function updateHUD(dt) {
     `<span class="sl${armyNow >= armyMax ? ' low' : ''}"><i>جيش</i><b>${num(armyNow)}</b><s>/${num(armyMax)}</s></span>` +
     `<span class="sl"><i>تعزيزة</i><b>${num(reinforceCost(0, 1, ['rifle','rifle','mg','medic','eng','at']).cost)}</b><s>· خصم ${num(reinforceCost(0, 1, ['rifle']).disc)}٪</s></span>` +
     `<span class="sl"><i>رجالي</i><b>${num(fighting)}</b><s>· ج ${num(wounded)} · م ${num(carried)} · ف ${num(fallen)} · ع ${num(veh0)}</s></span>` +
-    tkChip;
+    tkChip + tkChip0;
   updateCards(dt);
   document.querySelectorAll('#orders .ob').forEach(b => {
     const o = b.dataset.o;
