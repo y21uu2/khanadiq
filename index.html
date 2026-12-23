@@ -4492,6 +4492,12 @@ function armyCap(side) {
 }
 
 // سعر الفرد = سعر فرقته في الأصل ÷ عدد أفرادها (نفس رقم الأصل على نفس عدده)
+// من المرجع (defilade.wikitactics.com/squads/): فرقة البنادقة ٩ رجالة · 275 إمداد (المتمردين 138) ·
+// 40.32 ث تدريب · التركيبة: 5 بنادقة + آر بي جي + مسعف + قناص + دعم. التركيبة دي هي اللي بتنزل في التعزيزة.
+const SQUAD_REF = {
+  rifle: { men: 9, supply: 275, rebelsSupply: 138, time: 40.32,
+           roster: ['rifle', 'rifle', 'rifle', 'rifle', 'rifle', 'at', 'medic', 'marks', 'mg'] }
+};
 const MAN_PRICE = { rifle: 30, mg: 37.2, medic: 42, eng: 71.8, at: 47.3, marks: 294, lead: 19.7 };
 // شراء فرقة في ابحث ودمّر: الإمداد + رجالة، ومفيش تعزيزة ببلاش
 function buySquad(side) {
@@ -4531,16 +4537,26 @@ function reinforce(side, only) {
     return 0;
   }
   const s = W.spawn[side];
-  const comp = side === 0
-    ? ['rifle', 'rifle', 'mg', 'medic', 'eng', 'at']
-    : ['rifle', 'rifle', 'rifle', 'mg', 'medic', 'eng', 'at'];
-  const n = Math.min(only || 3, cap - alive);
+  const comp = SQUAD_REF.rifle.roster;
+  const n = Math.min(only || SQUAD_REF.rifle.men, cap - alive);
+  const squadCost = (sd) => {
+    const fac2 = sd === 0 ? G.fac : G.enemyFac;
+    const base = (fac2 === 2) ? SQUAD_REF.rifle.rebelsSupply : SQUAD_REF.rifle.supply;
+    const b = W.buildings.filter(x => x.done && !x.rubble && (x.type === 'barracks' || x.type === 'factory') && x.side === sd).length;
+    return Math.round(base * (1 - Math.min(20, b * 2) / 100));
+  };
   if (side === 0) {
     if ((G.manpower || 0) < n) { hint('الجنود مش كفاية — محتاج ' + ar(n) + ' والموجود ' + ar(Math.floor(G.manpower || 0)), 2200); return 0; }
-    const rc = reinforceCost(0, n, comp);
-    if (G.supply < rc.cost) { hint('الإمداد مش كفاية — محتاج ' + ar(rc.cost) + ' والموجود ' + ar(Math.round(G.supply)), 2200); return 0; }
-    G.supply -= rc.cost; G.stats.spent += rc.cost;
+    const cost0 = squadCost(0);
+    if (G.supply < cost0) { hint('الإمداد مش كفاية — محتاج ' + ar(cost0) + ' والموجود ' + ar(Math.round(G.supply)), 2200); return 0; }
+    G.supply -= cost0; G.stats.spent += cost0;
     G.manpower -= n; G.stats.reinf = (G.stats.reinf || 0) + 1; G.stats.manSpent = (G.stats.manSpent || 0) + n;
+  } else if (WATCH.on) {
+    // في وضع المشاهدة الأحمر بيلعب بنفس القواعد: رجالة وإمداد من مخزونه
+    const cost1 = squadCost(1);
+    if ((WATCH.man1 || 0) < n) return 0;
+    if ((WATCH.supply1 || 0) < cost1) return 0;
+    WATCH.man1 -= n; WATCH.supply1 -= cost1;
   }
   const fac = side === 0 ? G.fac : G.enemyFac;
   // التعزيزات بتدخل قريبة من خط القتال مش من ركن الخريطة
@@ -7981,6 +7997,7 @@ function watchStart() {
   WATCH.zones = (W.zones || []).filter(z => z.owner === 0).length;
   WATCH.supply0 = Math.round(G.supply);
   WATCH.supply1 = Math.round(G.supply);
+  WATCH.man1 = Math.round(G.manpower || 0);
   WATCH.cmdT = [0, 0];
   toast('وضع المشاهدة — الـAI بيلعب الجانبين');
 }
@@ -7988,6 +8005,7 @@ function watchReset() {
   WATCH.cmdT = [0, 0]; WATCH.moved = new Set(); WATCH.kills = 0; WATCH.shots = 0; WATCH.zones = 0; WATCH.t = 0;
   WATCH.supply0 = Math.round(G.supply || 0);
   WATCH.supply1 = Math.round(G.supply || 0);
+  WATCH.man1 = Math.round(G.manpower || 0);
   if (typeof DIAG === 'object') { DIAG.shells = 0; DIAG.mounts = 0; DIAG.booms = 0; }
 }
 function watchCommanderSide(side, dt) {
@@ -8019,14 +8037,14 @@ function watchCommanderSide(side, dt) {
   if (side === 0) {
     if (G.supply > 600) reinforce(0);
   } else {
-    const rc = reinforceCost(1, 3, ['rifle', 'rifle', 'rifle', 'mg', 'medic', 'eng', 'at']);
-    if (WATCH.supply1 > rc.cost) { WATCH.supply1 -= rc.cost; reinforce(1); }
+    if (WATCH.supply1 > 200 && WATCH.man1 >= SQUAD_REF.rifle.men) reinforce(1);
   }
 }
 function watchCommander(dt) {
   if (!WATCH.on) return;
   WATCH.t += dt;
   WATCH.supply1 = (WATCH.supply1 || 0) + dt * (G.supRate || 0.9);   // إمداد الأحمر بيمشي بنفس المعدل
+  WATCH.man1 = Math.min(G.manCap, (WATCH.man1 || 0) + dt * ((G.manRate || 3) / 60));   // رجال الأحمر بنفس أرقام الأزرق
   watchCommanderSide(0, dt);
   watchCommanderSide(1, dt);
 }
