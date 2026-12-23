@@ -335,6 +335,31 @@
         <button class="chip" data-m="autumn">خريف واقعي</button>
       </div>
       <div id="mapDesc">—</div>
+      <div class="chips" id="genSize">
+        <button class="chip" data-z="48">حجم ٤٨</button>
+        <button class="chip on" data-z="64">حجم ٦٤</button>
+        <button class="chip" data-z="80">حجم ٨٠</button>
+      </div>
+      <div class="chips" id="genSeason">
+        <button class="chip on" data-s="desert">صحرا</button>
+        <button class="chip" data-s="winter">شتا</button>
+        <button class="chip" data-s="autumn">خريف</button>
+      </div>
+      <div class="chips" id="genTowns">
+        <button class="chip" data-t="0">بلدات ٠</button>
+        <button class="chip" data-t="2">بلدات ٢</button>
+        <button class="chip on" data-t="3">بلدات ٣</button>
+        <button class="chip" data-t="4">بلدات ٤</button>
+      </div>
+      <div class="chips" id="genRivers">
+        <button class="chip on" data-r="0">أنهار ٠</button>
+        <button class="chip" data-r="2">أنهار ٢</button>
+        <button class="chip" data-r="4">أنهار ٤</button>
+      </div>
+      <div class="chips" id="genHills">
+        <button class="chip" data-h="3">تلال قليلة</button>
+        <button class="chip" data-h="8">تلال كتير</button>
+      </div>
     </div>
 
     <div class="sec" id="secFac">
@@ -930,6 +955,8 @@ function setTile(x, y, m) {
 function genMap(seed, modeId, mapId) {
   const M = MAPS.find(m => m.id === mapId) || MAPS[0];
   W.map = M;
+  const GEN = SETUP.gen || { size: 64, season: 'desert', towns: 3, rivers: 0, hills: 3 };
+  if (M.gen) { M.size = GEN.size; M.season = GEN.season; M.towns = GEN.towns; M.rivers = GEN.rivers; M.hills = GEN.hills; }
   W.w = W.h = M.size || 64;
   const R = mulberry32(seed);
   W.mat = new Uint8Array(W.w * W.h);
@@ -1163,6 +1190,20 @@ function genMap(seed, modeId, mapId) {
         const m = W.mat[idx(x, ry)];
         if (m === MAT.ROAD || m === MAT.WALL || m === MAT.FLOOR) continue;
         setTile(x, ry, MAT.ROCK);
+      }
+    }
+  }
+
+  // تلال المولّد: مجموعات صخور
+  if (M.gen && M.hills) {
+    for (let k = 0; k < M.hills; k++) {
+      const hx = rndi(6, W.w - 7), hy = rndi(6, W.h - 7);
+      for (let n = 0; n < 14; n++) {
+        const x = hx + rndi(-3, 3), y = hy + rndi(-3, 3);
+        if (!inB(x, y)) continue;
+        const m = W.mat[idx(x, y)];
+        if (m === MAT.ROAD || m === MAT.WALL || m === MAT.FLOOR || m === MAT.WATER) continue;
+        setTile(x, y, MAT.ROCK);
       }
     }
   }
@@ -3121,13 +3162,16 @@ const MODE = {
 };
 
 // إعداد المعركة من القائمة (الأصل: سيطرة/إرث · تذاكر 200/400/600/800 أو حسب الخريطة · ضباب مقفول/عادي/أسود · حد قواعد 4/5/6)
-const SETUP = { tickets: 0, rules: 'conquest', fog: 'on', baseLimit: 5, map: 'desert' };
+const SETUP = { tickets: 0, rules: 'conquest', fog: 'on', baseLimit: 5, map: 'desert',
+  gen: { size: 64, season: 'desert', towns: 3, rivers: 0, hills: 3 } };
 function bindSetup() {
   const group = (sel, attr, key, cast) => {
     document.querySelectorAll(sel + ' .chip').forEach(b => {
       b.onclick = () => {
         document.querySelectorAll(sel + ' .chip').forEach(o => o.classList.toggle('on', o === b));
-        SETUP[key] = cast ? cast(b.dataset[attr]) : b.dataset[attr];
+        const raw = b.dataset[attr];
+        SETUP[key] = cast ? cast(raw) : raw;
+        if (window.__genRepaint) window.__genRepaint();
       };
     });
   };
@@ -3135,13 +3179,29 @@ function bindSetup() {
   const mapDesc = document.getElementById('mapDesc');
   const paintMapDesc = () => {
     const M = MAPS.find(x => x.id === SETUP.map) || MAPS[0];
-    if (mapDesc) mapDesc.textContent = M.name + ' — ' + M.blurb;
+    if (!mapDesc) return;
+    if (M.gen) {
+      const g = SETUP.gen;
+      const sz = { 48: '٤٨×٤٨', 64: '٦٤×٦٤', 80: '٨٠×٨٠' }[g.size] || (g.size + '×' + g.size);
+      const se = { desert: 'صحرا', winter: 'شتا', autumn: 'خريف' }[g.season] || g.season;
+      mapDesc.textContent = M.name + ' — ' + M.blurb + ' · دلوقتي: ' + sz + ' · ' + se +
+        ' · بلدات ' + ar(g.towns) + ' · أنهار ' + ar(g.rivers) + ' · تلال ' + ar(g.hills);
+      return;
+    }
+    mapDesc.textContent = M.name + ' — ' + M.blurb;
   };
   document.querySelectorAll('#mapList .chip').forEach(b => {
     const before = b.onclick;
     b.onclick = () => { if (b.disabled) return; before(); paintMapDesc(); };
   });
   paintMapDesc();
+  window.__genRepaint = paintMapDesc;
+  const gnum = k => v => { SETUP.gen[k] = Number(v); paintMapDesc(); };
+  group('#genSize', 'z', 'size', gnum('size'));
+  group('#genSeason', 's', 'season', gnum('season'));
+  group('#genTowns', 't', 'towns', gnum('towns'));
+  group('#genRivers', 'r', 'rivers', gnum('rivers'));
+  group('#genHills', 'h', 'hills', gnum('hills'));
   group('#tickList', 't', 'tickets', Number);
   group('#ruleList', 'r', 'rules');
   group('#fogList', 'f', 'fog');
@@ -6885,6 +6945,7 @@ function startGame(mode, fac, diff) {
 
   genMap(G.seed, mode, SETUP.map);
   G.map = W.map;
+  if (G.vis && G.vis.length !== W.w * W.h) { G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); }
   R.buildTerrain();
   initMode(mode);
   if (mode === 'tutorial') { TUT.step = 0; TUT.saw = {}; TUT.done = false; }
