@@ -3227,15 +3227,20 @@ function defMenOnMap() {
 }
 function defFlush() {
   if (!MODE.queue || !MODE.queue.length) return;
-  let spawned = 0;
-  while (MODE.queue.length && defMenOnMap() + spawned < DEFW.onMap) {
-    const q = MODE.queue.shift();
+  let spawned = 0, any = 0;
+  // سقف الـ٩٠ على الرجالة بس — المدرعات والطيران بينزلوا حتى لو السقف اتملى
+  const pending = MODE.queue.slice();
+  MODE.queue.length = 0;
+  for (const q of pending) {
+    const isVeh = !!(UTYPES[q.type] && UTYPES[q.type].vehicle);
+    if (!isVeh && defMenOnMap() + spawned >= DEFW.onMap) { MODE.queue.push(q); continue; }
     const sq = spawnSquad(1, G.enemyFac, q.x + rnd(-1, 1), q.y + rnd(-1, 1), 1, [q.type]);
     sq.forEach(u => { u.xp = q.xp; u.rank = rankOf(u); });
     if (AI.squads.length) AI.squads[0].units.push(...sq); else AI.init();
-    spawned++;
+    any++;
+    if (!isVeh) spawned++;
   }
-  if (spawned) AI.assign();
+  if (any) AI.assign();
 }
 
 function waveLane(n) {
