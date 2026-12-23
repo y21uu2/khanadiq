@@ -696,6 +696,13 @@ const UTYPES = {
     hp: 95, speed: 2.04, sight: 20, w: 'rpg',
     role: 'at'
   },
+  ifv: {
+    key: 'ifv', name: 'مركبة قتال مشاة', short: 'IFV', icon: '🚟',
+    hp: 300, speed: 1.257, sight: 26, w: 'tow', ws: ['tow', 'gun100'], vehicle: true, crew: 3, tickets: 3, role: 'مركبة قتال مشاة', noAir: true,
+    // المرجع: M2A3 (غربي) و BMP (شرقي) — 842 إمداد · 300 HP · طاقم 3 · 14/16 مقعد · 5.28 م/ث (=1.257 خ/ث) · مدفع + TOW/صاروخ 194 م · مابيضربش مروحيات
+    fac: { 0: { name: 'M2A3', cost: 842, hp: 300, crew: 3, seats: 14 },
+           1: { name: 'BMP', cost: 842, hp: 300, crew: 3, seats: 16 } }
+  },
   util: {
     key: 'util', name: 'عربية خدمة', short: 'نقل', icon: '🚚',
     hp: 300, speed: 1.314, sight: 18, w: 'none', vehicle: true, crew: 2, tickets: 2, role: 'نقل',
@@ -749,6 +756,8 @@ const WEAPONS = {
   // ضرر الصاروخ = صحة 2A7V (360) ÷ 4 صواريخ أمامية ÷ معامل الدرع الأمامي (1 عندنا) = 90
   rpg:  { name: 'آر بي جي', range: 17, dmg: 90, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
+  tow:  { name: 'صاروخ TOW/موجّه', range: 46.2, min: 3, dmg: 180, vsVehicle: 360, rpm: 6, burst: 1, cycle: 6, spread: 0.012, mags: 1, mag: 2, reload: 12, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, splash: 0.9 },
+  gun100:{ name: 'مدفع 100مم', range: 35.7, min: 1.5, dmg: 95, rpm: 12, burst: 1, spread: 0.02, mags: 30, mag: 1, sup: 3, tracer: '#ffd27a', antiArmor: true, splash: 2.2 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
   chin:  { name: 'مدفع 30مم', range: 29.8, dmg: 58.8, vsVehicle: 22, rpm: 625, burst: 10, cycle: 2.16, spread: 0.05, mags: 1, mag: 10, sup: 1.4, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.21 },
   rocket:{ name: 'قاذف صواريخ', range: 38.1, min: 6.2, dmg: 137.2, vsVehicle: 52, rpm: 6, burst: 6, cycle: 0.78, spread: 0.03, mags: 1, mag: 38, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 0.66 },
@@ -2373,6 +2382,7 @@ function findTarget(u) {
   let best = null, bd = 1e9;
   for (const o of G.units) {
     if (o.side === u.side || o.dead || o.captured || o.down > 0 || o.surrendered) continue;
+    if (o.flying && UTYPES[u.type] && UTYPES[u.type].noAir) continue;   // المرجع: المدرعات مابيضربش مروحيات
     const d = dist(u.x, u.y, o.x, o.y);
     if (d > u.sight + 4) continue;
     if (!canSee(u, o)) continue;
