@@ -978,33 +978,30 @@ const SFX = {
     this.count++;
     return true;
   },
-  // رندر كل نوع مرة واحدة عند التحميل في AudioBuffer — مفيش بناء أصوات لحظة الطلقة
-  async prerender() {
+  // رندر كل نوع مرة واحدة عند التحميل في AudioBuffer — توليد PCM مباشر (مفيش بناء أصوات وقت الطلقة)
+  prerender() {
     if (this.buffers) return this.buffers;
-    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     this.buffers = {};
-    if (!Ctx) return this.buffers;
+    if (!this.ctx) return this.buffers;
     for (const kind of Object.keys(SHOT_SPECS)) {
       const SP = SHOT_SPECS[kind];
       const dur = Math.max(0.25, SP.dur + 0.2);
-      const oc = new Ctx(1, Math.ceil(44100 * dur), 44100);
-      const noise = oc.createBufferSource(); noise.buffer = this.noiseBufFor(oc);
-      noise.playbackRate.value = 1.6;
-      const bp = oc.createBiquadFilter(); bp.type = SP.filter; bp.frequency.value = SP.freq; bp.Q.value = SP.q;
-      const g = oc.createGain();
-      g.gain.setValueAtTime(SP.vol, 0);
-      g.gain.exponentialRampToValueAtTime(0.0008, SP.dur);
-      noise.connect(bp); bp.connect(g); g.connect(oc.destination);
-      noise.start(0); noise.stop(dur);
-      const o = oc.createOscillator(), og = oc.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(SP.oscFrom, 0);
-      o.frequency.exponentialRampToValueAtTime(SP.oscTo, 0.13);
-      og.gain.setValueAtTime(SP.vol * 0.9, 0);
-      og.gain.exponentialRampToValueAtTime(0.0008, 0.15);
-      o.connect(og); og.connect(oc.destination);
-      o.start(0); o.stop(0.17);
-      try { this.buffers[kind] = await oc.startRendering(); } catch (e) { this.buffers[kind] = null; }
+      const n = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      // ضوضاء بتتحوّل لمرشّح بسيط (one-pole) + طقة منخفضة + ظرف هبوط
+      let lp = 0, lp2 = 0;
+      const k1 = Math.min(0.95, 2 * Math.PI * SP.freq / this.ctx.sampleRate);
+      for (let i = 0; i < n; i++) {
+        const t = i / this.ctx.sampleRate;
+        const env = Math.exp(-t / (SP.dur * 0.55));
+        const noise = Math.random() * 2 - 1;
+        lp += k1 * (noise - lp);
+        lp2 += k1 * (lp - lp2);
+        const thump = Math.sin(2 * Math.PI * (SP.oscFrom - (SP.oscFrom - SP.oscTo) * Math.min(1, t / 0.13)) * t) * Math.exp(-t / 0.06);
+        d[i] = (lp2 * 1.6 + thump * 0.55) * env * SP.vol * 0.8;
+      }
+      this.buffers[kind] = buf;
     }
     return this.buffers;
   },
