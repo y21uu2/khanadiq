@@ -480,6 +480,7 @@
     <div class="btns">
       <button id="againBtn">تاني</button>
       <button id="menuBtn" class="p">القائمة</button>
+      <button id="diagEndBtn" class="p" title="تشخيص الماتش">🩺</button>
     </div>
   </div></div>
 
@@ -8103,6 +8104,7 @@ function initUI() {
     watchReset();
   };
   document.getElementById('diagBtn').onclick = () => diagToggle();
+  document.getElementById('diagEndBtn').onclick = () => diagToggle();
   document.getElementById('watchBtn').onclick = () => {
     WATCH.on = false;
     startGame('skirmish', G.fac, G.diff);
