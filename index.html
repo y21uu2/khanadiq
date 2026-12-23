@@ -2938,14 +2938,17 @@ function updateMode(dt) {
     const flagN = Math.max(1, W.zones.length);
     // الأصل: كل علم +٣ رجالة في الدقيقة تحت سقف التعبئة (صفر أعلام = مفيش تعبئة)
     MODE.refill = MODE.refill || [0, 0];
+    MODE.rfSpawn = MODE.rfSpawn || [0, 0];
+    MODE.rfFail = MODE.rfFail || [0, 0];
     for (const sd of [0, 1]) {
       const held = W.zones.filter(z => z.owner === sd).length;
       if (!held) { MODE.refill[sd] = 0; continue; }
       MODE.refill[sd] += dt * (3 / 60) * held;
+      // الكسر بيتحفظ لو المحاولة فشلت — بنحاول تاني في الفريم اللي بعده
       let guard = 0;
       while (MODE.refill[sd] >= 1 && guard++ < 20) {
-        if (reinforce(sd, 1) > 0) MODE.refill[sd] -= 1;
-        else { MODE.refill[sd] = 0; break; }
+        if (reinforce(sd, 1) > 0) { MODE.refill[sd] -= 1; MODE.rfSpawn[sd]++; }
+        else { MODE.rfFail[sd]++; break; }
       }
     }
     const bleedRate = (150 / 1800) / flagN;
@@ -6825,6 +6828,7 @@ function boot() {
     speed(s) { G.speed = s; },
     cap(n) { if (n === undefined) return armyCap(0); MODE.capTest = n; return MODE.capTest; },
     capProbe(v) { if (v === undefined) return { cap: armyCapDyn, ms: +capMs.toFixed(1), slow: capSlow, fast: capFast }; capMs = v; return { cap: armyCapDyn, ms: capMs }; },
+    refillInfo() { return { refill: (MODE.refill||[0,0]).map(v=>+v.toFixed(2)), spawn: (MODE.rfSpawn||[0,0]).slice(), fail: (MODE.rfFail||[0,0]).slice() }; },
     capStep(dir, k) { for (let i = 0; i < (k || 1); i++) capApply(dir < 0 ? -1 : 1); return armyCapDyn; },
     capThresh(a) {
       if (a) { if (a.slowMs != null) capSlowMs = a.slowMs; if (a.fastMs != null) capFastMs = a.fastMs;
