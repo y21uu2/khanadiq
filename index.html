@@ -4276,7 +4276,20 @@ const TUT_STEPS = [
 const TUT = { step: 0, saw: {}, done: false };
 function tutNote(mode) { TUT.saw[mode] = true; }
 function tutTick() {
-  if (TUT.done) return;
+  // نهاية التعليمي = الست خطوات خلصت (مش القتل) — من غير checkElimination
+  if (TUT.done) { if (!MODE.over) endGame(true, 'خلصت التعليمي'); return; }
+  // العدو رجع لو اللاعب قتله قبل ما يخلص الخطوات — الدرس يكمل
+  if (!G.units.some(u => u.side === 1 && !u.dead)) {
+    const s1 = W.spawn[1];
+    spawnSquad(1, G.enemyFac, s1.x - 1, s1.y, 5, ['lead', 'rifle', 'rifle', 'mg', 'at']);
+    toast('العدو نزّل فرقة جديدة — كمّل الدرس');
+  }
+  // لو رجالتنا خلصوا: نرجّعهم ونكمّل من نفس الخطوة (مش من أول التعليمي)
+  if (!G.units.some(u => u.side === 0 && !u.dead)) {
+    const s0 = W.spawn[0];
+    spawnSquad(0, G.fac, s0.x + 1, s0.y, 6, ['lead', 'rifle', 'rifle', 'mg', 'medic', 'at']);
+    toast('رجعت من نفس الخطوة — كمّل');
+  }
   const st = TUT_STEPS[TUT.step];
   if (!st) { TUT.done = true; return; }
   let ok = false;
@@ -4288,7 +4301,7 @@ function tutTick() {
   else if (st.key === 'fire') ok = (G.missions || []).length > 0 || !!TUT.saw.arty || !!TUT.saw.mortar || !!TUT.saw.rocket;
   if (ok) {
     TUT.step++;
-    if (TUT.step >= TUT_STEPS.length) { TUT.done = true; toast('خلصت التعليمي — جاهز للمعركة'); }
+    if (TUT.step >= TUT_STEPS.length) { TUT.done = true; toast('خلصت التعليمي — جاهز للمعركة'); endGame(true, 'خلصت التعليمي'); }
     else toast('تمام — ' + TUT_STEPS[TUT.step].text);
   }
 }
