@@ -780,6 +780,10 @@ const SQUAD_SIZE = 5;
 const SND_MAP = 80;
 const BUY_COMP = ['rifle', 'rifle', 'mg', 'medic'];
 const TUN_RANGE = 60;   // أقصى مسافة بين المدخل والمخرج (قرارنا)
+// شعلات المروحية: ٢ دفعات × ٨، كل دفعة ٤٫٢ ث (defilade.fit) — بتضلّل الصواريخ الموجّهة
+const FLARE_BURSTS = 2;
+const FLARE_N = 8;
+const FLARE_T = 4.2;
 
 /* ---------------- المودات ---------------- */
 const MODES = [
@@ -1934,6 +1938,7 @@ function makeUnit(side, fac, typeKey, x, y) {
     down: 0, bleed: 0, limping: 0, rescuer: null, rescuedBy: null, dragT: 0, ropeT: 0, ropeFrom: null,
     carrying: null, carriedBy: null, stretcher: 0, treatT: 0,
     aa: !!t.aa,
+    flares: t.flying ? FLARE_BURSTS : 0, flareT: 0, flareMissed: 0,
     dead: false, corpse: false, xp: 0, rank: 0, kills: 0, revives: 0,
     facing: side === 0 ? 0 : Math.PI, bubble: '', bubbleT: 0,
     lastSeen: null, lastSeenT: -99, seeT: 0,
@@ -2300,6 +2305,9 @@ function updateUnits(dt) {
       }
     }
 
+    // شعلات المروحية: كل دفعة ٤٫٢ ث
+    if (u.flareT > 0) u.flareT = Math.max(0, u.flareT - dt);
+
     // عطل السلاح: ٦٠ ث مش من المرجع (المرجع بيدي الاحتمال بس)
     if (u.jamT > 0) {
       u.jamT -= dt;
@@ -2585,8 +2593,18 @@ function aimAndFire(u, tgt, dt) {
     let p = clamp(1 - 0.65 * (d / w.range), 0.35, 0.98) * supMult / cone / recoilK * sbxM(u, 'acc');
     if (ST.pSum) ST.pSum[u.side === 0 ? 0 : 1] += p;
     if (blind) p *= 0.55;
+    // شعلات المروحية: أول صاروخ موجّه/ATGM على مروحية ليها دفعات → تفتح دفعة (٨ شعلات، ٤٫٢ ث)
+    if (tgt && tgt.flying && (w.guided || w.atgm) && (tgt.flares || 0) > 0 && !(tgt.flareT > 0)) {
+      tgt.flares--; tgt.flareT = FLARE_T;
+      for (let f = 0; f < FLARE_N; f++) {
+        G.parts.push({ t: 'smoke', x: tgt.x + rnd(-1.2, 1.2), y: tgt.y + rnd(-1.2, 1.2), life: 1.2 + Math.random(), max: 2.2, s: 0.5 });
+      }
+      if (tgt.side === 0) { toast('شعلات — ' + ar(FLARE_N) + ' شعلة · فاضل ' + ar(tgt.flares) + ' دفعة'); }
+    }
     if (w.guided) p = 1;              // صاروخ موجّه بالليزر
     if (w.atgm) p = 0.8;              // ATGM: 80٪ إصابة (المرجع)
+    // والشعلة شغالة، الصاروخ الموجّه/ATGM على المروحية بيضل (آخر قاعدة قبل الرمية)
+    if (tgt && tgt.flying && (w.guided || w.atgm) && tgt.flareT > 0) { p = 0; tgt.flareMissed = (tgt.flareMissed || 0) + 1; }
     if (u.limping > 0) p *= 0.8;
     if (Math.random() < p) {
       const falloff = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
