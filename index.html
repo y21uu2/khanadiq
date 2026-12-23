@@ -3149,8 +3149,10 @@ const DEFW = {
 };
 function defPlan(n) {
   const mul = DIFF[G.diff].enemyMul;
-  const ifv = Math.max(1, Math.round(DEFW.firstIfv * Math.pow(DEFW.growth, n - 1) * mul));
-  return { ifv, men: ifv * DEFW.ifvCrew, armour: n >= DEFW.armourFrom ? Math.max(1, Math.round(Math.pow(DEFW.growth, n - DEFW.armourFrom))) : 0 };
+  // الرجال بينمو +٧٠٪ كل موجة من أول موجة (٢ مدرعات مليانة)، والمدرعات بتشيلهم
+  const men = Math.max(DEFW.ifvCrew, Math.round(DEFW.firstIfv * DEFW.ifvCrew * Math.pow(DEFW.growth, n - 1) * mul));
+  const ifv = Math.ceil(men / DEFW.ifvCrew);
+  return { ifv, men, armour: n >= DEFW.armourFrom ? Math.max(1, Math.round(Math.pow(DEFW.growth, n - DEFW.armourFrom))) : 0 };
 }
 function defMenOnMap() {
   return G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered && !u.vehicle).length;
