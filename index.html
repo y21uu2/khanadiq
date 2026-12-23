@@ -6773,6 +6773,7 @@ function boot() {
     order(o, x, y) { G.orderMode = o; applyOrder(x, y); },
     speed(s) { G.speed = s; },
     cap(n) { if (n === undefined) return armyCap(0); MODE.capTest = n; return MODE.capTest; },
+    capProbe(v) { if (v === undefined) return { cap: armyCapDyn, ms: +capMs.toFixed(1), slow: capSlow, fast: capFast }; capMs = v; return { cap: armyCapDyn, ms: capMs }; },
     quality(q) { if (q === undefined) return { q: G.quality, auto: G.qualityAuto, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled, maxParts: G.maxParts }; G.quality = q; G.qualityAuto = false; G.qualityLock = true; R.applyQuality(); return { q: G.quality, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled }; },
     lens(v) { G.lens = v; if (v) R.computeLens(); },
     cam(x, y, z) { G.cam.x = x; G.cam.y = y; if (z) G.cam.z = z; clampCam(); },
