@@ -108,6 +108,8 @@
   #objPanel{position:absolute;top:calc(6px + var(--safe-t));right:calc(6px + var(--safe-r));max-width:58vw;
     padding:6px 10px;border-radius:9px;background:rgba(10,13,8,.78);
     border:1px solid var(--line);font-size:11px;line-height:1.5;text-align:right}
+  #mapDesc{font-size:10.5px;color:#9d9070;line-height:1.7;margin-top:6px}
+  #mapList .chip[disabled]{opacity:.42;cursor:default}
   #objPanel .t{color:var(--accent2);font-size:10px;letter-spacing:.5px}
   #objPanel .v{font-weight:700;font-size:12.5px;margin-top:1px}
   #objPanel .s{color:var(--dim);font-size:10px;margin-top:1px;white-space:nowrap}
@@ -318,6 +320,21 @@
     <div class="sec" id="secMode">
       <h2>الوضع</h2>
       <div class="modes" id="modeList"></div>
+    </div>
+
+    <div class="sec" id="secMap">
+      <h2>الخريطة</h2>
+      <div class="chips" id="mapList">
+        <button class="chip on" data-m="desert">صحرا</button>
+        <button class="chip" data-m="desert-river">صحرا ونهر</button>
+        <button class="chip" data-m="gen">مولّد الخرائط</button>
+        <button class="chip" data-m="soviet">مدينة سوفيتية</button>
+        <button class="chip" data-m="industrial">بلدة صناعية</button>
+        <button class="chip" data-m="cityworks" disabled>مدينة ومصانع — قريبًا</button>
+        <button class="chip" data-m="village">قرية الجبهة الشرقية</button>
+        <button class="chip" data-m="autumn">خريف واقعي</button>
+      </div>
+      <div id="mapDesc">—</div>
     </div>
 
     <div class="sec" id="secFac">
@@ -613,6 +630,41 @@ const MODES = [
     long: 'إنت في الخندق والعدو بيجي في موجات. كل موجة أقوى من اللي قبلها. اصمد لآخر الوقت.' }
 ];
 
+/* ---------------- الخرائط الـ٨ (المرجع: defilade.wikitactics.com/map) ----------------
+   كل رقم هنا مأخوذ من وصف المرجع نفسه: عدد النقاط، عدد البلدات، الأنهار، الخنادق، الطيران. */
+const MAPS = [
+  { id: 'desert', name: 'صحرا', season: 'desert', towns: 4, flagsInTowns: true, cliffs: true, air: true, open: true,
+    size: 64, blurb: 'المدينة وأربع بلدات وجروف وممرات، ونقطة في كل واحدة' },
+  { id: 'desert-river', name: 'صحرا ونهر', season: 'desert', towns: 2, rivers: 4, bridgesHold: true, air: true, open: true,
+    size: 64, blurb: 'مدينة على نهر، أربع أنهار للحدود، وكباري تتحمي' },
+  { id: 'gen', name: 'مولّد الخرائط', season: 'desert', towns: 3, air: true, open: true, gen: true,
+    size: 64, blurb: 'خريطة بتتعمل للماتش ده: الحجم والفصل والبلدات والأنهار والتلال باختيارك' },
+  { id: 'soviet', name: 'مدينة سوفيتية', season: 'winter', city: true, flags: [[0.32, 0.34], [0.5, 0.5], [0.68, 0.66]], air: false, open: true,
+    size: 64, blurb: 'شتا. مدينة طبيعية، تلات نقاط تتحمي جوّاها. سكرميش: مفيش طيران ولا كروت ضربة جوية' },
+  { id: 'industrial', name: 'بلدة صناعية', season: 'winter', city: true, works: true, flags: [[0.3, 0.62], [0.5, 0.4], [0.7, 0.6]], air: false, open: true,
+    size: 64, blurb: 'شتا. بلدة مصانع، تلات نقاط تتحمي جوّاها. سكرميش: مفيش طيران ولا كروت ضربة جوية' },
+  { id: 'cityworks', name: 'مدينة ومصانع', season: 'winter', air: true, open: false,
+    size: 64, blurb: 'شتا. المدينة بينكم، المصانع على جنب، وتلال برية ونهر على الجنب التاني — قريبًا في المرجع' },
+  { id: 'village', name: 'قرية الجبهة الشرقية', season: 'winter', towns: 1, village: true, trenches: true, air: true, open: true,
+    size: 64, blurb: 'شتا. تخطيط قرية حقيقية وخنادق حواليها' },
+  { id: 'autumn', name: 'خريف واقعي', season: 'autumn', towns: 4, flagsInTowns: true, air: true, open: true,
+    size: 64, blurb: 'خريف. مدينة حقيقية وبلداتها، ونقطة في كل واحدة' }
+];
+
+/* ألوان الفصل: نفس خريطة المواد، بس بألوان الفصل بتاع الخريطة */
+const SEASON_COLS = {
+  desert: { apron: 0xb6a074, SAND: '#b6a074', DIRT: '#b29b72', GRASS: '#a89a70', ROAD: '#5b574d', RUBBLE: '#a2947f',
+    FLOOR: '#9d9284', WALL: '#8e8271', SANDBAG: '#a4916a', TRENCH: '#4b4436', CRATER: '#8b8069', ROCK: '#8a8274',
+    BUNKER: '#3a3a33', TT: '#4f4636', CAMO: '#6d6a4a', WATER: '#3f5f70' },
+  winter: { apron: 0xc9cdcf, SAND: '#cfd3d6', DIRT: '#c3c8cb', GRASS: '#b7bfbf', ROAD: '#5f6467', RUBBLE: '#c6c9c7',
+    FLOOR: '#b4b8b7', WALL: '#9aa1a3', SANDBAG: '#c8ccc2', TRENCH: '#565d5d', CRATER: '#b8bcbd', ROCK: '#9aa2a4',
+    BUNKER: '#3f4346', TT: '#5a5f5c', CAMO: '#8e9a8c', WATER: '#9fb6c0' },
+  autumn: { apron: 0xa08659, SAND: '#a98a5e', DIRT: '#9a7c50', GRASS: '#8b7238', ROAD: '#4f4b43', RUBBLE: '#9a8a6e',
+    FLOOR: '#8f8676', WALL: '#83796a', SANDBAG: '#9c8a62', TRENCH: '#453f33', CRATER: '#857a63', ROCK: '#7f7768',
+    BUNKER: '#35322b', TT: '#4a4132', CAMO: '#5f5c33', WATER: '#3d5560' }
+};
+const seasonPal = () => SEASON_COLS[(W.map && W.map.season) || 'desert'] || SEASON_COLS.desert;
+
 /* ---------------- الأوامر ---------------- */
 const ORDERS = {
   move:    { name: 'تحرك', icon: '➤' },
@@ -828,7 +880,7 @@ window.addEventListener('unhandledrejection', e => {
    الجزء 2: الخريطة، التضاريس، خط النظر، المسارات
    ============================================================ */
 
-const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10, WIRE: 11, TRAPS: 12, BUNKER: 13, TT: 14, CAMO: 15 };
+const MAT = { SAND: 0, DIRT: 1, GRASS: 2, ROAD: 3, RUBBLE: 4, FLOOR: 5, WALL: 6, SANDBAG: 7, TRENCH: 8, CRATER: 9, ROCK: 10, WIRE: 11, TRAPS: 12, BUNKER: 13, TT: 14, CAMO: 15, WATER: 16 };
 
 function mulberry32(a) {
   return function () {
@@ -869,13 +921,16 @@ function setTile(x, y, m) {
     : m === MAT.RUBBLE ? 2 : m === MAT.TRENCH ? 3 : m === MAT.CRATER ? 1
     : (m === MAT.WIRE || m === MAT.TRAPS || m === MAT.CAMO) ? 1 : (m === MAT.BUNKER || m === MAT.TT) ? 3 : 0;
   W.los[i] = (m === MAT.WALL || m === MAT.ROCK) ? 1 : 0;
-  W.block[i] = (m === MAT.WALL || m === MAT.ROCK || m === MAT.SANDBAG) ? 1 : 0;
+  W.block[i] = (m === MAT.WALL || m === MAT.ROCK || m === MAT.SANDBAG || m === MAT.WATER) ? 1 : 0;
   W.cost[i] = m === MAT.ROAD ? 0.85 : m === MAT.RUBBLE ? 1.9 : m === MAT.CRATER ? 1.35
-    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : m === MAT.WIRE ? 2.4 : (m === MAT.BUNKER || m === MAT.TT) ? 1.15 : m === MAT.CAMO ? 1.1 : 1.0;
+    : m === MAT.TRENCH ? 1.15 : m === MAT.FLOOR ? 1.0 : m === MAT.WIRE ? 2.4 : (m === MAT.BUNKER || m === MAT.TT) ? 1.15 : m === MAT.CAMO ? 1.1 : m === MAT.WATER ? 9 : 1.0;
 }
 
 /* ---------- توليد الخريطة ---------- */
-function genMap(seed, modeId) {
+function genMap(seed, modeId, mapId) {
+  const M = MAPS.find(m => m.id === mapId) || MAPS[0];
+  W.map = M;
+  W.w = W.h = M.size || 64;
   const R = mulberry32(seed);
   W.mat = new Uint8Array(W.w * W.h);
   W.cover = new Uint8Array(W.w * W.h);
@@ -899,6 +954,26 @@ function genMap(seed, modeId) {
   const roadX = Math.floor(W.w / 2 + (R() - 0.5) * 14);
   for (let y = 0; y < W.h; y++) for (let d = -1; d <= 1; d++) setTile(roadX + d, y, MAT.ROAD);
 
+  // أنهار: من نص المدينة للحدود، والكباري على الطرق بتفضل طريق
+  W.bridges = [];
+  if (M.rivers) {
+    const cx = Math.floor(W.w / 2), cy = Math.floor(W.h / 2);
+    const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    for (let k = 0; k < M.rivers; k++) {
+      const [dx, dy] = dirs[k % 4];
+      for (let st = 5; st < Math.max(W.w, W.h); st++) {
+        for (let wd = 0; wd < 2; wd++) {
+          const x = cx + dx * st + (dy ? wd : 0);
+          const y = cy + dy * st + (dx ? wd : 0);
+          if (!inB(x, y)) continue;
+          if (W.mat[idx(x, y)] === MAT.ROAD) { if (wd === 0) W.bridges.push([x, y]); continue; }
+          setTile(x, y, MAT.WATER);
+        }
+      }
+    }
+    W.bridges.forEach(([x, y]) => { setTile(x, y, MAT.ROAD); });
+  }
+
   // حارات جانبية
   for (let k = 0; k < 3; k++) {
     const ry = Math.floor(R() * W.h);
@@ -911,7 +986,7 @@ function genMap(seed, modeId) {
   const tryBuilding = (cx, cy, bw, bh, house, shape) => {
     if (cx < 2 || cy < 2 || cx + bw >= W.w - 2 || cy + bh >= W.h - 2) return false;
     for (let y = cy - 1; y <= cy + bh; y++) for (let x = cx - 1; x <= cx + bw; x++)
-      if (!inB(x, y) || matAt(x, y) === MAT.WALL || matAt(x, y) === MAT.ROAD) return false;
+      if (!inB(x, y) || matAt(x, y) === MAT.WALL || matAt(x, y) === MAT.ROAD || matAt(x, y) === MAT.WATER) return false;
     // مسقط المبنى: مستطيل / L / U — الحيطة بتترسم على حدود المسقط نفسه
     const mask = [];
     for (let j = 0; j < bh; j++) { const row = []; for (let i = 0; i < bw; i++) row.push(1); mask.push(row); }
@@ -992,7 +1067,7 @@ function genMap(seed, modeId) {
   // أنقاض وحفر
   for (let n = 0; n < 170; n++) {
     const x = rndi(1, W.w - 2), y = rndi(1, W.h - 2);
-    if (matAt(x, y) === MAT.WALL || matAt(x, y) === MAT.ROAD) continue;
+    if (matAt(x, y) === MAT.WALL || matAt(x, y) === MAT.ROAD || matAt(x, y) === MAT.WATER) continue;
     const r = R();
     if (r < 0.55) setTile(x, y, MAT.RUBBLE);
     else if (r < 0.9) setTile(x, y, MAT.CRATER);
@@ -1003,7 +1078,7 @@ function genMap(seed, modeId) {
   for (let n = 0; n < 95; n++) {
     const x = rndi(1, W.w - 2), y = rndi(1, W.h - 2);
     const m = matAt(x, y);
-    if (m === MAT.WALL || m === MAT.ROAD || m === MAT.FLOOR) continue;
+    if (m === MAT.WALL || m === MAT.ROAD || m === MAT.FLOOR || m === MAT.WATER) continue;
     if (W.decor.some(d => Math.abs(d.x - x) < 1.5 && Math.abs(d.y - y) < 1.5)) continue;
     const r = R();
     if (r < 0.6) W.decor.push({ t: 'palm', x, y, s: 0.8 + R() * 0.6, dead: R() < 0.25 });
@@ -1021,10 +1096,17 @@ function genMap(seed, modeId) {
 
   // بلدات: نظام منفصل عن العلم — استيلاء 60 ث على مربعها من غير عدو (الويكي الرسمي /economy)
   if (modeId === 'skirmish' || modeId === 'frontlines' || modeId === 'defend') {
-    const tpts = [[0.3, 0.72], [0.7, 0.28], [0.5, 0.16]];
+    const TOWNPTS = {
+      1: [[0.5, 0.5]],
+      2: [[0.3, 0.7], [0.7, 0.3]],
+      3: [[0.3, 0.72], [0.7, 0.28], [0.5, 0.16]],
+      4: [[0.26, 0.72], [0.74, 0.28], [0.5, 0.14], [0.5, 0.88]]
+    };
+    const tpts = TOWNPTS[M.towns || 3] || TOWNPTS[3];
+    const tnames = ['١', '٢', '٣', '٤'];
     tpts.forEach((p, i) => {
       const tx = Math.floor(W.w * p[0]), ty = Math.floor(W.h * p[1]);
-      W.towns.push({ x: tx, y: ty, r: 4.0, id: i, name: 'بلدة ' + ['١', '٢', '٣'][i], owner: -1, cap: 0, capSide: -1 });
+      W.towns.push({ x: tx, y: ty, r: 4.0, id: i, name: 'بلدة ' + tnames[i], owner: -1, cap: 0, capSide: -1 });
       sandbagLine(tx - 3, ty - 4, 6, true);
       sandbagLine(tx - 3, ty + 4, 6, true);
     });
@@ -1041,10 +1123,16 @@ function genMap(seed, modeId) {
         sandbagLine(zx - 3, Math.floor(W.h / 2) + 4, 7, true);
       }
     } else {
-      const pts = [[0.25, 0.3], [0.5, 0.5], [0.75, 0.7]];
+      let pts = [[0.25, 0.3], [0.5, 0.5], [0.75, 0.7]];
+      if (modeId === 'skirmish' || modeId === 'tutorial') {
+        if (M.flagsInTowns && W.towns.length) pts = W.towns.map(t => [t.x / W.w, t.y / W.h]);
+        else if (M.flags && M.flags.length) pts = M.flags;
+        else if (M.bridgesHold && W.bridges && W.bridges.length) pts = W.bridges.slice(0, 4).map(b => [b[0] / W.w, b[1] / W.h]);
+      }
+      const znames = ['أ', 'ب', 'ج', 'د', 'هـ'];
       pts.forEach((p, i) => {
-        W.zones.push({ x: Math.floor(W.w * p[0]), y: Math.floor(W.h * p[1]), r: 4.2, id: i, name: 'نقطة ' + ['أ', 'ب', 'ج'][i], owner: -1, prog: 0 });
         const zx = Math.floor(W.w * p[0]), zy = Math.floor(W.h * p[1]);
+        W.zones.push({ x: zx, y: zy, r: 4.2, id: i, name: 'نقطة ' + (znames[i] || (i + 1)), owner: -1, prog: 0 });
         sandbagLine(zx - 3, zy - 4, 6, true);
         sandbagLine(zx - 3, zy + 4, 6, true);
       });
@@ -1053,6 +1141,32 @@ function genMap(seed, modeId) {
     [[W.spawn[0].x + 2, W.spawn[0].y, 1], [W.spawn[1].x - 3, W.spawn[1].y, -1]].forEach(([sx, sy]) => {
       sandbagLine(sx, sy - 3, 6, false);
     });
+  }
+
+  // جروف وممرات (صحرا): حاجز صخري بممرين
+  if (M.cliffs) {
+    for (let k = 0; k < 2; k++) {
+      const ry = Math.floor(W.h * (k ? 0.78 : 0.22));
+      for (let x = 2; x < W.w - 2; x++) {
+        if (Math.abs(x - W.w / 2) < 3) continue;
+        const m = W.mat[idx(x, ry)];
+        if (m === MAT.ROAD || m === MAT.WALL || m === MAT.FLOOR) continue;
+        setTile(x, ry, MAT.ROCK);
+      }
+    }
+  }
+
+  // قرية الجبهة الشرقية: خندق حوالين القرية
+  if (M.trenches && W.towns.length) {
+    const t = W.towns[0];
+    for (let a = 0; a < 360; a += 6) {
+      const rad = a * Math.PI / 180;
+      const x = Math.round(t.x + Math.cos(rad) * 8), y = Math.round(t.y + Math.sin(rad) * 8);
+      if (!inB(x, y)) continue;
+      const m = W.mat[idx(x, y)];
+      if (m === MAT.ROAD || m === MAT.WALL || m === MAT.FLOOR || m === MAT.WATER) continue;
+      setTile(x, y, MAT.TRENCH);
+    }
   }
 
   if (modeId === 'snd') {
@@ -2994,7 +3108,7 @@ const MODE = {
 };
 
 // إعداد المعركة من القائمة (الأصل: سيطرة/إرث · تذاكر 200/400/600/800 أو حسب الخريطة · ضباب مقفول/عادي/أسود · حد قواعد 4/5/6)
-const SETUP = { tickets: 0, rules: 'conquest', fog: 'on', baseLimit: 5 };
+const SETUP = { tickets: 0, rules: 'conquest', fog: 'on', baseLimit: 5, map: 'desert' };
 function bindSetup() {
   const group = (sel, attr, key, cast) => {
     document.querySelectorAll(sel + ' .chip').forEach(b => {
@@ -3004,6 +3118,17 @@ function bindSetup() {
       };
     });
   };
+  group('#mapList', 'm', 'map');
+  const mapDesc = document.getElementById('mapDesc');
+  const paintMapDesc = () => {
+    const M = MAPS.find(x => x.id === SETUP.map) || MAPS[0];
+    if (mapDesc) mapDesc.textContent = M.name + ' — ' + M.blurb;
+  };
+  document.querySelectorAll('#mapList .chip').forEach(b => {
+    const before = b.onclick;
+    b.onclick = () => { if (b.disabled) return; before(); paintMapDesc(); };
+  });
+  paintMapDesc();
   group('#tickList', 't', 'tickets', Number);
   group('#ruleList', 'r', 'rules');
   group('#fogList', 'f', 'fog');
@@ -3855,7 +3980,7 @@ R.buildTerrain = function () {
   apronN.repeat.set(170, 170);
   const apron = new THREE.Mesh(
     apronGeo,
-    new THREE.MeshStandardMaterial({ color: 0xb6a074, roughness: 0.99, metalness: 0, normalMap: apronN, normalScale: new THREE.Vector2(0.8, 0.8) })
+    new THREE.MeshStandardMaterial({ color: seasonPal().apron, roughness: 0.99, metalness: 0, normalMap: apronN, normalScale: new THREE.Vector2(0.8, 0.8) })
   );
   apron.rotation.x = -Math.PI / 2;
   apron.position.y = -0.06;
@@ -4827,11 +4952,13 @@ R.makeGroundTexture = function () {
   const r = texRand(20261221);
   // مولّد أرقام مستقل لكل بلاطة: بيمنع تكرار نفس الشق/الأثر في كل البلاطات
   const tileRand = (tx, ty, salt) => { let s0 = (((tx + 1) * 73856093) ^ ((ty + 1) * 19349663) ^ ((salt || 0) * 83492791)) >>> 0; return () => { s0 = (s0 * 1664525 + 1013904223) >>> 0; return s0 / 4294967296; }; };
+  const P = seasonPal();
   const cols = {
-    [MAT.SAND]: '#b6a074', [MAT.DIRT]: '#b29b72', [MAT.GRASS]: '#a89a70',
-    [MAT.ROAD]: '#5b574d', [MAT.RUBBLE]: '#a2947f', [MAT.FLOOR]: '#9d9284',
-    [MAT.WALL]: '#8e8271', [MAT.SANDBAG]: '#a4916a', [MAT.TRENCH]: '#4b4436',
-    [MAT.CRATER]: '#8b8069', [MAT.ROCK]: '#8a8274', [MAT.BUNKER]: '#3a3a33', [MAT.TT]: '#4f4636', [MAT.CAMO]: '#6d6a4a'
+    [MAT.SAND]: P.SAND, [MAT.DIRT]: P.DIRT, [MAT.GRASS]: P.GRASS,
+    [MAT.ROAD]: P.ROAD, [MAT.RUBBLE]: P.RUBBLE, [MAT.FLOOR]: P.FLOOR,
+    [MAT.WALL]: P.WALL, [MAT.SANDBAG]: P.SANDBAG, [MAT.TRENCH]: P.TRENCH,
+    [MAT.CRATER]: P.CRATER, [MAT.ROCK]: P.ROCK, [MAT.BUNKER]: P.BUNKER, [MAT.TT]: P.TT, [MAT.CAMO]: P.CAMO,
+    [MAT.WATER]: P.WATER
   };
   // نبني البلاطات بدقة صغيرة وبعدين نكبّرها بنعومة عشان الحدود بين البلاطات تختفي
   const baseC = texCanvas(W.w * 4, W.h * 4);
@@ -6439,6 +6566,9 @@ function setOrder(o) {
 function callFire(type, x, y) {
   const f = FIRE[type];
   if (!f) return;
+  if (f.jet && MODE.id === 'skirmish' && G.map && G.map.air === false) {
+    hint('الخريطة دي مفيش فيها طيران ولا كروت ضربة جوية — ' + G.map.name, 2600); return;
+  }
   if (G.supply < f.cost) { hint('الإمداد مش كفاية — ' + f.name + ' محتاج ' + ar(f.cost), 2400); return; }
   if (f.jet && G.missions.some(m => FIRE[m.type].jet && m.side === 0)) { hint('فيه طائرة في الهوا بالفعل — استنى ترجع', 2400); return; }
   if (G.missions.some(m => m.type === type && m.side === 0)) { hint(f.name + ' شغالة بالفعل — استنى تخلص', 2200); return; }
@@ -6740,7 +6870,8 @@ function startGame(mode, fac, diff) {
   G.dayT = 0.28; G.weather = 'clear'; G.weatherT = rnd(70, 120); G.storm = 0;
   G.lens = false; G.lensData = null; G.showPaths = true; G.supply = (mode === 'tutorial' ? 1600 : 840); G.buildType = null; G.defType = null; G.mines = []; G.mgs = []; G.outposts = [];
 
-  genMap(G.seed, mode);
+  genMap(G.seed, mode, SETUP.map);
+  G.map = W.map;
   R.buildTerrain();
   initMode(mode);
   if (mode === 'tutorial') { TUT.step = 0; TUT.saw = {}; TUT.done = false; }
