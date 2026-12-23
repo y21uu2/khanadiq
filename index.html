@@ -765,6 +765,20 @@ const UTYPES = {
     hp: 330, speed: 5.7, sight: 56, w: 'hellfire', ws: ['chin', 'rocket', 'hellfire'], vehicle: true, flying: true, crew: 2, tickets: 4,
     role: 'مروحية هجومية', only: [0, 1],
     // المرجع: Apache غرب 1552/330/طاقم 2 · Hind شرق 1552/375/طاقم 3 و12 مقعد — المتمردين مفيش عندهم مروحيات
+    fac: { 0: { name: 'Apache', cost: 1552, hp: 330, crew: 2, seats: 0 },
+           1: { name: 'Hind', cost: 1552, hp: 375, crew: 3, seats: 12 } }
+  },
+  ka52: {
+    key: 'ka52', name: 'KA-52', short: 'KA-52', icon: '✈',
+    hp: 345, speed: 5.7, sight: 56, w: 'rocket', ws: ['rocket', 'chin'], vehicle: true, flying: true, crew: 2, tickets: 4,
+    role: 'مروحية صواريخ', only: [1], cost: 1552,
+    // المرجع: KA-52 شرق 1552 إمداد · 345 صحة · طاقم 2 · 24 م/ث · «Rocket helicopter»
+  },
+  uh60: {
+    key: 'uh60', name: 'UH-60 نقل', short: 'UH-60', icon: '🚁',
+    hp: 300, speed: 5.714, sight: 40, w: 'none', vehicle: true, flying: true, crew: 4, tickets: 4,
+    role: 'مروحية نقل', only: [0], cost: 1287,
+    // المرجع: UH-60 غرب 1287 إمداد · 300 صحة · طاقم 4 · 24 م/ث (=5.714 خ/ث) · 12 مقعد · بلا سلاح
     fac: { 0: { name: 'أباتشي', cost: 1552, hp: 330, crew: 2 }, 1: { name: 'هيند', cost: 1552, hp: 375, crew: 3, seats: 12 } }
   },
   tank: {
