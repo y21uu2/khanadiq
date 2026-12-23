@@ -465,6 +465,7 @@
       <table id="vehTable"></table>
     </div>
 
+    <button class="start" id="watchBtn" style="grid-column:1;grid-row:4;background:#1d3a2a">👁 شاهد الـAI بيلعب</button>
     <button class="start" id="startBtn">ابدأ المعركة</button>
     <div class="foot">
       <b>مجاني بالكامل</b> · يشتغل أوفلاين · من غير أي تحميل إضافي<br>
@@ -7917,12 +7918,105 @@ function addMark(x, y, col) {
   G.marks.push({ x, y, life: 0.8, col });
 }
 
+/* ---------- «شاهد الـAI بيلعب»: الجانبين بالـAI + كاميرا بتتحرك لوحدها ---------- */
+const WATCH = { on: false, cmdT: 0, camT: 0, hudT: 0, t: 0, moved: new Set(), kills: 0, shots: 0, zones: 0, supply0: 0 };
+function watchStart() {
+  WATCH.on = true; WATCH.cmdT = 0; WATCH.camT = 0; WATCH.hudT = 0; WATCH.t = 0;
+  WATCH.moved = new Set(); WATCH.kills = 0; WATCH.shots = 0; WATCH.zones = 0;
+  const st = combatStats(); WATCH.shots = (st.shots[0] || 0) + (st.shots[1] || 0);
+  WATCH.kills = G.units.filter(u => u.dead).length;
+  WATCH.zones = (W.zones || []).filter(z => z.owner === 0).length;
+  WATCH.supply0 = Math.round(G.supply);
+  toast('وضع المشاهدة — الـAI بيلعب الجانبين');
+}
+function watchCommander(dt) {
+  if (!WATCH.on) return;
+  WATCH.t += dt;
+  WATCH.cmdT -= dt;
+  if (WATCH.cmdT > 0) return;
+  WATCH.cmdT = 2.5;
+  const zones = (W.zones || []).filter(z => z.owner !== 0);
+  const foes = G.units.filter(u => u.side === 1 && !u.dead);
+  for (const u of G.units) {
+    if (u.side !== 0 || u.dead || u.down > 0 || u.captured) continue;
+    if (u.carriedBy || (u.path && u.path.length) || u.target) continue;
+    let tx = null, ty = null;
+    if (zones.length) {
+      const z = zones.reduce((a, b) => dist(u.x, u.y, a.x, a.y) < dist(u.x, u.y, b.x, b.y) ? a : b);
+      tx = z.x + rnd(-3, 3); ty = z.y + rnd(-3, 3);
+    } else if (foes.length) {
+      const f = foes.reduce((a, b) => dist(u.x, u.y, a.x, a.y) < dist(u.x, u.y, b.x, b.y) ? a : b);
+      tx = f.x + rnd(-3, 3); ty = f.y + rnd(-3, 3);
+    }
+    if (tx == null) continue;
+    orderMove(u, tx, ty, 'attack');
+    WATCH.moved.add(u.id);
+  }
+  // موارد بتتصرف: تعزيزة أو مركبة
+  const alive = G.units.filter(u => u.side === 0 && !u.dead).length;
+  if (G.supply > 600 && alive < armyCap(0)) {
+    if (hasFactory('ground') && G.supply > 1200 && Math.random() < 0.5) buyVehicle('tank');
+    else reinforce(0);
+  }
+}
+function watchCamera(dt) {
+  if (!WATCH.on) return;
+  WATCH.camT -= dt; WATCH.hudT -= dt;
+  if (WATCH.camT <= 0) {
+    WATCH.camT = 7;
+    let best = null, bs = -1;
+    for (const u of G.units) {
+      if (u.dead) continue;
+      let n = 0;
+      for (const o of G.units) if (!o.dead && o.side !== u.side && dist(u.x, u.y, o.x, o.y) < 14) n++;
+      if (n > bs) { bs = n; best = u; }
+    }
+    if (best && bs > 0) centerOn(best.x, best.y, false);
+    else if (W.zones && W.zones.length) { const z = W.zones[Math.floor(Math.random() * W.zones.length)]; centerOn(z.x, z.y, false); }
+  }
+  if (WATCH.hudT <= 0) { WATCH.hudT = 0.5; updateWatchHud(); }
+}
+function watchStats() {
+  const st = combatStats();
+  return {
+    t: Math.round(WATCH.t),
+    blue: G.units.filter(u => u.side === 0 && !u.dead).length,
+    red: G.units.filter(u => u.side === 1 && !u.dead).length,
+    moved: WATCH.moved.size,
+    shots: (st.shots[0] || 0) + (st.shots[1] || 0),
+    kills: G.units.filter(u => u.dead).length,
+    zones: (W.zones || []).filter(z => z.owner === 0).length,
+    zonesAll: (W.zones || []).length,
+    supply: Math.round(G.supply)
+  };
+}
+function updateWatchHud() {
+  let el = document.getElementById('watchHud');
+  if (!WATCH.on) { if (el) el.style.display = 'none'; return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'watchHud';
+    el.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;background:rgba(10,14,12,.82);color:#d8f0c8;font:12px/1.5 system-ui;padding:6px 10px;border:1px solid #35502f;border-radius:8px;direction:rtl;pointer-events:none';
+    document.body.appendChild(el);
+  }
+  el.style.display = 'block';
+  const w = watchStats();
+  el.textContent = `👁 مشاهدة · ${ar(w.t)} ث · أزرق ${ar(w.blue)} · أحمر ${ar(w.red)} · اتحرك ${ar(w.moved)} · طلقات ${ar(w.shots)} · قتلى ${ar(w.kills)} · نقاط ${ar(w.zones)}/${ar(w.zonesAll)} · إمداد ${ar(w.supply)}`;
+}
+
 /* ---------- التهيئة ---------- */
 function initUI() {
   buildMenu();
   document.getElementById('startBtn').onclick = () => {
+    WATCH.on = false;
     goFullscreen();
     startGame(G.mode, G.fac, G.diff);
+  };
+  document.getElementById('watchBtn').onclick = () => {
+    WATCH.on = false;
+    goFullscreen();
+    startGame('skirmish', G.fac, G.diff);
+    watchStart();
   };
   document.getElementById('againBtn').onclick = () => { document.getElementById('end').classList.add('hidden'); startGame(G.mode, G.fac, G.diff); };
   document.getElementById('menuBtn').onclick = () => { document.getElementById('end').classList.add('hidden'); showMenu(); };
@@ -8249,6 +8343,7 @@ function loop(t) {
     G.time += s;
     updateUnits(s);
     AI.update(s);
+    watchCommander(s); watchCamera(s);
     updateMode(s);
     updateParts(s);
     updateDrones(s);
@@ -8529,7 +8624,7 @@ function boot() {
       const dt = 1 / 60, n = Math.min(Math.round(sec * 60), 9000);
       for (let i = 0; i < n; i++) {
         G.time += dt;
-        updateUnits(dt); AI.update(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateAmmoTrucks(dt); updateDiggers(dt); updateLandDrones(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) { SFX.updateEngines(dt); SFX.updateAmbience(); } updateProduction(dt);
+        updateUnits(dt); AI.update(dt); watchCommander(dt); watchCamera(dt); updateMode(dt); updateParts(dt); updateDrones(dt); updateBuildings(dt); updateMgs(dt); updateOutposts(dt); updateSupply(dt); updateAmmoTrucks(dt); updateDiggers(dt); updateLandDrones(dt); updateVisibility(dt); updateSky(dt); digUpdate(dt); if (typeof SFX !== 'undefined' && SFX.updateEngines) { SFX.updateEngines(dt); SFX.updateAmbience(); } updateProduction(dt);
         if (G.lens && i % 30 === 0) R.computeLens();
       }
       updateHUD(1);
@@ -8537,7 +8632,8 @@ function boot() {
       return { t: G.time, units: G.units.length, dead: G.units.filter(u => u.dead).length };
     },
     setCamOnUnit(i) { const u = G.units.filter(x => x.side === 0)[i || 0]; if (u) centerOn(u.x, u.y, true); },
-    end(win, reason) { endGame(!!win, reason || 'اختبار'); }
+    end(win, reason) { endGame(!!win, reason || 'اختبار'); },
+    watch: WATCH, watchStats, watchStart
   };
   window.__g.ready = true;
 }
