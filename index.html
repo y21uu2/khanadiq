@@ -797,10 +797,10 @@ const WEAPONS = {
   rpg:  { name: 'آر بي جي', range: 17, dmg: 90, rpm: 20, burst: 1, spread: 0.03, mags: 3, mag: 1, sup: 0.6, tracer: '#ffb060', antiArmor: true },
   cannon:{ name: 'مدفع الدبابة', range: 24, dmg: 95, rpm: 14, burst: 1, spread: 0.02, mags: 40, mag: 1, sup: 3.2, tracer: '#ffd27a', antiArmor: true, splash: 2.4 },
   techgun: { name: 'رشاش تقيل (تقنية)', range: 18.6, sight: 18.6, min: 1, dmg: 40, vsVehicle: 12, rpm: 500, burst: 8, cycle: 0.96, spread: 0.05, mags: 6, mag: 100, reload: 5, sup: 1.6, tracer: '#ffe08a', antiArmor: true, inf: true, splash: 0.2 },
-  grad: { name: 'صواريخ غراد', range: 81, sight: 81, min: 10.7, dmg: 110, vsVehicle: 40, rpm: 30, burst: 16, cycle: 0.4, spread: 0.05, mags: 1, mag: 16, reload: 45, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.1 },
-  katyusha: { name: 'صواريخ كاتيوشا', range: 81, sight: 81, min: 10.7, dmg: 100, vsVehicle: 35, rpm: 30, burst: 8, cycle: 0.4, spread: 0.06, mags: 1, mag: 8, reload: 40, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.0 },
-  tos:  { name: 'حارق حراري', range: 40, sight: 40, min: 6, dmg: 260, vsVehicle: 60, rpm: 8, burst: 1, cycle: 7.5, spread: 0.03, mags: 1, mag: 24, reload: 30, sup: 4, tracer: '#ff8a3a', antiArmor: true, splash: 4 },
-  howitzer: { name: 'مدفع 155مم', range: 59.5, sight: 59.5, min: 12, dmg: 150, vsVehicle: 45, rpm: 6, burst: 1, cycle: 10, spread: 0.02, mags: 1, mag: 1, reload: 6, sup: 3, tracer: '#ffd27a', antiArmor: true, splash: 2.6 },
+  grad: { name: 'صواريخ غراد', range: 81, sight: 81, min: 10.7, dmg: 110, vsVehicle: 40, rpm: 30, burst: 16, cycle: 0.4, spread: 0.05, mags: 1, mag: 16, reload: 45, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.1, indirect: true },
+  katyusha: { name: 'صواريخ كاتيوشا', range: 81, sight: 81, min: 10.7, dmg: 100, vsVehicle: 35, rpm: 30, burst: 8, cycle: 0.4, spread: 0.06, mags: 1, mag: 8, reload: 40, sup: 2, tracer: '#ffb066', antiArmor: true, splash: 1.0, indirect: true },
+  tos:  { name: 'حارق حراري', range: 40, sight: 40, min: 6, dmg: 260, vsVehicle: 60, rpm: 8, burst: 1, cycle: 7.5, spread: 0.03, mags: 1, mag: 24, reload: 30, sup: 4, tracer: '#ff8a3a', antiArmor: true, splash: 4, indirect: true },
+  howitzer: { name: 'مدفع 155مم', range: 59.5, sight: 59.5, min: 12, dmg: 150, vsVehicle: 45, rpm: 6, burst: 1, cycle: 10, spread: 0.02, mags: 1, mag: 1, reload: 6, sup: 3, tracer: '#ffd27a', antiArmor: true, splash: 2.6, indirect: true },
   tow:  { name: 'صاروخ TOW/موجّه', range: 46.2, sight: 46, min: 3, dmg: 180, vsVehicle: 360, rpm: 6, burst: 1, cycle: 6, spread: 0.012, mags: 1, mag: 2, reload: 12, sup: 3, tracer: '#ff9a5a', antiArmor: true, guided: true, splash: 0.9 },
   gun100:{ name: 'مدفع 100مم', range: 35.7, min: 1.5, dmg: 95, rpm: 12, burst: 1, spread: 0.02, mags: 30, mag: 1, sup: 3, tracer: '#ffd27a', antiArmor: true, splash: 2.2 },
   hmg:  { name: 'رشاش المدرعة', range: 20, dmg: 20, rpm: 520, burst: 9, spread: 0.075, mags: 8, mag: 100, sup: 2.4, tracer: '#ffc257' },
@@ -2442,12 +2442,13 @@ function findTarget(u) {
   if (MODE.id === 'sandbox' && G.sbx && G.sbx.aiOff && sbxOn(u)) return null;   // AI OFF: مفيش هدف ومفيش نار
   let best = null, bd = 1e9;
   const acq = Math.max(u.sight, weaponSight(u));   // نظر السلاح بيوسّع اختيار الهدف بس، مش الضباب
+  const indir = !!(WEAPONS[(UTYPES[u.type] || {}).w] || {}).indirect;   // مدفعية: بتضرب على إحداثيات من غير خط نظر
   for (const o of G.units) {
     if (o.side === u.side || o.dead || o.captured || o.down > 0 || o.surrendered) continue;
     if (o.flying && UTYPES[u.type] && UTYPES[u.type].noAir) continue;   // المرجع: المدرعات مابيضربش مروحيات
     const d = dist(u.x, u.y, o.x, o.y);
     if (d > acq + 4) continue;
-    if (!canSee(u, o, acq)) continue;
+    if (!indir && !canSee(u, o, acq)) continue;
     // القناص بيفضّل الأهداف البعيدة، الرشاش بيفضّل القريب
     let score = d;
     if (u.type === 'marks') score = 40 - d;
@@ -2656,7 +2657,8 @@ function updateUnits(dt) {
 
     // استهداف مع قفل: بيفضل على نفس الهدف لحد ما يموت، وسماحية ٢ ث لو اختفى
     if (u.target && !u.target.dead && u.target.id === u.lockId) {
-      if (canSee(u, u.target, weaponSight(u))) u.lostT = 0;
+      const _w = WEAPONS[(UTYPES[u.type] || {}).w] || {};
+      if (_w.indirect || canSee(u, u.target, weaponSight(u))) u.lostT = 0;
       else { u.lostT = (u.lostT || 0) + dt; if (u.lostT > 2) u.target = null; }
     }
     if (!u.target || u.target.dead || u.target.captured || (u.target && u.target.id !== u.lockId)) {
@@ -2713,7 +2715,7 @@ function updateUnits(dt) {
       const d = dist(u.x, u.y, u.target.x, u.target.y);
       const w = weaponFor(u, u.target);
       const wRng = (!u.target.flying && w.groundRange) ? w.groundRange : w.range;
-      if (d <= wRng && d >= (w.min || 0) && (!w.airOnly || u.target.flying) && canSee(u, u.target, w.sight || 0)) {
+      if (d <= wRng && d >= (w.min || 0) && (!w.airOnly || u.target.flying) && (w.indirect || canSee(u, u.target, w.sight || 0))) {
         u.facing = Math.atan2(u.target.y - u.y, u.target.x - u.x);
         if (!u.path) u.state = 'engage';
         aimAndFire(u, u.target, dt);
@@ -2995,6 +2997,21 @@ function aimAndFire(u, tgt, dt) {
   const aimNeed = (cyc + (u.suppression > 40 ? 0.5 : 0)) / (supRate * sbxM(u, 'rate'));
   if (u.aimT < aimNeed) return;
   u.aimT = 0;
+
+  if (w.indirect) {
+    // مدفعية غير مباشرة: قذيفة بتنزل بقوس على إحداثيات الهدف (مفيش خط نظر ومفيش إصابة مباشرة)
+    const spreadM = (w.spread || 0) * d;
+    const tx = tgt.x + rnd(-1, 1) * spreadM, ty = tgt.y + rnd(-1, 1) * spreadM;
+    const fall = clamp(1 - (d / w.range) * 0.35, 0.45, 1);
+    const flight = clamp(d / 60, 0.9, 4.5);
+    const endlessA = MODE.id === 'sandbox' && G.sbx && G.sbx.ammo === 'endless' && sbxOn(u);
+    if (!w.inf && !endlessA) setAmmo(u, w, Math.max(0, ammoOf(u, w) - 1));
+    G.parts.push({ t: 'shell', x: tx, y: ty, life: flight, max: flight, radius: w.splash || 1.8, dmg: w.dmg * fall, k: 'arty' });
+    u.muzzle = 0.08;
+    SFX.shot(w.key || 'mortar');
+    if (u.side === 0 && Math.random() < 0.2) toast('ضربة مدفعية');
+    return;
+  }
 
   const burst = w.inf ? w.burst : Math.min(w.burst, Math.ceil(ammoOf(u, w)));
   const shots = [];
