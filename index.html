@@ -1140,7 +1140,8 @@ function genMap(seed, modeId, mapId) {
       3: [[0.3, 0.72], [0.7, 0.28], [0.5, 0.16]],
       4: [[0.26, 0.72], [0.74, 0.28], [0.5, 0.14], [0.5, 0.88]]
     };
-    const tpts = TOWNPTS[M.towns || 3] || TOWNPTS[3];
+    const tcount = (M.towns === undefined || M.towns === null) ? 3 : M.towns;
+    const tpts = tcount === 0 ? [] : (TOWNPTS[tcount] || TOWNPTS[3]);
     const tnames = ['١', '٢', '٣', '٤'];
     tpts.forEach((p, i) => {
       const tx = Math.floor(W.w * p[0]), ty = Math.floor(W.h * p[1]);
@@ -3198,7 +3199,7 @@ function bindSetup() {
   window.__genRepaint = paintMapDesc;
   const gnum = k => v => { SETUP.gen[k] = Number(v); paintMapDesc(); };
   group('#genSize', 'z', 'size', gnum('size'));
-  group('#genSeason', 's', 'season', gnum('season'));
+  group('#genSeason', 's', 'season', v => { SETUP.gen.season = v; paintMapDesc(); });
   group('#genTowns', 't', 'towns', gnum('towns'));
   group('#genRivers', 'r', 'rivers', gnum('rivers'));
   group('#genHills', 'h', 'hills', gnum('hills'));
