@@ -6537,13 +6537,13 @@ R.drawOverlay = function () {
         if (u.dead || u.side !== 0) continue;
         const w = weaponFor(u, null);
         if (!w || !w.range) continue;
-        const c = this.project(u.x, u.y);
+        const pc = this.project(u.x, u.y);
         const px = this.project(u.x + w.range, u.y);
         const py = this.project(u.x, u.y + w.range);
-        if (!c || !px || !py) continue;
-        const rx = Math.abs(px.x - c.x), ry = Math.abs(py.y - c.y);
+        if (!pc || !px || !py) continue;
+        const rx = Math.abs(px.x - pc.x), ry = Math.abs(py.y - pc.y);
         c.save(); c.globalAlpha = 0.28; c.strokeStyle = '#c8b184'; c.lineWidth = 1.5;
-        c.beginPath(); c.ellipse(c.x, c.y, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2); c.stroke(); c.restore();
+        c.beginPath(); c.ellipse(pc.x, pc.y, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2); c.stroke(); c.restore();
       }
     }
     if (V.targets) {
