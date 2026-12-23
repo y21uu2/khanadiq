@@ -526,7 +526,7 @@ const FACTIONS = [
     col: '#5b7f9c', col2: '#8fb2c9', dark: '#33465a',
     acc: 1.12, morale: 1.05, armor: 0.86, count: 0.9,
     // من المرجع (factions): بداية 30.6 · سقف تعبئة 16 · مشاة 100% · مخروط تصويب x1 (وأعلى رتبة x0.76) · ارتداد x1 · مفيش أنفاق · فيه طيران
-    pool: 30.6, cap: 16, infPrice: 1, aimCone: 1, aimTop: 0.76, recoil: 1, tunnels: false, air: true
+    pool: 30.6, cap: 16, infPrice: 1, aimCone: 1, aimTop: 0.76, recoil: 1, jam: 500, jamTop: 2083, tunnels: false, air: true
   },
   {
     id: 1, key: 'east', name: 'الشرق', short: 'شرقي',
@@ -534,7 +534,7 @@ const FACTIONS = [
     col: '#7d4a3a', col2: '#b5765c', dark: '#4a2a20',
     acc: 0.95, morale: 1.0, armor: 0.95, count: 1.15,
     // من المرجع: بداية 36 · سقف 20 · مشاة 100% · تصويب x1 (أعلى رتبة x0.76) · ارتداد x1 · مفيش أنفاق · فيه طيران
-    pool: 36, cap: 20, infPrice: 1, aimCone: 1, aimTop: 0.76, recoil: 1, tunnels: false, air: true
+    pool: 36, cap: 20, infPrice: 1, aimCone: 1, aimTop: 0.76, recoil: 1, jam: 500, jamTop: 2083, tunnels: false, air: true
   },
   {
     id: 2, key: 'rebels', name: 'المتمردين', short: 'متمردين',
@@ -542,7 +542,7 @@ const FACTIONS = [
     col: '#6d6a3c', col2: '#a5a05c', dark: '#403f22',
     acc: 0.88, morale: 0.88, armor: 1.0, count: 1.3,
     // من المرجع: بداية 45 · سقف 26 · مشاة بنص السعر · تصويب x1.5 (أعلى رتبة x0.98) · ارتداد x1.7 · بينحفر أنفاق · مفيش ضربات جوية
-    pool: 45, cap: 26, infPrice: 0.5, aimCone: 1.5, aimTop: 0.98, recoil: 1.7, tunnels: true, air: false
+    pool: 45, cap: 26, infPrice: 0.5, aimCone: 1.5, aimTop: 0.98, recoil: 1.7, jam: 200, jamTop: 833, tunnels: true, air: false
   }
 ];
 
@@ -644,6 +644,8 @@ const NAMES = {
 };
 const RANKS = ['جندي', 'عريف', 'رقيب', 'رقيب أول', 'مساعد'];
 const RANK_XP = [0, 60, 160, 320, 560];
+// زمن فك العطل: ٦٠ ثانية — قرارنا إحنا، المرجع بيدي احتمال العطل بس (1/500 غرب وشرق · 1/200 متمردين · وأعلى رتبة 1/2083 و1/833)
+const JAM_T = 60;
 
 /* ---------------- المودات ---------------- */
 const MODES = [
@@ -2098,6 +2100,12 @@ function updateUnits(dt) {
       }
     }
 
+    // عطل السلاح: ٦٠ ث مش من المرجع (المرجع بيدي الاحتمال بس)
+    if (u.jamT > 0) {
+      u.jamT -= dt;
+      if (u.jamT <= 0) { u.jamT = 0; u.bubble = 'السلاح رجع'; u.bubbleT = 1.2; }
+    }
+
     // إعادة تلقيم
     if (u.reloadT > 0) {
       u.reloadT -= dt;
@@ -2281,6 +2289,7 @@ function stepPath(u, dt, mul = 1) {
 function combatStats() { const s = G.stats || (G.stats = {}); if (!s.pSum) s.pSum = [0,0]; if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; if (!s.byUnit) s.byUnit = {}; if (!s.byTarget) s.byTarget = {}; return s; }
 function aimAndFire(u, tgt, dt) {
   const w = weaponFor(u, tgt);
+  if (u.jamT > 0) return;
   if (u.reloadT > 0) return;
   if (!w.inf && ammoOf(u, w) <= 0) return;
   // الكبت مبيوقفش النار أبدًا: بيقلل الدقة ومعدل النار بس
@@ -2306,6 +2315,18 @@ function aimAndFire(u, tgt, dt) {
     tgt.incoming = (tgt.incoming || 0) + 1; tgt.lastHitT = G.time;
     const bu = ST.byUnit[u.id] || (ST.byUnit[u.id] = { side: u.side, shots: 0, hits: 0, dmg: 0 });
     bu.shots++;
+    // العطل: احتمال لكل طلقة من المرجع (1/500 غرب وشرق · 1/200 متمردين · أعلى رتبة 1/2083 و1/833)
+    {
+      const j0 = fac.jam || 500, jTop = fac.jamTop || j0;
+      const jk = 1 / (j0 + (jTop - j0) * clamp((u.rank || 0) / 4, 0, 1));
+      if (Math.random() < jk) {
+        u.jamT = JAM_T;
+        u.bubble = 'عطل'; u.bubbleT = 1.5;
+        if (u.side === 0) { hint('السلاح عطّل — فك العطل ٦٠ ث (الزمن قرارنا، مش من المرجع)', 2400); toast('عطل في السلاح'); }
+        ST.jams = (ST.jams || 0) + 1;
+        break;
+      }
+    }
     // دقة: نموذج المسافة عندنا — المرجع مالوش جدول دقة.
     // p = 1 − 0.65 × (المسافة ÷ أقصى مدى)، بحد أدنى 0.35 وأقصى 0.98 (جنب 98٪ · أقصى مدى 35٪)
     const supMult = (u.suppression > 40 ? 0.55 : 1) * supAcc;
