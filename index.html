@@ -524,25 +524,25 @@ const FACTIONS = [
     id: 0, key: 'west', name: 'التحالف الغربي', short: 'غربي',
     desc: 'تسليح متقدم ودقة أعلى، عدد أقل',
     col: '#5b7f9c', col2: '#8fb2c9', dark: '#33465a',
-    acc: 1, morale: 1.05, armor: 0.86, count: 0.9,
-    // من المرجع (factions): بداية 30.6 · سقف تعبئة 16 · سعر المشاة 100% · مخروط تصويب x1 · ارتداد x1 · عطل 1/500 · مفيش أنفاق
-    pool: 30.6, cap: 16, infPrice: 1, aimCone: 1, recoil: 1, jam: 500, tunnels: false, air: true
+    acc: 1.12, morale: 1.05, armor: 0.86, count: 0.9,
+    // من المرجع (factions): بداية 30.6 · سقف تعبئة 16 · مشاة 100% · مخروط تصويب x1 (وأعلى رتبة x0.76) · ارتداد x1 · مفيش أنفاق · فيه طيران
+    pool: 30.6, cap: 16, infPrice: 1, aimCone: 1, aimTop: 0.76, recoil: 1, tunnels: false, air: true
   },
   {
     id: 1, key: 'east', name: 'الشرق', short: 'شرقي',
     desc: 'عدد أكبر ورشاشات تقيلة، دقة أقل شوية',
     col: '#7d4a3a', col2: '#b5765c', dark: '#4a2a20',
-    acc: 1, morale: 1.0, armor: 0.95, count: 1.15,
-    // من المرجع: بداية 36 · سقف 20 · مشاة 100% · تصويب x1 · ارتداد x1 · عطل 1/500 · مفيش أنفاق
-    pool: 36, cap: 20, infPrice: 1, aimCone: 1, recoil: 1, jam: 500, tunnels: false, air: true
+    acc: 0.95, morale: 1.0, armor: 0.95, count: 1.15,
+    // من المرجع: بداية 36 · سقف 20 · مشاة 100% · تصويب x1 (أعلى رتبة x0.76) · ارتداد x1 · مفيش أنفاق · فيه طيران
+    pool: 36, cap: 20, infPrice: 1, aimCone: 1, aimTop: 0.76, recoil: 1, tunnels: false, air: true
   },
   {
     id: 2, key: 'rebels', name: 'المتمردين', short: 'متمردين',
     desc: 'خفة وكر وفر، عزيمة أضعف لكن أعداد كبيرة',
     col: '#6d6a3c', col2: '#a5a05c', dark: '#403f22',
-    acc: 1 / 1.5, morale: 0.88, armor: 1.0, count: 1.3,
-    // من المرجع: بداية 45 · سقف 26 · مشاة بنص السعر · تصويب x1.5 · ارتداد x1.7 · عطل 1/200 · بينحفر أنفاق · مفيش ضربات جوية
-    pool: 45, cap: 26, infPrice: 0.5, aimCone: 1.5, recoil: 1.7, jam: 200, tunnels: true, air: false
+    acc: 0.88, morale: 0.88, armor: 1.0, count: 1.3,
+    // من المرجع: بداية 45 · سقف 26 · مشاة بنص السعر · تصويب x1.5 (أعلى رتبة x0.98) · ارتداد x1.7 · بينحفر أنفاق · مفيش ضربات جوية
+    pool: 45, cap: 26, infPrice: 0.5, aimCone: 1.5, aimTop: 0.98, recoil: 1.7, tunnels: true, air: false
   }
 ];
 
@@ -2278,7 +2278,7 @@ function stepPath(u, dt, mul = 1) {
 }
 
 /* ---------------- القتال ---------------- */
-function combatStats() { const s = G.stats || (G.stats = {}); if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; if (!s.byUnit) s.byUnit = {}; if (!s.byTarget) s.byTarget = {}; return s; }
+function combatStats() { const s = G.stats || (G.stats = {}); if (!s.pSum) s.pSum = [0,0]; if (!s.shots) s.shots = [0,0]; if (!s.hits) s.hits = [0,0]; if (!s.dmg) s.dmg = [0,0]; if (!s.byUnit) s.byUnit = {}; if (!s.byTarget) s.byTarget = {}; return s; }
 function aimAndFire(u, tgt, dt) {
   const w = weaponFor(u, tgt);
   if (u.reloadT > 0) return;
@@ -2309,8 +2309,14 @@ function aimAndFire(u, tgt, dt) {
     // دقة: نموذج المسافة عندنا — المرجع مالوش جدول دقة.
     // p = 1 − 0.65 × (المسافة ÷ أقصى مدى)، بحد أدنى 0.35 وأقصى 0.98 (جنب 98٪ · أقصى مدى 35٪)
     const supMult = (u.suppression > 40 ? 0.55 : 1) * supAcc;
+    // مخروط التصويب: من المرجع (factions) — x1/x1/x1.5، وبيضيق مع أعلى رتبة (x0.76/x0.76/x0.98). بينهم خط مستقيم (تنفيذي).
+    const rankK = clamp((u.rank || 0) / 4, 0, 1);
+    const cone = fac.aimCone + ((fac.aimTop === undefined ? fac.aimCone : fac.aimTop) - fac.aimCone) * rankK;
+    // الارتداد: من المرجع x1/x1/x1.7 — بيضرب الدقة في آخر الدفعة (x1 = مفيش تأثير)
+    const recoilK = 1 + ((fac.recoil || 1) - 1) * (burst > 1 ? i / (burst - 1) : 0);
     const blind = u.cover >= 2 && Math.random() < 0.25; // ضرب نار أعمى فوق الحاجز
-    let p = clamp(1 - 0.65 * (d / w.range), 0.35, 0.98) * supMult;
+    let p = clamp(1 - 0.65 * (d / w.range), 0.35, 0.98) * supMult / cone / recoilK;
+    if (ST.pSum) ST.pSum[u.side === 0 ? 0 : 1] += p;
     if (blind) p *= 0.55;
     if (w.guided) p = 1;              // صاروخ موجّه بالليزر
     if (w.atgm) p = 0.8;              // ATGM: 80٪ إصابة (المرجع)
