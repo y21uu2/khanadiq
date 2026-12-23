@@ -928,6 +928,26 @@ const FIRE = {
   mines:  { key: 'mines', name: 'ألغام جوية', cost: 2000, prep: 20, rounds: 10, spread: 0.4, radius: 2.0, dmg: 90, gap: 0.22, fall: 0.8, lane: 16, jet: true, mine: true }
 };
 
+/* ---------- مفاتيح الأسلحة (الاسم في WEAPONS) للصوت ---------- */
+Object.keys(WEAPONS).forEach(k => { WEAPONS[k].key = k; });
+
+/* نغمات الطلقات: ١٣ سلاح — الفرق في المرشّح والمدة والحجم (قرارنا، مفيش أرقام صوت في المرجع) */
+const SHOT_SPECS = {
+  ak:      { filter: 'bandpass', freq: 1250, q: 0.7, vol: 0.26, dur: 0.10, oscFrom: 190, oscTo: 70 },
+  smg:     { filter: 'bandpass', freq: 1650, q: 0.8, vol: 0.18, dur: 0.07, oscFrom: 220, oscTo: 90 },
+  dmr:     { filter: 'bandpass', freq: 1000, q: 0.9, vol: 0.34, dur: 0.15, oscFrom: 150, oscTo: 52 },
+  mg:      { filter: 'bandpass', freq: 820,  q: 0.7, vol: 0.42, dur: 0.10, oscFrom: 170, oscTo: 65 },
+  hmg:     { filter: 'bandpass', freq: 700,  q: 0.6, vol: 0.55, dur: 0.12, oscFrom: 150, oscTo: 55 },
+  enggun:  { filter: 'bandpass', freq: 1500, q: 0.9, vol: 0.16, dur: 0.06, oscFrom: 240, oscTo: 100 },
+  rpg:     { filter: 'lowpass',  freq: 900,  q: 0.5, vol: 0.50, dur: 0.28, oscFrom: 130, oscTo: 40 },
+  rocket:  { filter: 'lowpass',  freq: 600,  q: 0.5, vol: 0.60, dur: 0.34, oscFrom: 110, oscTo: 34 },
+  cannon:  { filter: 'bandpass', freq: 380,  q: 0.6, vol: 1.00, dur: 0.42, oscFrom: 110, oscTo: 38 },
+  chin:    { filter: 'bandpass', freq: 900,  q: 0.6, vol: 0.35, dur: 0.08, oscFrom: 175, oscTo: 70 },
+  flak35:  { filter: 'bandpass', freq: 600,  q: 0.7, vol: 0.45, dur: 0.09, oscFrom: 160, oscTo: 60 },
+  sam3m9:  { filter: 'lowpass',  freq: 420,  q: 0.5, vol: 0.70, dur: 0.50, oscFrom: 100, oscTo: 30 },
+  hellfire:{ filter: 'lowpass',  freq: 450,  q: 0.5, vol: 0.65, dur: 0.45, oscFrom: 105, oscTo: 32 }
+};
+
 /* ---------- محرك صوت مركّب بالكود: مفيش أي ملف صوتي ---------- */
 const SFX = {
   ctx: null, master: null, buf: null, last: {}, on: true, count: 0, budget: 0, budgetT: 0,
@@ -939,6 +959,7 @@ const SFX = {
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.5;
     this.master.connect(this.ctx.destination);
+    if (!this.buffers) this.prerender();
   },
   noiseBuf() {
     if (this.buf) return this.buf;
@@ -957,25 +978,80 @@ const SFX = {
     this.count++;
     return true;
   },
+  // رندر كل نوع مرة واحدة عند التحميل في AudioBuffer — مفيش بناء أصوات لحظة الطلقة
+  async prerender() {
+    if (this.buffers) return this.buffers;
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    this.buffers = {};
+    if (!Ctx) return this.buffers;
+    for (const kind of Object.keys(SHOT_SPECS)) {
+      const SP = SHOT_SPECS[kind];
+      const dur = Math.max(0.25, SP.dur + 0.2);
+      const oc = new Ctx(1, Math.ceil(44100 * dur), 44100);
+      const noise = oc.createBufferSource(); noise.buffer = this.noiseBufFor(oc);
+      noise.playbackRate.value = 1.6;
+      const bp = oc.createBiquadFilter(); bp.type = SP.filter; bp.frequency.value = SP.freq; bp.Q.value = SP.q;
+      const g = oc.createGain();
+      g.gain.setValueAtTime(SP.vol, 0);
+      g.gain.exponentialRampToValueAtTime(0.0008, SP.dur);
+      noise.connect(bp); bp.connect(g); g.connect(oc.destination);
+      noise.start(0); noise.stop(dur);
+      const o = oc.createOscillator(), og = oc.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(SP.oscFrom, 0);
+      o.frequency.exponentialRampToValueAtTime(SP.oscTo, 0.13);
+      og.gain.setValueAtTime(SP.vol * 0.9, 0);
+      og.gain.exponentialRampToValueAtTime(0.0008, 0.15);
+      o.connect(og); og.connect(oc.destination);
+      o.start(0); o.stop(0.17);
+      try { this.buffers[kind] = await oc.startRendering(); } catch (e) { this.buffers[kind] = null; }
+    }
+    return this.buffers;
+  },
+  noiseBufFor(ctx) {
+    const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.6), ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  },
   shot(kind) {
-    if (!this.gate('shot', 30)) return;
+    this.counts = this.counts || {};
+    // سقف الأصوات المتزامنة: لو عدّينا MAX_VOICES نسكت الجديد (الأهمية للصوت الأقرب/الأعلى)
+    const MAX_VOICES = 6;
+    if ((this.active || 0) >= MAX_VOICES) { this.dropped = (this.dropped || 0) + 1; this.counts.dropped = this.dropped; return; }
+    if (!this.gate('shot', 30)) { this.dropped = (this.dropped || 0) + 1; this.counts.dropped = this.dropped; return; }
+    this.counts['shot_' + kind] = (this.counts['shot_' + kind] || 0) + 1;
+    // من البافر الجاهز لو موجود (مفيش بناء أوسكيلاتورز وقت الطلقة)
+    const buf = this.buffers && this.buffers[kind];
+    if (buf && this.ctx) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      src.connect(this.master);
+      this.active = (this.active || 0) + 1;
+      src.onended = () => { this.active = Math.max(0, (this.active || 1) - 1); };
+      src.start();
+      return;
+    }
+    const SP = SHOT_SPECS[kind] || SHOT_SPECS.ak;
     const c = this.ctx, t = c.currentTime;
     const src = c.createBufferSource(); src.buffer = this.noiseBuf();
     src.playbackRate.value = 1.6;
     const bp = c.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.value = kind === 'cannon' ? 380 : kind === 'mg' ? 820 : 1250;
-    bp.Q.value = 0.7;
+    bp.type = SP.filter;
+    bp.frequency.value = SP.freq;
+    bp.Q.value = SP.q;
     const g = c.createGain();
-    const vol = kind === 'cannon' ? 1.0 : kind === 'mg' ? 0.42 : 0.26;
-    const dur = kind === 'cannon' ? 0.42 : 0.10;
+    const vol = SP.vol;
+    const dur = SP.dur;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     src.connect(bp); bp.connect(g); g.connect(this.master);
     src.start(t); src.stop(t + dur + 0.05);
     const o = c.createOscillator(), og = c.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(kind === 'cannon' ? 110 : 190, t);
-    o.frequency.exponentialRampToValueAtTime(kind === 'cannon' ? 38 : 70, t + 0.13);
+    o.frequency.setValueAtTime(SP.oscFrom, t);
+    o.frequency.exponentialRampToValueAtTime(SP.oscTo, t + 0.13);
     og.gain.setValueAtTime(vol * 0.9, t);
     og.gain.exponentialRampToValueAtTime(0.0008, t + 0.15);
     o.connect(og); og.connect(this.master);
@@ -2632,7 +2708,7 @@ function aimAndFire(u, tgt, dt) {
     if (Math.random() < 0.7) addTracer(u.x, u.y, tgt.x + rnd(-0.35, 0.35), tgt.y + rnd(-0.35, 0.35), w.tracer);
   }
   u.muzzle = 0.08;
-  SFX.shot(u.vehicle ? 'cannon' : (w === WEAPONS.mg || w === WEAPONS.hmg ? 'mg' : 'rifle'));
+  SFX.shot(w.key || (u.vehicle ? 'cannon' : 'ak'));
   u.fireT = 60 / w.rpm * 3;
   if (!w.inf && ammoOf(u, w) <= 0) { u.reloadT = w.reload || 2.2; if (u.side === 0) SFX.say('s_no_ammo', 7); }
 }
