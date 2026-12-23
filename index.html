@@ -505,6 +505,10 @@ const UTYPES = {
     hp: 95, speed: 2.3, sight: 20, w: 'rpg',
     role: 'at'
   },
+  heli: {
+    key: 'heli', name: 'مروحية هجومية', short: 'مروحية', icon: '✈',
+    hp: 330, speed: 5.7, sight: 30, w: 'hmg', vehicle: true, flying: true, crew: 2, tickets: 4
+  },
   tank: {
     key: 'tank', name: 'دبابة', short: 'دبابة', icon: '▰',
     hp: 560, speed: 2.5, sight: 25, w: 'cannon', vehicle: true, crew: 2, tickets: 4
@@ -1493,7 +1497,7 @@ function makeUnit(side, fac, typeKey, x, y) {
     digTile: null, digT: 0, grenadeCD: 0, smokeCD: 0, throwG: null,
     fleeT: 0, surrendered: false, captured: false, hitFlash: 0, muzzle: 0, walkPhase: rnd(0, 6),
     facCol: f.col, facCol2: f.col2,
-    vehicle: !!t.vehicle, armor: t.vehicle ? 0.12 : 1, turret: 0
+    vehicle: !!t.vehicle, flying: !!t.flying, armor: t.vehicle ? 0.12 : 1, turret: 0
   };
 }
 
@@ -1577,7 +1581,7 @@ function findTarget(u) {
 }
 
 /* ---------------- الأوامر ---------------- */
-function pathFor(u, x, y) { return findPath(u.x, u.y, x, y, 5000, !!u.vehicle); }
+function pathFor(u, x, y) { return u.flying ? [{ x: Math.floor(x), y: Math.floor(y) }] : findPath(u.x, u.y, x, y, 5000, !!u.vehicle); }
 
 function orderMove(u, x, y, mode) {
   if (u.dead || u.down > 0 || u.captured) return;
@@ -2011,7 +2015,8 @@ function stepPath(u, dt, mul = 1) {
     u.facing = Math.atan2(dy, dx);
     u.walkPhase += dt * 9;
   }
-  // تباعد بين الجنود
+  // تباعد بين الجنود (الطاير مش بيتزاحم مع اللي على الأرض)
+  if (u.flying) { u.x = clamp(u.x, 0.5, W.w - 0.5); u.y = clamp(u.y, 0.5, W.h - 0.5); return; }
   for (const o of G.units) {
     if (o === u || o.dead || o.down > 0) continue;
     const dd = dist2(u.x, u.y, o.x, o.y);
@@ -3214,7 +3219,8 @@ function defPlan(n) {
   // الرجال بينمو +٧٠٪ كل موجة من أول موجة (٢ مدرعات مليانة)، والمدرعات بتشيلهم
   const men = Math.max(DEFW.ifvCrew, Math.round(DEFW.firstIfv * DEFW.ifvCrew * Math.pow(DEFW.growth, n - 1) * mul));
   const ifv = Math.ceil(men / DEFW.ifvCrew);
-  return { ifv, men, armour: n >= DEFW.armourFrom ? Math.max(1, Math.round(Math.pow(DEFW.growth, n - DEFW.armourFrom))) : 0 };
+  return { ifv, men, armour: n >= DEFW.armourFrom ? Math.max(1, Math.round(Math.pow(DEFW.growth, n - DEFW.armourFrom))) : 0,
+           air: n >= DEFW.airFrom ? 1 : 0 };   // الأصل: طيران من الموجة ٧
 }
 function defMenOnMap() {
   return G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered && !u.vehicle).length;
@@ -3255,6 +3261,7 @@ function spawnWave(n, sx, sy) {
   const comp = ['rifle', 'rifle', 'mg', 'medic', 'marks', 'at'];
   for (let i = 0; i < plan.men; i++) push(comp[i % comp.length], 1);
   push('tank', plan.armour);                   // مدرعات من الموجة ٣
+  push('heli', plan.air);                      // طيران من الموجة ٧
   MODE.wavePlan = plan;
   defFlush();
   toast(`الموجة ${ar(n)} جاية!`);
@@ -5095,6 +5102,23 @@ function makeDroneMesh(d) {
   return g;
 }
 
+function makeHeliMesh(u) {
+  const g = new THREE.Group();
+  const col = u.side === 0 ? 0x6f7f5a : 0x7a5f4a;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 2.4), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
+  body.position.y = 0.3; body.castShadow = true; g.add(body);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 1.9), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
+  tail.position.set(0, 0.42, -2.0); g.add(tail);
+  const rotor = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.06, 0.28), new THREE.MeshStandardMaterial({ color: 0x22251f, roughness: 0.9 }));
+  rotor.position.y = 0.72; g.add(rotor);
+  const rotor2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 5.4), new THREE.MeshStandardMaterial({ color: 0x22251f, roughness: 0.9 }));
+  rotor2.position.y = 0.72; g.add(rotor2);
+  const skid = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.6), new THREE.MeshStandardMaterial({ color: 0x2a2d26, roughness: 0.9 }));
+  skid.position.y = 0.02; g.add(skid);
+  g.userData = { rotors: [rotor, rotor2], heli: true };
+  return g;
+}
+
 /* ---------- الرسم ---------- */
 R.draw = function (dt) {
   if (!this.ready) return;
@@ -5110,13 +5134,14 @@ R.draw = function (dt) {
     seen.add(u.id);
     let g = this.units.get(u.id);
     if (!g) {
-      g = makeTankMesh(u);
+      g = u.flying ? makeHeliMesh(u) : makeTankMesh(u);
       this.scene.add(g);
       this.units.set(u.id, g);
     }
-    g.position.set(u.x - W.w / 2, 0, u.y - W.h / 2);
+    g.position.set(u.x - W.w / 2, u.flying ? 6.5 : 0, u.y - W.h / 2);
     g.rotation.y = -(u.facing || 0);
     if (g.userData.turret) g.userData.turret.rotation.y = -(u.turret || u.facing || 0);
+    if (u.flying && g.userData.rotors) for (const r of g.userData.rotors) r.rotation.y += dt * 26;
     if (g.userData.wheels) {
       const lp = g.userData.lastPos || { x: u.x, y: u.y };
       const dd = Math.hypot(u.x - lp.x, u.y - lp.y);
