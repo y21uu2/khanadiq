@@ -3395,7 +3395,9 @@ function villageBonus(side) {
 /* ---------- لوري الإمداد (البند ٢٦) ---------- */
 const LORRY_CAP = 3;          // السقف ٣ — قرارنا، المرجع مابيديش رقم
 const LORRY_COST = 430;       // في المودات اللي مفيش فيها تذاكر: سعر الإمداد = سعر المدرعة (أرخص مركبة)
-function lorryPriceLabel() { return MODE.tickets ? '١ تذكرة' : ar(LORRY_COST) + ' إمداد'; }
+const LORRY_TICKET_MODES = ['skirmish', 'frontlines'];  // بس المودات اللي فيها تذاكر
+function lorryUsesTickets() { return LORRY_TICKET_MODES.indexOf(MODE.id) >= 0 && !!MODE.tickets; }
+function lorryPriceLabel() { return lorryUsesTickets() ? '١ تذكرة' : ar(LORRY_COST) + ' إمداد'; }
 function lorryEdgeSpot() {
   const hq = W.spawn[0];
   const cands = [{ x: 4, y: hq.y }, { x: W.w - 4, y: hq.y }, { x: hq.x, y: 4 }, { x: hq.x, y: W.h - 4 }];
@@ -3411,7 +3413,7 @@ function spawnLorry(fromEdge) {
 function buyLorry() {
   G.lorryOwned = G.lorryOwned || 1;
   if (G.lorryOwned >= LORRY_CAP) { hint('سقف اللوري ' + ar(LORRY_CAP) + ' — قرارنا، المرجع مابيديش رقم', 2600); return false; }
-  if (MODE.tickets) {
+  if (lorryUsesTickets()) {
     if (MODE.tickets[0] <= 1) { hint('التذاكر مش كفاية — اللوري بتذكرة واحدة', 2400); SFX.field('w_supply'); return false; }
     MODE.tickets[0] -= 1;
   } else {
