@@ -290,6 +290,7 @@
         <button class="ob" data-o="attack"><span class="g">⌖</span>هجوم</button>
         <button class="ob" data-o="hold"><span class="g">▣</span>ثبّت</button>
         <button class="ob" data-o="dig"><span class="g">⛏</span>احفر</button>
+        <button class="ob" data-o="tunnel" style="display:none"><span class="g">◍</span>نفق</button>
         <button class="ob" data-o="grenade"><span class="g">✦</span>قنبلة</button>
         <button class="ob" data-o="smoke"><span class="g">◌</span>دخان</button>
         <button class="ob" data-o="build"><span class="g">🏗</span>بناء</button>
@@ -646,6 +647,9 @@ const RANKS = ['جندي', 'عريف', 'رقيب', 'رقيب أول', 'مساع�
 const RANK_XP = [0, 60, 160, 320, 560];
 // زمن فك العطل: ٦٠ ثانية — قرارنا إحنا، المرجع بيدي احتمال العطل بس (1/500 غرب وشرق · 1/200 متمردين · وأعلى رتبة 1/2083 و1/833)
 const JAM_T = 60;
+// نفق المتمردين: ١٢٠ ث حفر (الخندق ٨٫٣ ث للخانة) — قرارنا إحنا، المرجع بيقول إن أي فرقة بتحفرها بس من غير أرقام
+const TUN_T = 120;
+const TUN_RANGE = 60;   // أقصى مسافة بين المدخل والمخرج (قرارنا)
 
 /* ---------------- المودات ---------------- */
 const MODES = [
@@ -973,7 +977,7 @@ function genMap(seed, modeId, mapId) {
   W.block = new Uint8Array(W.w * W.h);
   W.cost = new Float32Array(W.w * W.h).fill(1);
   W.prog = new Float32Array(W.w * W.h);
-  W.decor = []; W.zones = []; W.towns = []; W.aids = []; W.cache = []; W.digQueue = []; W.buildings = [];
+  W.decor = []; W.zones = []; W.towns = []; W.aids = []; W.cache = []; W.digQueue = []; W.buildings = []; W.tunnels = [];
   W.spawn = [{ x: 7, y: W.h / 2 }, { x: W.w - 8, y: W.h / 2 }];
 
   // أرضية أساسية
@@ -2104,6 +2108,51 @@ function updateUnits(dt) {
     if (u.jamT > 0) {
       u.jamT -= dt;
       if (u.jamT <= 0) { u.jamT = 0; u.bubble = 'السلاح رجع'; u.bubbleT = 1.2; }
+    }
+
+    // نفق: حفر طويل، ومدخل/مخرج ثابتين، وميتفتحش لو العدو شايف المكان
+    if (u.tunDig != null && W.tunnels && W.tunnels[u.tunDig]) {
+      const T = W.tunnels[u.tunDig];
+      if (!T.done && dist(u.x, u.y, T.x + 0.5, T.y + 0.5) < 1.8) {
+        T.prog += dt;
+        u.bubble = 'نفق ' + Math.round(Math.min(1, T.prog / TUN_T) * 100) + '%'; u.bubbleT = 0.4;
+        if (T.prog >= TUN_T) {
+          const seen = G.units.some(e => e.side !== u.side && !e.dead && !e.captured && dist(e.x, e.y, T.x + 0.5, T.y + 0.5) < 14 && canSee(e, { x: T.x + 0.5, y: T.y + 0.5 }));
+          if (seen) { W.tunnels[u.tunDig] = null; if (u.side === 0) hint('العدو شايف المكان — النفق ما اتفتحش', 2600); }
+          else {
+            T.done = true;
+            let best = -1, bd = TUN_RANGE;
+            W.tunnels.forEach((o, i) => {
+              if (!o || o === T || !o.done || o.partner >= 0 || o.side !== T.side) return;
+              const dd = dist(o.x, o.y, T.x, T.y);
+              if (dd < bd) { bd = dd; best = i; }
+            });
+            if (best >= 0) { T.partner = best; W.tunnels[best].partner = u.tunDig; if (u.side === 0) hint('النفق اتوصل — مدخل ومخرج ثابتين', 2600); }
+            else if (u.side === 0) hint('مدخل نفق جاهز — احفر مدخل تاني عشان يتوصلوا', 2600);
+          }
+          u.tunDig = null; u.state = 'idle';
+        }
+      }
+    }
+    // السفر جوه النفق: ادخل من مدخل واخرج من التاني (مفيش مرور للعدو)
+    if (u.tunT > 0) {
+      u.tunT -= dt;
+      if (u.tunT <= 0) {
+        const T = W.tunnels && W.tunnels[u.tunTo];
+        if (T && T.done) { u.x = T.x + 0.5; u.y = T.y + 0.5; u.path = null; u.pi = 0; u.state = 'idle'; u.bubble = 'خرج من النفق'; u.bubbleT = 1.2; }
+        u.tunTo = -1;
+      }
+    } else if (!u.vehicle && W.tunnels && W.tunnels.length && !(u.tunCd > G.time)) {
+      for (let i = 0; i < W.tunnels.length; i++) {
+        const T = W.tunnels[i];
+        if (!T || !T.done || T.partner < 0 || T.side !== u.side) continue;
+        if (dist(u.x, u.y, T.x + 0.5, T.y + 0.5) > 0.9) continue;
+        const P = W.tunnels[T.partner];
+        if (!P || !P.done) continue;
+        u.tunT = 1.5; u.tunTo = T.partner; u.tunCd = G.time + 4; u.state = 'idle';
+        u.bubble = 'بينزل النفق'; u.bubbleT = 1;
+        break;
+      }
     }
 
     // إعادة تلقيم
@@ -6749,6 +6798,20 @@ function applyOrder(x, y) {
     const list = eng.length ? eng : units;
     list.forEach((u, i) => orderDig(u, x + (i % 3) - 1, y + Math.floor(i / 3) - 1));
     hint('بنحفر — استنى شوية', 2200);
+  } else if (mode === 'tunnel') {
+    if (!FACTIONS[G.fac] || !FACTIONS[G.fac].tunnels) { hint('الفصيل ده مبيعرفش يحفر أنفاق', 2200); return; }
+    const u = units.find(x => !x.vehicle);
+    if (!u) { hint('محتاج فرقة مشاة', 1800); return; }
+    const tx = Math.floor(x), ty = Math.floor(y);
+    if (!inB(tx, ty)) return;
+    const m = matAt(tx, ty);
+    if (m === MAT.WALL || m === MAT.ROCK || m === MAT.FLOOR || m === MAT.WATER) { hint('مش هينفع يحفر هنا', 2000); return; }
+    const ti = W.tunnels.length;
+    W.tunnels.push({ x: tx, y: ty, side: 0, prog: 0, done: false, partner: -1 });
+    u.tunDig = ti; u.state = 'dig';
+    const p = findPath(u.x, u.y, tx + 0.5, ty + 0.5);
+    if (p) { u.path = p; u.pi = 0; }
+    hint('بيحفر نفق — ١٢٠ ث (أطول من أي حفر، قرارنا)', 2600);
   } else if (mode === 'grenade') {
     const u = units[0];
     if (dist(u.x, u.y, x, y) < 12) throwGrenade(u, x, y);
@@ -6985,6 +7048,10 @@ function startGame(mode, fac, diff) {
 
   genMap(G.seed, mode, SETUP.map);
   G.map = W.map;
+  {
+    const tb = document.querySelector('[data-o="tunnel"]');
+    if (tb) tb.style.display = (FACTIONS[fac] && FACTIONS[fac].tunnels) ? '' : 'none';
+  }
   if (G.vis && G.vis.length !== W.w * W.h) { G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); }
   R.buildTerrain();
   initMode(mode);
