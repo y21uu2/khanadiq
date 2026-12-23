@@ -659,6 +659,7 @@ function vehSpec(typeKey, fac) {
     name: (o && o.name) || t.name,
     cost: (o && o.cost !== undefined) ? o.cost : (t.cost || 0),
     hp: (o && o.hp) || t.hp,
+    speed: (o && o.speed) || t.speed,
     crew: (o && o.crew) || t.crew || 2,
     seats: (o && o.seats !== undefined) ? o.seats : (t.seats || 0)
   };
@@ -702,6 +703,14 @@ const UTYPES = {
     // المرجع: M2A3 (غربي) و BMP (شرقي) — 842 إمداد · 300 HP · طاقم 3 · 14/16 مقعد · 5.28 م/ث (=1.257 خ/ث) · مدفع + TOW/صاروخ 194 م · مابيضربش مروحيات
     fac: { 0: { name: 'M2A3', cost: 842, hp: 300, crew: 3, seats: 14 },
            1: { name: 'BMP', cost: 842, hp: 300, crew: 3, seats: 16 } }
+  },
+  mrap: {
+    key: 'mrap', name: 'مدرعة MRAP', short: 'MRAP', icon: '🚙',
+    hp: 255, speed: 1.543, sight: 22, w: 'hmg', vehicle: true, crew: 2, tickets: 3, role: 'ناقلة جنود مدرعة مسلحة',
+    // المرجع: MRAP West 440 إمداد · 255 صحة · طاقم 2 · 7 مقاعد · 6.48 م/ث (=1.543 خ/ث) · رشاش 84 م
+    //        MRAP East 410 · 210 · طاقم 2 · 8 مقاعد · 7.44 م/ث (=1.771 خ/ث) · رشاش 84 م
+    fac: { 0: { name: 'MRAP غربي', cost: 440, hp: 255, crew: 2, seats: 7, speed: 1.543 },
+           1: { name: 'MRAP شرقي', cost: 410, hp: 210, crew: 2, seats: 8, speed: 1.771 } }
   },
   util: {
     key: 'util', name: 'عربية خدمة', short: 'نقل', icon: '🚚',
@@ -2297,7 +2306,7 @@ function makeUnit(side, fac, typeKey, x, y) {
     x, y, hp: vs ? vs.hp : t.hp, maxHp: vs ? vs.hp : t.hp,
     mag: w.mag, mags: w.mags, ammo: w.mag * w.mags,
     wa: t.ws ? t.ws.reduce((o, k) => { o[k] = WEAPONS[k].inf ? Infinity : WEAPONS[k].mag * WEAPONS[k].mags; return o; }, {}) : null,
-    speed: t.speed, sight: t.sight,
+    speed: (vs && vs.speed) || t.speed, sight: t.sight,
     state: 'idle', target: null, path: null, pi: 0, dest: null, orderMode: 'auto', hold: false,
     fireT: rnd(0, 0.4), aimT: 0, reloadT: 0, burst: 0, burstT: 0, burstN: 0,
     suppression: 0, morale: 100, cover: 0, stance: 'stand',
