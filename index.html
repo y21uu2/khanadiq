@@ -534,7 +534,7 @@ const MODES = [
     long: 'فرقة صغيرة ضد فرقة. مفيش تعزيزات ومفيش تعويض. اللي يفضل واقف في الأرض يكسب.' },
   { id: 'snd', name: 'ابحث ودمّر', icon: '💥', desc: 'فجّر مخازن العدو الثلاثة قبل الوقت يخلص',
     long: 'عند العدو ثلاثة مخازن إمداد. وصّل مهندس للمخزن، حط الشحنة، وابعد. العدو بيدافع بكل حاجة عنده.' },
-  { id: 'defend', name: 'دفاع', icon: '⛨', desc: 'اصمد قدام ثلاث موجات ورا بعض',
+  { id: 'defend', name: 'دفاع', icon: '⛨', desc: 'موجات بلا نهاية — اصمد لحد ما المقر يقع',
     long: 'إنت في الخندق والعدو بيجي في موجات. كل موجة أقوى من اللي قبلها. اصمد لآخر الوقت.' }
 ];
 
@@ -2876,7 +2876,7 @@ function initMode(id) {
   MODE.planted = 0;
   MODE.sector = 0;
   G.tickets = [300, 300];
-  if (id === 'defend') { MODE.wave = 0; MODE.callAt = null; MODE.waveStart = 0; MODE.waveSpawned = 0; }
+  if (id === 'defend') { MODE.wave = 0; MODE.callAt = null; MODE.waveStart = 0; MODE.waveSpawned = 0; MODE.queue = []; MODE.hqT = 0; MODE.wavePlan = null; }
   if (id === 'snd') { MODE.caches = W.cache.length; }
   if (id === 'squads') { MODE.tickets = [0, 0]; }
 }
@@ -2912,8 +2912,11 @@ function modeHUD() {
     case 'snd':
       return { t: 'ابحث ودمّر', v: `المخازن المتبقية ${ar(W.cache.filter(c => !c.dead).length)} من ${ar(W.cache.length)}`, s: 'وصّل مهندس للمخزن وحط الشحنة' };
     case 'defend':
-      const waveTarget = MODE.callAt != null ? MODE.callAt : (MODE.wave === 0 ? 300 : MODE.waveStart + (120 + (MODE.wave - 1) * 20));
-      return { t: 'الدفاع', v: `الموجة ${ar(MODE.wave)} من ٣`, s: `الموجة الجاية بعد ${ar(Math.max(0, Math.ceil(waveTarget - MODE.t)))} ثانية` };
+      const waveTarget = MODE.callAt != null ? MODE.callAt : (MODE.wave === 0 ? DEFW.prep : MODE.waveStart + (DEFW.timer + (MODE.wave - 1) * DEFW.timerGrow));
+      const plan = MODE.wavePlan ? ` · ${ar(MODE.wavePlan.men)} راجل` : '';
+      return { t: 'الدفاع', v: `الموجة ${ar(MODE.wave)}${plan}`,
+        s: (MODE.hqT > 0) ? `المقر بيقع بعد ${ar(Math.max(0, Math.ceil(DEFW.hqFall - MODE.hqT)))} ثانية`
+                          : `الموجة الجاية بعد ${ar(Math.max(0, Math.ceil(waveTarget - MODE.t)))} ثانية` };
   }
   return { t: 'المهمة', v: '—', s: '' };
 }
@@ -2998,13 +3001,14 @@ function updateMode(dt) {
   if (MODE.id === 'defend') {
     // الأصل: تحضير ٥ دقايق، الموجة الجاية لما ٧٠٪ من اللي فاتت يخرج من القتال أو بعد مؤقت ٢ دقيقة (+٢٠ ث كل موجة)، وإنذار ٣٠ ث قبلها
     const foesAlive = G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered).length;
-    if (MODE.wave < 3) {
+    defFlush();
+    {
       if (MODE.callAt === null || MODE.callAt === undefined) {
-        const timerDue = MODE.wave === 0 ? MODE.t >= 300 : MODE.t >= MODE.waveStart + (120 + (MODE.wave - 1) * 20);
+        const timerDue = MODE.wave === 0 ? MODE.t >= DEFW.prep : MODE.t >= MODE.waveStart + (DEFW.timer + (MODE.wave - 1) * DEFW.timerGrow);
         const pctOut = MODE.waveSpawned ? (1 - foesAlive / MODE.waveSpawned) >= 0.7 : false;
         if (timerDue || (MODE.wave > 0 && pctOut)) {
-          MODE.callAt = MODE.t + 30;
-          toast('الموجة الجاية بعد ٣٠ ثانية');
+          MODE.callAt = MODE.t + DEFW.call;
+          toast(`الموجة الجاية بعد ${ar(DEFW.call)} ثانية`);
         }
       } else if (MODE.t >= MODE.callAt) {
         MODE.wave++;
@@ -3012,7 +3016,7 @@ function updateMode(dt) {
         MODE.waveStart = MODE.t;
         const lane = waveLane(MODE.wave);
         spawnWave(MODE.wave, lane.x, lane.y);
-        MODE.waveSpawned = G.units.filter(u => u.side === 1 && !u.dead).length;
+        MODE.waveSpawned = defMenOnMap();
         G.waveArrows.push({ x: lane.x, y: lane.y, tx: lane.tx, ty: lane.ty, life: 16, max: 16 });
       }
     }
@@ -3020,9 +3024,11 @@ function updateMode(dt) {
       G.waveArrows[i].life -= dt;
       if (G.waveArrows[i].life <= 0) G.waveArrows.splice(i, 1);
     }
-    if (MODE.wave >= 3 && foesAlive === 0) {
-      endGame(true, 'صمدت قدام الموجات التلاتة');
-    }
+    // المقر بيقع بعد دقيقة لو العدو واقف عليه
+    const hq0 = W.spawn[0];
+    const foesAtHq = G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered && dist(u.x, u.y, hq0.x, hq0.y) <= DEFW.hqR).length;
+    if (foesAtHq > 0) MODE.hqT = (MODE.hqT || 0) + dt;
+    if ((MODE.hqT || 0) >= DEFW.hqFall) endGame(false, 'المقر وقع');
     // لو كل رجالة اللاعب ماتت
     if (!G.units.some(u => u.side === 0 && !u.dead && !u.captured)) endGame(false, 'الخط اتكسر');
   }
@@ -3134,6 +3140,34 @@ function reinforce(side) {
   }
 }
 
+/* ---------- أرقام وضع الدفاع من defilade.wikitactics.com/defend ---------- */
+const DEFW = {
+  prep: 300, call: 30, timer: 120, timerGrow: 20,
+  growth: 1.7, firstIfv: 2, ifvCrew: 2,
+  armourFrom: 3, airFrom: 7,
+  onMap: 90, hqFall: 60, hqR: 3.5
+};
+function defPlan(n) {
+  const mul = DIFF[G.diff].enemyMul;
+  const ifv = Math.max(1, Math.round(DEFW.firstIfv * Math.pow(DEFW.growth, n - 1) * mul));
+  return { ifv, men: ifv * DEFW.ifvCrew, armour: n >= DEFW.armourFrom ? Math.max(1, Math.round(Math.pow(DEFW.growth, n - DEFW.armourFrom))) : 0 };
+}
+function defMenOnMap() {
+  return G.units.filter(u => u.side === 1 && !u.dead && !u.captured && !u.surrendered && !u.vehicle).length;
+}
+function defFlush() {
+  if (!MODE.queue || !MODE.queue.length) return;
+  let spawned = 0;
+  while (MODE.queue.length && defMenOnMap() + spawned < DEFW.onMap) {
+    const q = MODE.queue.shift();
+    const sq = spawnSquad(1, G.enemyFac, q.x + rnd(-1, 1), q.y + rnd(-1, 1), 1, [q.type]);
+    sq.forEach(u => { u.xp = q.xp; u.rank = rankOf(u); });
+    if (AI.squads.length) AI.squads[0].units.push(...sq); else AI.init();
+    spawned++;
+  }
+  if (spawned) AI.assign();
+}
+
 function waveLane(n) {
   // الموجة بتيجي من حافة بعيدة عن قاعدة اللاعب والسهم بيشاور على القاعدة
   const hq = W.spawn[0];
@@ -3149,13 +3183,16 @@ function waveLane(n) {
 
 function spawnWave(n, sx, sy) {
   const s = (sx === undefined) ? W.spawn[1] : { x: sx, y: sy };
-  const mul = DIFF[G.diff].enemyMul;
-  const count = Math.round((4 + n * 3) * mul);
-  const comp = n === 3 ? ['rifle', 'rifle', 'mg', 'mg', 'medic', 'marks', 'eng'] : ['rifle', 'rifle', 'rifle', 'mg', 'medic'];
-  const squad = spawnSquad(1, G.enemyFac, s.x + rnd(-2, 2), s.y + rnd(-3, 3), count, comp);
-  squad.forEach(u => { u.xp = n * 40; u.rank = rankOf(u); });
-  if (AI.squads.length) AI.squads[0].units.push(...squad);
-  AI.assign();
+  const plan = defPlan(n);
+  const xp = n * 40;
+  MODE.queue = MODE.queue || [];
+  const push = (type, count) => { for (let i = 0; i < count; i++) MODE.queue.push({ type, x: s.x + rnd(-2, 2), y: s.y + rnd(-3, 3), xp }); };
+  push('apc', plan.ifv);                       // أول موجة: ٢ مدرعات مليانة
+  const comp = ['rifle', 'rifle', 'mg', 'medic', 'marks', 'at'];
+  for (let i = 0; i < plan.men; i++) push(comp[i % comp.length], 1);
+  push('tank', plan.armour);                   // مدرعات من الموجة ٣
+  MODE.wavePlan = plan;
+  defFlush();
   toast(`الموجة ${ar(n)} جاية!`);
   SFX.say('c_advance', 6);
   ticker('العدو بيتقدم — اصمد');
