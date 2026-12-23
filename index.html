@@ -6392,6 +6392,7 @@ let lastT = 0, fpsAcc = 0, fpsN = 0, qT = 0;
 // سقف الجيش المتكيّف: الافتراضي ١٠٠، وبيتظبط على الجهاز وقت اللعب
 // الأصل ٣٠٠ — أقصانا ٢٥٠ مقاس على كروم سيرفر — الافتراضي ١٠٠ بيتكيّف
 let armyCapDyn = 100, capMs = 16, capSlow = 0, capFast = 0;
+let capSlowMs = 33, capFastMs = 20, capSlowWin = 5, capFastWin = 10;   // عتبات ونوافذ قابلة للتحديد للاختبار
 
 function startGame(mode, fac, diff) {
   G.mode = mode; G.fac = fac; G.diff = diff;
@@ -6487,14 +6488,14 @@ function loop(t) {
     fpsAcc = 0; fpsN = 0;
     // متوسط زمن الفريم: فوق ٣٣ م/ف خمس ثواني ⇒ السقف −١٠٪ (بحد ٤٠)، تحت ٢٠ م/ف عشر ثواني ⇒ +١٠٪ (بحد ٢٥٠)
     capMs = capMs * 0.75 + (dt * 1000) * 0.25;
-    if (capMs > 33) { capSlow += 0.5; capFast = 0; }
-    else if (capMs < 20) { capFast += 0.5; capSlow = 0; }
+    if (capMs > capSlowMs) { capSlow += 0.5; capFast = 0; }
+    else if (capMs < capFastMs) { capFast += 0.5; capSlow = 0; }
     else { capSlow = 0; capFast = 0; }
-    if (capSlow >= 5) {
+    if (capSlow >= capSlowWin) {
       capSlow = 0;
       const nv = Math.max(40, Math.round(armyCapDyn * 0.9));
       if (nv !== armyCapDyn) { armyCapDyn = nv; hint('الجهاز بطيء — سقف الجيش بقى ' + ar(nv), 2200); }
-    } else if (capFast >= 10) {
+    } else if (capFast >= capFastWin) {
       capFast = 0;
       const nv = Math.min(250, Math.round(armyCapDyn * 1.1));
       if (nv !== armyCapDyn) armyCapDyn = nv;
@@ -6774,6 +6775,11 @@ function boot() {
     speed(s) { G.speed = s; },
     cap(n) { if (n === undefined) return armyCap(0); MODE.capTest = n; return MODE.capTest; },
     capProbe(v) { if (v === undefined) return { cap: armyCapDyn, ms: +capMs.toFixed(1), slow: capSlow, fast: capFast }; capMs = v; return { cap: armyCapDyn, ms: capMs }; },
+    capThresh(a) {
+      if (a) { if (a.slowMs != null) capSlowMs = a.slowMs; if (a.fastMs != null) capFastMs = a.fastMs;
+               if (a.slowWin != null) capSlowWin = a.slowWin; if (a.fastWin != null) capFastWin = a.fastWin; }
+      return { slowMs: capSlowMs, fastMs: capFastMs, slowWin: capSlowWin, fastWin: capFastWin, cap: armyCapDyn, ms: +capMs.toFixed(1) };
+    },
     quality(q) { if (q === undefined) return { q: G.quality, auto: G.qualityAuto, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled, maxParts: G.maxParts }; G.quality = q; G.qualityAuto = false; G.qualityLock = true; R.applyQuality(); return { q: G.quality, dpr: R.dpr, shadows: R.renderer.shadowMap.enabled }; },
     lens(v) { G.lens = v; if (v) R.computeLens(); },
     cam(x, y, z) { G.cam.x = x; G.cam.y = y; if (z) G.cam.z = z; clampCam(); },
