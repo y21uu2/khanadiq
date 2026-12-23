@@ -774,9 +774,13 @@ function weaponFor(u, tgt) {
   const t = UTYPES[u.type];
   if (!t.ws) return WEAPONS[t.w];
   const d = tgt ? dist(u.x, u.y, tgt.x, tgt.y) : 0;
-  const inR = (k) => { const w = WEAPONS[k]; return d >= (w.min || 0) && d <= w.range; };
-  const order = (tgt && tgt.vehicle) ? ['rocket', 'hellfire', 'chin'] : ['chin', 'rocket', 'hellfire'];
-  for (const k of order) if (inR(k)) return WEAPONS[k];
+  const inR = (k) => { const w = WEAPONS[k]; return !!w && d >= (w.min || 0) && d <= w.range; };
+  // باج اتصلح: كان بيختار من قايمة ثابتة (صاروخ/هيلفاير/مدفع ٣٠مم) حتى لو الوحدة مش حاملة السلاح ده،
+  // فالـIFV كان بيضرب «هيلفاير» مش TOW. دلوقتي بيختار من أسلحته هو بس.
+  const pref = (tgt && tgt.vehicle) ? ['tow', 'rocket', 'hellfire', 'cannon', 'gun100', 'chin']
+                                    : ['gun100', 'chin', 'rocket', 'hellfire', 'tow'];
+  for (const k of pref) if (t.ws.indexOf(k) >= 0 && inR(k)) return WEAPONS[k];
+  for (const k of t.ws) if (inR(k)) return WEAPONS[k];
   return WEAPONS[t.w];
 }
 
