@@ -524,19 +524,25 @@ const FACTIONS = [
     id: 0, key: 'west', name: 'التحالف الغربي', short: 'غربي',
     desc: 'تسليح متقدم ودقة أعلى، عدد أقل',
     col: '#5b7f9c', col2: '#8fb2c9', dark: '#33465a',
-    acc: 1.12, morale: 1.05, armor: 0.86, count: 0.9
+    acc: 1, morale: 1.05, armor: 0.86, count: 0.9,
+    // من المرجع (factions): بداية 30.6 · سقف تعبئة 16 · سعر المشاة 100% · مخروط تصويب x1 · ارتداد x1 · عطل 1/500 · مفيش أنفاق
+    pool: 30.6, cap: 16, infPrice: 1, aimCone: 1, recoil: 1, jam: 500, tunnels: false, air: true
   },
   {
     id: 1, key: 'east', name: 'الشرق', short: 'شرقي',
     desc: 'عدد أكبر ورشاشات تقيلة، دقة أقل شوية',
     col: '#7d4a3a', col2: '#b5765c', dark: '#4a2a20',
-    acc: 0.95, morale: 1.0, armor: 0.95, count: 1.15
+    acc: 1, morale: 1.0, armor: 0.95, count: 1.15,
+    // من المرجع: بداية 36 · سقف 20 · مشاة 100% · تصويب x1 · ارتداد x1 · عطل 1/500 · مفيش أنفاق
+    pool: 36, cap: 20, infPrice: 1, aimCone: 1, recoil: 1, jam: 500, tunnels: false, air: true
   },
   {
     id: 2, key: 'rebels', name: 'المتمردين', short: 'متمردين',
     desc: 'خفة وكر وفر، عزيمة أضعف لكن أعداد كبيرة',
     col: '#6d6a3c', col2: '#a5a05c', dark: '#403f22',
-    acc: 0.88, morale: 0.88, armor: 1.0, count: 1.3
+    acc: 1 / 1.5, morale: 0.88, armor: 1.0, count: 1.3,
+    // من المرجع: بداية 45 · سقف 26 · مشاة بنص السعر · تصويب x1.5 · ارتداد x1.7 · عطل 1/200 · بينحفر أنفاق · مفيش ضربات جوية
+    pool: 45, cap: 26, infPrice: 0.5, aimCone: 1.5, recoil: 1.7, jam: 200, tunnels: true, air: false
   }
 ];
 
@@ -3509,8 +3515,10 @@ function armyCap(side) {
 // سعر الفرد = سعر فرقته في الأصل ÷ عدد أفرادها (نفس رقم الأصل على نفس عدده)
 const MAN_PRICE = { rifle: 30, mg: 37.2, medic: 42, eng: 71.8, at: 47.3, marks: 294, lead: 19.7 };
 function reinforceCost(side, n, comp) {
+  const facKey = side === 0 ? G.fac : G.enemyFac;
+  const share = (FACTIONS[facKey] && FACTIONS[facKey].infPrice) || 1;
   let base = 0;
-  for (let i = 0; i < n; i++) base += MAN_PRICE[comp[i % comp.length]] || 30;
+  for (let i = 0; i < n; i++) base += (MAN_PRICE[comp[i % comp.length]] || 30) * share;
   const b = W.buildings.filter(x => x.done && !x.rubble && (x.type === 'barracks' || x.type === 'factory') && x.side === side).length;
   const disc = Math.min(20, b * 2);
   return { base: base, disc: disc, cost: Math.round(base * (1 - disc / 100)) };
@@ -6640,6 +6648,9 @@ function setOrder(o) {
 function callFire(type, x, y) {
   const f = FIRE[type];
   if (!f) return;
+  if (f.jet && FACTIONS[G.fac] && FACTIONS[G.fac].air === false) {
+    hint('المتمردين مفيش عندهم ضربات جوية ولا طيران — ' + f.name, 2600); return;
+  }
   if (f.jet && MODE.id === 'skirmish' && G.map && G.map.air === false) {
     hint('الخريطة دي مفيش فيها طيران ولا كروت ضربة جوية — ' + G.map.name, 2600); return;
   }
@@ -6938,7 +6949,7 @@ function startGame(mode, fac, diff) {
   SMOKE.length = 0;
   G.sel.clear(); G.stats = { kills: 0, losses: 0, rescued: 0, spent: 0, built: 0, reinf: 0, manSpent: 0 };
   G.time = 0; G.over = false; G.paused = false; G.speed = 1; G.orderMode = 'move';
-  G.manpower = 30; G.manCap = (mode === 'defend' ? 126 : 36); G.airT = rnd(26, 42); G.dropT = rnd(55, 85); G.crates = [];
+  G.manpower = FACTIONS[fac].pool; G.manCap = (mode === 'defend' ? 126 : FACTIONS[fac].cap); G.airT = rnd(26, 42); G.dropT = rnd(55, 85); G.crates = [];
   G.lorries = []; G.lorryT = rnd(30, 45);
   G.vis = new Uint8Array(W.w * W.h); G.seen = new Uint8Array(W.w * W.h); G.visT = 0; G.visDirty = true;
   G.dayT = 0.28; G.weather = 'clear'; G.weatherT = rnd(70, 120); G.storm = 0;
