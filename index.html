@@ -4713,6 +4713,12 @@ const WALL_H = 1.0;       // ارتفاع الجدران
 const SOLDIER_H = 0.72;
 
 R.init = function () {
+  // تحميل تكستشر الأرض (CC0) — أول ما يوصل نعيد بناء الأرض
+  if (!R._sandImg) {
+    const im = new Image();
+    im.onload = () => { R._sandImg = im; if (W && W.w) R.buildTerrain(); };
+    im.src = 'terrain_sand.jpg';
+  }
   this.cv = document.getElementById('game');
   this.renderer = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, powerPreference: 'high-performance' });
   this.renderer.setClearColor(0x141810, 1);
@@ -6088,6 +6094,15 @@ R.makeGroundTexture = function () {
   }
   x.imageSmoothingEnabled = true;
   x.drawImage(baseC, 0, 0, W.w * S, W.h * S);
+  // ملمس أرض حقيقي (CC0 — ambientCG Ground037) مضروب فوق الألوان عشان الأرض تبقى تراب مش لون مسطح
+  if (R._sandImg) {
+    x.save();
+    x.globalAlpha = 0.34;
+    x.globalCompositeOperation = 'overlay';
+    x.fillStyle = x.createPattern(R._sandImg, 'repeat');
+    x.fillRect(0, 0, W.w * S, W.h * S);
+    x.restore();
+  }
   // حصى ونقط على كل الأرض
   for (let i = 0; i < W.w * W.h * 2; i++) {
     const px = r() * W.w * S, py = r() * W.h * S;
