@@ -8889,6 +8889,32 @@ function boot() {
     watch: WATCH, watchStats, watchStart
   };
   window.__g.ready = true;
+  // عدّاد إطارات للاعب (مقفول افتراضيًا) — عشان يقيس على جهازه هو: FPS لحظي + أقل رقم في ٣٠ ث + عدد الوحدات
+  (function fpsMeter() {
+    const KEY = 'kh_fps';
+    let on = localStorage.getItem(KEY) === '1' || new URLSearchParams(location.search).get('fps') === '1';
+    const btn = document.createElement('button');
+    btn.id = 'fpsBtn'; btn.textContent = '📊'; btn.title = 'عدّاد الإطارات';
+    btn.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:80;width:34px;height:34px;border-radius:9px;border:1px solid #3a4a38;background:rgba(10,14,12,.82);color:#cfe0c4;font-size:15px;line-height:1';
+    const hud = document.createElement('div');
+    hud.id = 'fpsHud';
+    hud.style.cssText = 'position:fixed;left:8px;bottom:48px;z-index:80;background:rgba(10,14,12,.85);color:#d8f0c8;font:12px/1.5 system-ui,sans-serif;padding:6px 9px;border-radius:8px;display:none;direction:rtl';
+    document.body.appendChild(btn); document.body.appendChild(hud);
+    const hist = [];
+    function render() {
+      if (!on) { hud.style.display = 'none'; return; }
+      const now = performance.now();
+      while (hist.length && now - hist[0].t > 30000) hist.shift();
+      let min = 0;
+      for (const h of hist) if (h.f && (!min || h.f < min)) min = h.f;
+      const veh = G.units.filter(u => u.vehicle && !u.dead).length;
+      const men = G.units.filter(u => !u.vehicle && !u.dead).length;
+      hud.style.display = 'block';
+      hud.textContent = 'FPS ' + ar(G.fps || 0) + ' · أقل ' + ar(Math.round(min)) + ' (٣٠ث) · مركبات ' + ar(veh) + ' · جنود ' + ar(men);
+    }
+    setInterval(() => { if (!on) return; hist.push({ t: performance.now(), f: G.fps || 0 }); render(); }, 500);
+    btn.onclick = () => { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); render(); };
+  })();
   // مسار بديل للمس (للقياس): نفس دالة اللمس tapAt اللي بيناديها pointerup، بس من باراميتر في اللينك.
   // ?taps=0.5,0.5|0.42,0.62&tapms=2000  — كسور من مقاس الكانفس. ده مش حدث بوينتر حقيقي.
   (function scriptedTaps() {
