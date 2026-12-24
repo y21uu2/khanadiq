@@ -5174,7 +5174,7 @@ R.buildTerrain = function () {
       }
     }
     const hh = hash(cells[0][0], cells[0][1]);
-    const storeys = [1, 2, 2, 3][hh % 4];
+    const storeys = [3, 4, 4, 5][hh % 4];   // الشكل: ٣–٥ أدوار (كان ١–٣) — الدور ١٫٠٥ وحدة ≈ ٤٫٤ م
     const WALL_PAL = [0xffffff, 0xf3e6cc, 0xe9dcc0, 0xdfd3bb, 0xe4d3b4, 0xd9d2c4, 0xeddcc4, 0xd6cbb6, 0xc9bda4, 0xcfc0a6, 0xe6d6b8, 0xc3b79e];
     const ROOF_PAL = [0xf2ecdf, 0xe3d9c6, 0xd3c9b4, 0xc4baa6, 0xb9ab8e, 0xdcd2bd, 0xcabfa9];
     buildings.push({
