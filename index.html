@@ -4719,6 +4719,11 @@ R.init = function () {
     im.onload = () => { R._sandImg = im; if (W && W.w) R.buildTerrain(); };
     im.src = 'terrain_sand.jpg';
   }
+  if (!R._roadImg) {
+    const im2 = new Image();
+    im2.onload = () => { R._roadImg = im2; if (W && W.w) R.buildTerrain(); };
+    im2.src = 'terrain_road.jpg';
+  }
   this.cv = document.getElementById('game');
   this.renderer = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, powerPreference: 'high-performance' });
   this.renderer.setClearColor(0x141810, 1);
@@ -4729,7 +4734,7 @@ R.init = function () {
   this.renderer.toneMappingExposure = 0.94;
 
   this.scene = new THREE.Scene();
-  this.scene.fog = new THREE.Fog(0xab9670, 260, 700);
+  this.scene.fog = new THREE.Fog(0xb9a179, 120, 420);   // ضباب مدى: البعيد يفتح على لون السما
 
   this.camera = new THREE.PerspectiveCamera(26, 1, 0.5, 400);
   this.scene.add(this.camera);
@@ -4742,7 +4747,7 @@ R.init = function () {
 
   this.sun = new THREE.DirectionalLight(0xffd9a0, 2.5);
   this.sun.castShadow = true;
-  this.sun.shadow.mapSize.set(4096, 4096);
+  this.sun.shadow.mapSize.set(2048, 2048);   // أخف على الموبايل، ونعوّضها بـradius
   this.sun.shadow.camera.left = -120;
   this.sun.shadow.camera.right = 120;
   this.sun.shadow.camera.top = 120;
@@ -4752,7 +4757,7 @@ R.init = function () {
   this.sun.shadow.camera.updateProjectionMatrix();
   this.sun.shadow.bias = -0.0004;
   this.sun.shadow.normalBias = 0.09;
-  this.sun.shadow.radius = 3;
+  this.sun.shadow.radius = 6;   // حواف الظل ناعمة مش خط حاد
   this.scene.add(this.sun);
   this.scene.add(this.sun.target);
 
@@ -6094,6 +6099,28 @@ R.makeGroundTexture = function () {
   }
   x.imageSmoothingEnabled = true;
   x.drawImage(baseC, 0, 0, W.w * S, W.h * S);
+  // أسفلت حقيقي (CC0 — ambientCG Asphalt012) على الطرق بس، بقناع ناعم الحواف عشان الطريق ما يبانش شريط غامق
+  if (R._roadImg) {
+    const mask = texCanvas(W.w * 4, W.h * 4);
+    const mx2 = mask.getContext('2d');
+    mx2.fillStyle = '#000'; mx2.fillRect(0, 0, W.w * 4, W.h * 4);
+    mx2.fillStyle = '#fff';
+    for (let y = 0; y < W.h; y++) for (let xx = 0; xx < W.w; xx++) {
+      if (W.mat[idx(xx, y)] === MAT.ROAD) mx2.fillRect(xx * 4, y * 4, 4, 4);
+    }
+    const layer = texCanvas(W.w * S, W.h * S);
+    const lx = layer.getContext('2d');
+    lx.fillStyle = lx.createPattern(R._roadImg, 'repeat');
+    lx.fillRect(0, 0, W.w * S, W.h * S);
+    lx.globalCompositeOperation = 'destination-in';
+    lx.imageSmoothingEnabled = true;
+    lx.drawImage(mask, 0, 0, W.w * S, W.h * S);
+    x.save();
+    x.globalAlpha = 0.62;
+    x.globalCompositeOperation = 'multiply';
+    x.drawImage(layer, 0, 0);
+    x.restore();
+  }
   // ملمس أرض حقيقي (CC0 — ambientCG Ground037) مضروب فوق الألوان عشان الأرض تبقى تراب مش لون مسطح
   if (R._sandImg) {
     x.save();
