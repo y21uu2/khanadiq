@@ -6534,6 +6534,123 @@ function makeHeliMesh(u) {
   return g;
 }
 
+
+/* ---------- مركبات أرضية بأشكال مختلفة (المرحلة ١: الشكل) ---------- */
+// كل نوع بياخد هيكل مختلف: جنزير/عجل، برج/مدفع/راجمة/رادار — بدل ما كلهم دبابة واحدة.
+const VEH_MAT = {};
+function vehMat(kind, u) {
+  const key = kind + (u.side || 0);
+  if (VEH_MAT[key]) return VEH_MAT[key];
+  const col = u.side === 0 ? 0x555f3f : 0x6b5236;
+  const m = kind === 'dark' ? new THREE.MeshStandardMaterial({ color: 0x2a2c22, roughness: 0.97 })
+    : kind === 'steel' ? new THREE.MeshStandardMaterial({ color: 0x3b3d34, roughness: 0.62, metalness: 0.45 })
+      : kind === 'canvas' ? new THREE.MeshStandardMaterial({ color: 0x6d6446, roughness: 1 })
+        : new THREE.MeshStandardMaterial({ color: col, roughness: 0.93, metalness: 0.06 });
+  VEH_MAT[key] = m;
+  return m;
+}
+function makeGroundVeh(u) {
+  const type = u.type || 'tank';
+  if (type === 'tank') return makeTankMesh(u);
+  const cls = (type === 'grad' || type === 'katyusha') ? 'rocket'
+    : (type === 'tos' || type === 'howitzer') ? 'sph'
+      : (type === 'flak' || type === 'kub') ? 'aa'
+        : type === 'scud' ? 'missile'
+          : (type === 'ifv' || type === 'apc') ? 'ifv'
+            : type === 'landdrone' ? 'drone'
+              : 'truck';
+  const g = new THREE.Group();
+  const body = vehMat('body', u), dark = vehMat('dark', u), steel = vehMat('steel', u), canvas = vehMat('canvas', u);
+  const tracked = (cls === 'sph' || cls === 'drone');
+  const wheels = [];
+  const addWheel = (x, z, r) => {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.13, 10), dark);
+    w.rotation.x = Math.PI / 2; w.position.set(x, r, z);
+    g.add(w); wheels.push(w);
+  };
+  // الهيكل
+  const hullH = cls === 'drone' ? 0.26 : 0.34;
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.35, hullH, 0.8), body);
+  hull.position.y = tracked ? 0.42 : 0.5; hull.castShadow = true; hull.receiveShadow = true; g.add(hull);
+  if (tracked) {
+    for (const sz of [0.34, -0.34]) {
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.28, 0.24), dark);
+      tr.position.set(0, 0.18, sz); tr.castShadow = true; g.add(tr);
+      for (let i = 0; i < 5; i++) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 9), steel);
+        w.rotation.x = Math.PI / 2; w.position.set(-0.5 + i * 0.25, 0.18, sz);
+        g.add(w);
+      }
+    }
+  } else {
+    const r = cls === 'truck' ? 0.19 : 0.17;
+    for (const sx of (cls === 'truck' ? [0.45, -0.42] : [0.46, -0.46])) for (const sz of [0.4, -0.4]) addWheel(sx, sz, r);
+  }
+  // فوق الهيكل حسب النوع
+  if (cls === 'ifv') {
+    const tur = new THREE.Group(); tur.position.set(-0.05, 0.7, 0); g.add(tur);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.2, 8), body); t.castShadow = true; tur.add(t);
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.62, 8), steel);
+    gun.rotation.x = Math.PI / 2; gun.position.set(0, 0.02, 0.46); tur.add(gun);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.3), dark); box.position.set(0.18, 0.06, -0.16); tur.add(box);
+    g.userData.turret = tur; g.userData.barrel = gun;
+  } else if (cls === 'sph') {
+    const tur = new THREE.Group(); tur.position.set(-0.08, 0.72, 0); g.add(tur);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.24, 8), body); t.castShadow = true; tur.add(t);
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 1.0, 8), steel);
+    gun.rotation.x = Math.PI / 2 - 0.12; gun.position.set(0, 0.06, 0.62); tur.add(gun);
+    g.userData.turret = tur; g.userData.barrel = gun;
+  } else if (cls === 'rocket') {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 0.82), canvas);
+    bed.position.set(-0.12, 0.7, 0); g.add(bed);
+    const pod = new THREE.Group(); pod.position.set(-0.12, 0.82, 0); g.add(pod);
+    for (let r0 = 0; r0 < 2; r0++) for (let c0 = 0; c0 < 4; c0++) {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.9, 7), steel);
+      tube.rotation.x = Math.PI / 2 - 0.18;
+      tube.position.set(-0.42 + c0 * 0.16, r0 * 0.12, 0.05);
+      pod.add(tube);
+    }
+    g.userData.turret = pod;
+  } else if (cls === 'aa') {
+    const tur = new THREE.Group(); tur.position.set(-0.06, 0.72, 0); g.add(tur);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.18, 8), body); t.castShadow = true; tur.add(t);
+    for (const off of [0.07, -0.07]) {
+      const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.9, 7), steel);
+      gun.rotation.x = Math.PI / 2 - 0.35; gun.position.set(off, 0.12, 0.42); tur.add(gun);
+    }
+    const radar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.34), dark);
+    radar.position.set(-0.2, 0.22, -0.1); tur.add(radar);
+    g.userData.turret = tur;
+  } else if (cls === 'missile') {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.3), dark); rail.position.set(-0.1, 0.72, 0); g.add(rail);
+    const ms = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 1.7, 9), canvas);
+    ms.rotation.x = Math.PI / 2 - 0.06; ms.position.set(-0.1, 0.82, 0.06); g.add(ms);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 9), dark);
+    nose.rotation.x = Math.PI / 2; nose.position.set(-0.1, 0.82, 0.96); g.add(nose);
+  } else if (cls === 'drone') {
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.26), dark); head.position.set(0.5, 0.42, 0); g.add(head);
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 4), steel); ant.position.set(-0.3, 0.7, 0.1); g.add(ant);
+  } else {  // truck / mrap / technical / quad / util / ammo / digger
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.78), body);
+    cab.position.set(0.42, 0.82, 0); cab.castShadow = true; g.add(cab);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.34, 0.78), canvas);
+    bed.position.set(-0.35, 0.74, 0); g.add(bed);
+    if (type === 'technical' || type === 'mrap') {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 8), dark);
+      ring.position.set(-0.3, 0.95, 0); g.add(ring);
+      const mg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.5, 6), steel);
+      mg.rotation.x = Math.PI / 2; mg.position.set(-0.3, 1.02, 0.28); g.add(mg);
+    }
+    if (type === 'ammotruck') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.18, 0.7), dark); box.position.set(-0.35, 0.95, 0); g.add(box);
+    }
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.wheels = wheels;
+  g.userData.lastPos = null;
+  return g;
+}
+
 /* ---------- الرسم ---------- */
 R.draw = function (dt) {
   if (!this.ready) return;
@@ -6549,7 +6666,7 @@ R.draw = function (dt) {
     seen.add(u.id);
     let g = this.units.get(u.id);
     if (!g) {
-      g = u.flying ? makeHeliMesh(u) : makeTankMesh(u);
+      g = u.flying ? makeHeliMesh(u) : makeGroundVeh(u);
       this.scene.add(g);
       this.units.set(u.id, g);
     }
