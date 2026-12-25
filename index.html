@@ -4721,7 +4721,7 @@ R.init = function () {
   }
   // prop حقيقي GLB/gltf من Poly Haven (CC0): صندوق عسكري
   if (!R._crate) {
-    new window.GLTFLoader().load('props/crate.gltf', gl => {
+    new window.GLTFLoader().load('crate.gltf', gl => {
       const m = gl.scene;
       m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       const bb = new THREE.Box3().setFromObject(m);
