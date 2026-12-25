@@ -1741,6 +1741,8 @@ function genMap(seed, modeId, mapId) {
     if (tryBuilding(cx, cy, bw, bh, R() < 0.62, shape)) n++;
   }
 
+  W.blocks = buildings;   // بلوكات المولّد (بتستخدم في ارتفاع حوائط الشارع)
+
   // أسقف: أي أرضية جوّه مبنى مش موصولة ببرّه بتتسقّف وتتقفل
   W.roof = new Uint8Array(W.w * W.h);
   {
@@ -5302,6 +5304,20 @@ R.buildTerrain = function () {
 
   // ارتفاع كل بلاطة جدار = أعلى مبنى ملاصق لها
   const wallStoreys = new Map();
+  // بلوكات المولّد: كل حيطة على محيط بلوك تاخد ٣–٥ أدوار (قبل كده كانت بتقع لدور واحد لأن الحوش مفتوح)
+  if (W.blocks) {
+    for (const bl of W.blocks) {
+      const bh2 = hash(bl.x * 3 + 1, bl.y * 5 + 7);
+      const st2 = [3, 4, 4, 5][bh2 % 4];
+      for (let j = 0; j < bl.h; j++) for (let i = 0; i < bl.w; i++) {
+        const tx = bl.x + i, ty = bl.y + j;
+        if (tx < 0 || ty < 0 || tx >= W.w || ty >= W.h) continue;
+        if (W.mat[idx(tx, ty)] !== MAT.WALL) continue;
+        const kk = ty * W.w + tx;
+        wallStoreys.set(kk, Math.max(wallStoreys.get(kk) || 1, st2));
+      }
+    }
+  }
   for (const b of buildings) for (const [cx, cy] of b.cells) {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = cx + dx, ny = cy + dy;
