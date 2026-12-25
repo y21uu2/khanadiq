@@ -5253,6 +5253,7 @@ R.buildTerrain = function () {
       g.add(tm);
     });
     R._treeCount = spots.length;
+    R._treeSpots = spots.map(([tx, ty]) => [tx, ty]);
   }
 
   const ground = this.makeGroundTexture();
@@ -5611,7 +5612,7 @@ R.buildTerrain = function () {
       }
       return out;
     };
-    let shops = collectShops(4, 3);
+    let shops = [];   // شيش المحلات الزرقا اتشالت (طلبت تقليلها/شيلها)
     if (shops.length < 12) shops = collectShops(8, 2);
     if (shops.length < 12) shops = collectShops(14, 1);
     if (shops.length) {
@@ -6343,6 +6344,20 @@ R.makeGroundTexture = function () {
         x.stroke();
       }
     } else if (m === MAT.SAND || m === MAT.DIRT) {
+      // حصى وخطوط رمل
+      for (let k = 0; k < 7; k++) {
+        const px2 = xx * S + r() * S, py2 = y * S + r() * S, pr = 1.1 + r() * 2.3;
+        x.fillStyle = `rgba(${146 + r() * 44 | 0},${132 + r() * 36 | 0},${104 + r() * 30 | 0},${0.30 + r() * 0.30})`;
+        x.beginPath(); x.ellipse(px2, py2, pr, pr * 0.68, r() * 3, 0, 6.283); x.fill();
+        if (r() < 0.35) { x.fillStyle = 'rgba(86,76,58,.22)'; x.fillRect(px2 + 0.8, py2 + pr * 0.5, pr * 1.2, 1); }
+      }
+      // حافة ناعمة حيث يلمس الأسفلت
+      const road = (dx2, dy2) => { const nx2 = xx + dx2, ny2 = y + dy2; if (nx2 < 0 || ny2 < 0 || nx2 >= W.w || ny2 >= W.h) return false; return W.mat[idx(nx2, ny2)] === MAT.ROAD; };
+      const FE = 'rgba(182,164,124,';
+      if (road(0, -1)) { const gg = x.createLinearGradient(0, y * S, 0, y * S + S * 0.30); gg.addColorStop(0, FE + '.55)'); gg.addColorStop(1, FE + '0)'); x.fillStyle = gg; x.fillRect(xx * S, y * S, S, S * 0.30); }
+      if (road(0, 1)) { const gg = x.createLinearGradient(0, y * S + S, 0, y * S + S * 0.70); gg.addColorStop(0, FE + '.55)'); gg.addColorStop(1, FE + '0)'); x.fillStyle = gg; x.fillRect(xx * S, y * S + S * 0.70, S, S * 0.30); }
+      if (road(-1, 0)) { const gg = x.createLinearGradient(xx * S, 0, xx * S + S * 0.30, 0); gg.addColorStop(0, FE + '.55)'); gg.addColorStop(1, FE + '0)'); x.fillStyle = gg; x.fillRect(xx * S, y * S, S * 0.30, S); }
+      if (road(1, 0)) { const gg = x.createLinearGradient(xx * S + S, 0, xx * S + S * 0.70, 0); gg.addColorStop(0, FE + '.55)'); gg.addColorStop(1, FE + '0)'); x.fillStyle = gg; x.fillRect(xx * S + S * 0.70, y * S, S * 0.30, S); }
       if (r() < 0.14) {
         x.strokeStyle = 'rgba(255,246,215,.10)'; x.lineWidth = 2;
         x.beginPath(); x.moveTo(xx * S, cy + (r() - 0.5) * S);
