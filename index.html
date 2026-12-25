@@ -4734,18 +4734,35 @@ R.init = function () {
   this.renderer.toneMappingExposure = 0.94;
 
   this.scene = new THREE.Scene();
-  this.scene.fog = new THREE.Fog(0xb9a179, 120, 420);   // ضباب مدى: البعيد يفتح على لون السما
+  // ضباب مدى بلون الأفق: يبدأ قريب ويخلص عند آخر الخريطة، فالبعيد يبهت والقريب يفضل واضح
+  this.scene.fog = new THREE.Fog(0xd9c8a4, 70, 380);
+  // سما متدرجة (غامق فوق → فاتح عند الأفق) بدل لون واحد
+  {
+    const sc = document.createElement('canvas'); sc.width = 2; sc.height = 256;
+    const sx2 = sc.getContext('2d');
+    const grd = sx2.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, '#3d5f8a'); grd.addColorStop(0.5, '#8fa7bd'); grd.addColorStop(1, '#d9c8a4');
+    sx2.fillStyle = grd; sx2.fillRect(0, 0, 2, 256);
+    const skyTex = new THREE.CanvasTexture(sc);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(620, 16, 12),
+      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })
+    );
+    this.scene.add(sky);
+    this.sky = sky;
+  }
 
   this.camera = new THREE.PerspectiveCamera(26, 1, 0.5, 400);
   this.scene.add(this.camera);
 
-  this.hemi = new THREE.HemisphereLight(0xd8d2c0, 0x7a6440, 0.92);
+  this.hemi = new THREE.HemisphereLight(0xd8d2c0, 0x7a6440, 1.05);
   this.scene.add(this.hemi);
   this.fill = new THREE.DirectionalLight(0xbfd2ff, 0.55);
   this.fill.position.set(20, 26, 34);
   this.scene.add(this.fill);
 
-  this.sun = new THREE.DirectionalLight(0xffd9a0, 2.5);
+  this.sun = new THREE.DirectionalLight(0xffd9a0, 2.2);
   this.sun.castShadow = true;
   this.sun.shadow.mapSize.set(2048, 2048);   // أخف على الموبايل، ونعوّضها بـradius
   // مخروط الظل بيغطي الخريطة كلها + الفرشة (1100) — قبل كده كان ±120 فحدود المخروط كانت
@@ -4760,6 +4777,7 @@ R.init = function () {
   this.sun.shadow.bias = -0.0004;
   this.sun.shadow.normalBias = 0.09;
   this.sun.shadow.radius = 6;   // حواف الظل ناعمة مش خط حاد
+  if ('intensity' in this.sun.shadow) this.sun.shadow.intensity = 0.62;   // الظل إضاءة مش بقعة سودا
   this.scene.add(this.sun);
   this.scene.add(this.sun.target);
 
