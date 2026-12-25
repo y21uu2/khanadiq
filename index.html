@@ -5619,16 +5619,17 @@ R.buildTerrain = function () {
       }
       return out;
     };
-    let shops = [];   // شيش المحلات الزرقا اتشالت (طلبت تقليلها/شيلها)
-    if (false && shops.length < 12) shops = collectShops(8, 2);
+    let shops = collectShops(4, 3);   // شيش محلات معدني (بيج/رمادي) وعدد أقل
+    if (shops.length < 8) shops = collectShops(8, 2);
+    shops = shops.slice(0, 34);   // عدد أقل — الشارع المصري فيه محلات، مش كلها
     if (false && shops.length < 12) shops = collectShops(14, 1);
     if (shops.length) {
       // تكستشر شرائح الباب الحديد
       const sc = document.createElement('canvas'); sc.width = 8; sc.height = 64;
       const sq = sc.getContext('2d');
-      sq.fillStyle = '#7c8186'; sq.fillRect(0, 0, 8, 64);
+      sq.fillStyle = '#b9b2a2'; sq.fillRect(0, 0, 8, 64);   // معدن بيج مش أزرق
       for (let i = 0; i < 16; i++) {
-        sq.fillStyle = i % 2 ? 'rgba(40,44,48,.55)' : 'rgba(150,156,162,.45)';
+        sq.fillStyle = i % 2 ? 'rgba(122,114,98,.45)' : 'rgba(230,224,210,.50)';
         sq.fillRect(0, i * 4, 8, 2);
       }
       const shTex = new THREE.CanvasTexture(sc);
