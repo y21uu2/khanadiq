@@ -3505,7 +3505,7 @@ function updateSky(s) {
       0.40 + 0.44 * day,
       0.95 - 0.37 * day);                                   // نهار: دافي (١ · ٠٫٨٤ · ٠٫٥٨)
     R.hemi.intensity = 0.86 + 0.20 * day;                    // محيط كافي للواجهات الرأسية (الظل لسه أغمق من الشمس)
-    if (R.hemi.color) R.hemi.color.setRGB(0.34 + 0.42 * day, 0.40 + 0.44 * day, 0.80 + 0.08 * day);  // سما الظل مايلة للأزرق
+    if (R.hemi.color) R.hemi.color.setRGB(0.46 + 0.42 * day, 0.48 + 0.40 * day, 0.66 + 0.08 * day);  // أزرق مخفّف في الظل
     if (R.hemi.groundColor) R.hemi.groundColor.setRGB(0.22 + 0.40 * day, 0.24 + 0.29 * day, 0.34 - 0.12 * day);
     R.fill.intensity = 0.42 + 0.16 * day;   // تعبئة أبرد = الواجهات البعيدة عن الشمس ما تبقاش سودا
     const nf = [0.28, 0.32, 0.42], df = [0.78, 0.69, 0.44];
@@ -4933,8 +4933,8 @@ R.updateCamera = function () {
   const aspect = this.vw / this.vh;
   const c = this.camera;
   c.aspect = aspect;
-  const az = Math.PI / 4, el = 0.82;         // كاميرا مايلة بمنظور حقيقي
-  const dist = 36.8 / zoom;
+  const az = Math.PI / 4, el = 0.62;         // كاميرا أقرب وبزاوية أدنى (كانت ٠٫٨٢ و٣٦٫٨)
+  const dist = 27.5 / zoom;
   const sh = this.shake || 0;
   const shx = sh ? (Math.random() - 0.5) * sh : 0;
   const shy = sh ? (Math.random() - 0.5) * sh : 0;
@@ -4964,10 +4964,10 @@ R.makeWallTexture = function (storeys, withDoor, variant) {
     x.fillStyle = '#c9c1ad'; x.fillRect(0, 0, 128, H);
     const im = R._facadeImg;
     const half = (variant || 0) % 2 === 1;
-    x.globalAlpha = 0.62;   // دمج: الواجهة تبان، من غير ما الجدران تبقى سودا
+    x.globalAlpha = 0.85;   // الواجهة واضحة من مسافة اللعب
     x.drawImage(im, 0, half ? im.height * 0.5 : 0, im.width, im.height * 0.5, 0, 0, 128, H);
     x.globalAlpha = 1;
-    x.fillStyle = 'rgba(226,216,196,' + (0.10 + ((variant || 0) % 3) * 0.04) + ')';
+    x.fillStyle = 'rgba(226,216,196,' + (0.02 + ((variant || 0) % 3) * 0.02) + ')';   // غسيل خفيف جدًا بدل الطبقة اللي كانت بتطفّي الشبابيك
     x.fillRect(0, 0, 128, H);
     const tf = new THREE.CanvasTexture(c); tf.colorSpace = THREE.SRGBColorSpace; tf.anisotropy = 4;
     return tf;
