@@ -4748,12 +4748,14 @@ R.init = function () {
   this.sun = new THREE.DirectionalLight(0xffd9a0, 2.5);
   this.sun.castShadow = true;
   this.sun.shadow.mapSize.set(2048, 2048);   // أخف على الموبايل، ونعوّضها بـradius
-  this.sun.shadow.camera.left = -120;
-  this.sun.shadow.camera.right = 120;
-  this.sun.shadow.camera.top = 120;
-  this.sun.shadow.camera.bottom = -120;
+  // مخروط الظل بيغطي الخريطة كلها + الفرشة (1100) — قبل كده كان ±120 فحدود المخروط كانت
+  // بترسم شريط غامق مستقيم بيقطع الصورة وبيتقري كباج
+  this.sun.shadow.camera.left = -320;
+  this.sun.shadow.camera.right = 320;
+  this.sun.shadow.camera.top = 320;
+  this.sun.shadow.camera.bottom = -320;
   this.sun.shadow.camera.near = 1;
-  this.sun.shadow.camera.far = 320;
+  this.sun.shadow.camera.far = 900;
   this.sun.shadow.camera.updateProjectionMatrix();
   this.sun.shadow.bias = -0.0004;
   this.sun.shadow.normalBias = 0.09;
