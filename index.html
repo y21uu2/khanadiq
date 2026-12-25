@@ -3499,13 +3499,13 @@ function updateSky(s) {
   const day = Math.max(0, Math.min(1, 0.5 + k * 0.85));
   G.dayF = day;
   if (R && R.sun) {
-    R.sun.intensity = 1.05 + 1.23 * day;
+    R.sun.intensity = 0.95 + 1.95 * day;                    // شمس أقوى = تباين أعلى
     R.sun.color.setRGB(
-      0.42 + 0.58 * day,
-      0.56 + 0.34 * day,
-      1.0 - 0.28 * day);
-    R.hemi.intensity = 0.85 + 0.20 * day;
-    if (R.hemi.color) R.hemi.color.setRGB(0.36 + 0.49 * day, 0.44 + 0.38 * day, 0.78 - 0.03 * day);
+      0.52 + 0.48 * day,
+      0.40 + 0.44 * day,
+      0.95 - 0.37 * day);                                   // نهار: دافي (١ · ٠٫٨٤ · ٠٫٥٨)
+    R.hemi.intensity = 0.62 + 0.16 * day;                    // ضوء محيط أقل = ظل أغمق
+    if (R.hemi.color) R.hemi.color.setRGB(0.34 + 0.42 * day, 0.40 + 0.44 * day, 0.80 + 0.08 * day);  // سما الظل مايلة للأزرق
     if (R.hemi.groundColor) R.hemi.groundColor.setRGB(0.22 + 0.40 * day, 0.24 + 0.29 * day, 0.34 - 0.12 * day);
     R.fill.intensity = 0.55 + 0.00 * day;
     const nf = [0.28, 0.32, 0.42], df = [0.78, 0.69, 0.44];
@@ -4732,7 +4732,7 @@ R.init = function () {
     }, undefined, e => { R._crateErr = String((e && e.message) || e).slice(0, 180); console.error('[khanadiq] crate GLB failed:', R._crateErr); });
   }
   // مبنى حقيقي (Poly Haven CC0) — يتحمّل في الخلفية بعد أول رسم، وبعدها يستبدل مبنى مرسوم واحد
-  if (!R._bld && !R._bldAsked) {
+  if (false && !R._bld && !R._bldAsked) {   // اتوقف: الأصل بلوك واجهة، والتكستشر بيعمل الشغل أحسن
     R._bldAsked = true;
     setTimeout(() => {
       new window.GLTFLoader().load('out2.glb', gl => {
@@ -4768,7 +4768,7 @@ R.init = function () {
   this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   this.renderer.outputColorSpace = THREE.SRGBColorSpace;
   this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  this.renderer.toneMappingExposure = 0.94;
+  this.renderer.toneMappingExposure = 1.02;
 
   this.scene = new THREE.Scene();
   // ضباب مدى بلون الأفق: يبدأ قريب ويخلص عند آخر الخريطة، فالبعيد يبهت والقريب يفضل واضح
@@ -5832,7 +5832,7 @@ R.buildTerrain = function () {
     g2.computeVertexNormals();
     return g2;
   }
-  const palms = W.decor.filter(d => d.t === 'palm');
+  const palms = [];   // النخل القصاصة اتشال (شكل كرتوني)
   if (palms.length) {
     const trunkG = new THREE.CylinderGeometry(0.055, 0.115, 1, 6);
     const trunkM = new THREE.MeshStandardMaterial({ map: (() => {
@@ -5895,7 +5895,7 @@ R.buildTerrain = function () {
   // شجيرات: كتلة من ٥-٧ كور صغيرة بدل مضلّع مسطّح
   {
     const spots = [];
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < 0; i++) {   // الشجيرات الكرتونية اتشالت
       const x = (hash(i, 7) % (W.w - 4)) + 2, y = (hash(i, 13) % (W.h - 4)) + 2;
       const m = W.mat[idx(x, y)];
       if (m === MAT.ROAD || m === MAT.WALL || m === MAT.FLOOR || m === MAT.TRENCH) continue;
