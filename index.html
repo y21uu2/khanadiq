@@ -4748,6 +4748,14 @@ R.init = function () {
       });
     }, 1600);
   }
+  // تكستشر واجهة المباني الحقيقي (Poly Haven CC0، ٥١٢px)
+  if (!R._facadeImg && !R._facadeAsked) {
+    R._facadeAsked = true;
+    const imf = new Image();
+    imf.onload = () => { R._facadeImg = imf; if (W && W.w) R.buildTerrain(); };
+    imf.onerror = () => { R._facadeErr = 'facade.jpg failed to load'; console.error('[khanadiq] facade texture failed'); };
+    imf.src = 'facade.jpg';
+  }
   if (!R._roadImg) {
     const im2 = new Image();
     im2.onload = () => { R._roadImg = im2; if (W && W.w) R.buildTerrain(); };
@@ -4951,6 +4959,17 @@ R.makeWallTexture = function (storeys, withDoor, variant) {
   const H = 160;
   const c = texCanvas(128, H), x = c.getContext('2d');
   const r = texRand(withDoor ? 977 : 313 + storeys * 31);
+  // تكستشر واجهة حقيقي CC0 (Poly Haven modular_urban_apartments_facade) بدل رسم الشبابيك بالكود
+  if (R._facadeImg) {
+    x.fillStyle = '#c9c1ad'; x.fillRect(0, 0, 128, H);
+    const im = R._facadeImg;
+    const half = (variant || 0) % 2 === 1;
+    x.drawImage(im, 0, half ? im.height * 0.5 : 0, im.width, im.height * 0.5, 0, 0, 128, H);
+    x.fillStyle = 'rgba(212,200,178,' + (0.05 + ((variant || 0) % 3) * 0.03) + ')';
+    x.fillRect(0, 0, 128, H);
+    const tf = new THREE.CanvasTexture(c); tf.colorSpace = THREE.SRGBColorSpace; tf.anisotropy = 4;
+    return tf;
+  }
   // بياض/أسمنت
   x.fillStyle = '#c9c1ad'; x.fillRect(0, 0, 128, H);
   for (let i = 0; i < 900; i++) {
