@@ -5234,13 +5234,14 @@ R.buildTerrain = function () {
   }
   // ---- شجر حقيقي (CC0): ١٢ شجرة بأحجام ودوران مختلفين في الفراغات
   if (R._tree) {
+    const hsh = (x, y) => { const h = ((x * 73856093) ^ (y * 19349663)) % 9973; return h < 0 ? -h : h; };
     const spots = [];
     for (let i = 0; i < 300 && spots.length < 12; i++) {
-      const tx = (hash(i, 3) % (W.w - 6)) + 3, ty = (hash(i, 9) % (W.h - 6)) + 3;
+      const tx = (hsh(i, 3) % (W.w - 6)) + 3, ty = (hsh(i, 9) % (W.h - 6)) + 3;
       const mm = W.mat[idx(tx, ty)];
       if (mm !== MAT.SAND && mm !== MAT.DIRT && mm !== MAT.GRASS) continue;
       if (W.roof && W.roof[idx(tx, ty)]) continue;
-      spots.push([tx, ty, 0.85 + (hash(i, 17) % 100) / 100 * 0.55, (hash(i, 23) % 628) / 100]);
+      spots.push([tx, ty, 0.85 + (hsh(i, 17) % 100) / 100 * 0.55, (hsh(i, 23) % 628) / 100]);
     }
     spots.forEach(([tx, ty, sc, rot]) => {
       const tm = R._tree.obj.clone(true);
