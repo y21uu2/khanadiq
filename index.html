@@ -4729,20 +4729,23 @@ R.init = function () {
       const k = 0.35 / Math.max(size.x, size.y, size.z);   // ≈ ١٫٥ م للصندوق
       R._crate = { obj: m, scale: k, yOff: -bb.min.y * k };
       if (W && W.w) R.buildTerrain();
-    }, undefined, () => {});
+    }, undefined, e => { R._crateErr = String((e && e.message) || e).slice(0, 180); console.error('[khanadiq] crate GLB failed:', R._crateErr); });
   }
   // مبنى حقيقي (Poly Haven CC0) — يتحمّل في الخلفية بعد أول رسم، وبعدها يستبدل مبنى مرسوم واحد
   if (!R._bld && !R._bldAsked) {
     R._bldAsked = true;
     setTimeout(() => {
-      new window.GLTFLoader().load('out.glb', gl => {
+      new window.GLTFLoader().load('out2.glb', gl => {
         const m = gl.scene;
         m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         const bb = new THREE.Box3().setFromObject(m);
         const sz = new THREE.Vector3(); bb.getSize(sz);
         R._bld = { obj: m, size: sz, min: bb.min.clone() };
         if (W && W.w) R.buildTerrain();
-      }, undefined, () => {});
+      }, undefined, e => {
+        R._bldErr = String((e && e.message) || e).slice(0, 180);
+        console.error('[khanadiq] building GLB failed:', R._bldErr);
+      });
     }, 1600);
   }
   if (!R._roadImg) {
