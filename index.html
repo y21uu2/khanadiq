@@ -4731,6 +4731,20 @@ R.init = function () {
       if (W && W.w) R.buildTerrain();
     }, undefined, () => {});
   }
+  // مبنى حقيقي (Poly Haven CC0) — يتحمّل في الخلفية بعد أول رسم، وبعدها يستبدل مبنى مرسوم واحد
+  if (!R._bld && !R._bldAsked) {
+    R._bldAsked = true;
+    setTimeout(() => {
+      new window.GLTFLoader().load('out.glb', gl => {
+        const m = gl.scene;
+        m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        const bb = new THREE.Box3().setFromObject(m);
+        const sz = new THREE.Vector3(); bb.getSize(sz);
+        R._bld = { obj: m, size: sz, min: bb.min.clone() };
+        if (W && W.w) R.buildTerrain();
+      }, undefined, () => {});
+    }, 1600);
+  }
   if (!R._roadImg) {
     const im2 = new Image();
     im2.onload = () => { R._roadImg = im2; if (W && W.w) R.buildTerrain(); };
@@ -4787,6 +4801,7 @@ R.init = function () {
   this.sun.shadow.camera.far = 900;
   this.sun.shadow.camera.updateProjectionMatrix();
   this.sun.shadow.bias = -0.0004;
+  this.sun.shadow.normalBias = 0.06;   // يمنع الخطوط الغامقة (acne) على الأسطح الكبيرة
   this.sun.shadow.normalBias = 0.09;
   this.sun.shadow.radius = 6;   // حواف الظل ناعمة مش خط حاد
   if ('intensity' in this.sun.shadow) this.sun.shadow.intensity = 0.62;   // الظل إضاءة مش بقعة سودا
@@ -5238,6 +5253,28 @@ R.buildTerrain = function () {
       roof: ROOF_PAL[(hh >>> 7) % ROOF_PAL.length]
     });
   }
+  // ---- المبنى اللي هيستبدله الـGLB: أكبر بصمة، وثابت في كل الخرايط
+  R._glbSpot = null;
+  if (buildings.length) {
+    let best = buildings[0];
+    for (const b of buildings) if (b.cells.length > best.cells.length) best = b;
+    const set = new Set(best.cells.map(([x, y]) => y * W.w + x));
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [x, y] of best.cells) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    R._glbSpot = { set, x0, x1, y0, y1 };
+    if (R._bld) {
+      // شيل أسقف المبنى وحوائطه من الرسم المرسوم (الحيطة المشتركة مع جار تفضل)
+      for (let i = roofT.length - 1; i >= 0; i--) { const [x, y] = roofT[i]; if (set.has(y * W.w + x)) roofT.splice(i, 1); }
+      for (let i = walls.length - 1; i >= 0; i--) {
+        const [x, y] = walls[i];
+        const near = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => set.has((y+dy) * W.w + (x+dx)));
+        if (!near) continue;
+        const shared = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => { const kk = (y+dy) * W.w + (x+dx); return roofSet.has(kk) && !set.has(kk); });
+        if (!shared) walls.splice(i, 1);
+      }
+    }
+  }
+
   // ارتفاع كل بلاطة جدار = أعلى مبنى ملاصق لها
   const wallStoreys = new Map();
   for (const b of buildings) for (const [cx, cy] of b.cells) {
@@ -5376,6 +5413,22 @@ R.buildTerrain = function () {
       });
       dishM.instanceMatrix.needsUpdate = true; poleM.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  // ---- المبنى الحقيقي (GLB) في مكان المبنى اللي اتشال من الرسم
+  if (R._bld && R._glbSpot) {
+    const S = R._glbSpot;
+    const fw = (S.x1 - S.x0 + 1), fd = (S.y1 - S.y0 + 1);
+    const cxw = wx((S.x0 + S.x1) / 2), czw = wz((S.y0 + S.y1) / 2);
+    const m = R._bld.obj.clone(true);
+    const sz = R._bld.size;
+    const k = Math.min(fw / sz.x, fd / sz.z);
+    m.scale.setScalar(k);
+    m.position.set(cxw, -R._bld.min.y * k, czw);
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.add(m);
+    R._bldMesh = m;
+    R._bldInfo = { fw, fd, k: +k.toFixed(4), h: +(sz.y * k).toFixed(2) };
   }
 
   // ---- مكيفات مجسّمة بارزة على الواجهات (٣٠٪ من الشبابيك، ٢٫٥–٣٫٥م) + بلكونات صغيرة
