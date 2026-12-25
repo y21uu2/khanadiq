@@ -5256,10 +5256,27 @@ R.buildTerrain = function () {
       roof: ROOF_PAL[(hh >>> 7) % ROOF_PAL.length]
     });
   }
-  // ---- كل المباني من مبنى GLB حقيقي (Poly Haven CC0) — instanced، مش نسخة لكل مبنى
-  const GLB_ALL = !!(R._bld && buildings.length);
-  R._glbCount = GLB_ALL ? buildings.length : 0;
-  if (GLB_ALL) { walls.length = 0; roofT.length = 0; }
+  // ---- المبنى اللي هيستبدله الـGLB: أكبر بصمة، وثابت في كل الخرايط
+  R._glbSpot = null;
+  if (buildings.length) {
+    let best = buildings[0];
+    for (const b of buildings) if (b.cells.length > best.cells.length) best = b;
+    const set = new Set(best.cells.map(([x, y]) => y * W.w + x));
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [x, y] of best.cells) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    R._glbSpot = { set, x0, x1, y0, y1 };
+    if (R._bld) {
+      // شيل أسقف المبنى وحوائطه من الرسم المرسوم (الحيطة المشتركة مع جار تفضل)
+      for (let i = roofT.length - 1; i >= 0; i--) { const [x, y] = roofT[i]; if (set.has(y * W.w + x)) roofT.splice(i, 1); }
+      for (let i = walls.length - 1; i >= 0; i--) {
+        const [x, y] = walls[i];
+        const near = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => set.has((y+dy) * W.w + (x+dx)));
+        if (!near) continue;
+        const shared = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => { const kk = (y+dy) * W.w + (x+dx); return roofSet.has(kk) && !set.has(kk); });
+        if (!shared) walls.splice(i, 1);
+      }
+    }
+  }
 
   // ارتفاع كل بلاطة جدار = أعلى مبنى ملاصق لها
   const wallStoreys = new Map();
@@ -5401,57 +5418,24 @@ R.buildTerrain = function () {
     }
   }
 
-  // ---- كل المباني: InstancedMesh من مبنى GLB واحد (٤ ميشات = ٤ draw calls لكل المشهد)
-  if (GLB_ALL) {
-    const root = R._bld.obj;
-    root.updateMatrixWorld(true);
-    const parts = [];
-    root.traverse(o => { if (o.isMesh && o.geometry) parts.push(o); });
-    const N = buildings.length;
-    const dummy2 = new THREE.Object3D();
-    const col2 = new THREE.Color();
-    const ims = parts.map(pt => {
-      const im = new THREE.InstancedMesh(pt.geometry, pt.material, N);
-      im.castShadow = true; im.receiveShadow = true;
-      im.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-      g.add(im);
-      return im;
-    });
+  // ---- المبنى الحقيقي (GLB) في مكان المبنى اللي اتشال من الرسم
+  if (R._bld && R._glbSpot) {
+    const S = R._glbSpot;
+    const fw = (S.x1 - S.x0 + 1), fd = (S.y1 - S.y0 + 1);
+    const cxw = wx((S.x0 + S.x1) / 2), czw = wz((S.y0 + S.y1) / 2);
+    const m = R._bld.obj.clone(true);
     const sz = R._bld.size;
-    const yOff = -R._bld.min.y;
-    let hsum = 0, hmin = 1e9, hmax = 0;
-    buildings.forEach((b, bi) => {
-      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-      for (const [x, y] of b.cells) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      const fw = x1 - x0 + 1, fd = y1 - y0 + 1;
-      const cxw = wx((x0 + x1) / 2), czw = wz((y0 + y1) / 2);
-      const hv = hash(bi * 37 + 11, b.cells.length * 13 + 5);
-      const rot = (hv % 4) * Math.PI / 2;
-      const odd = (hv % 4) % 2 === 1;
-      const kx = (odd ? fd : fw) / sz.x, kz = (odd ? fw : fd) / sz.z;
-      const kh = Math.min(kx, kz);
-      const targetH = b.storeys * STOREY * 0.94;
-      const kv = Math.max(0.75, Math.min(2.3, targetH / (sz.y * kh)));   // مقياس رأسي مستقل — الشبابيك متتمدش أكتر من ٢٫٣×
-      const H = sz.y * kh * kv;
-      dummy2.position.set(cxw, yOff * kh * kv, czw);
-      dummy2.rotation.set(0, rot, 0);
-      dummy2.scale.set(kx, kh * kv, kz);
-      dummy2.updateMatrix();
-      hsum += H; if (H < hmin) hmin = H; if (H > hmax) hmax = H;
-      const v = 0.88 + (hash(bi, 7) % 100) / 100 * 0.22;
-      col2.setRGB(v, v * 0.985, v * 0.955);
-      ims.forEach((im, pi) => {
-        const mm = new THREE.Matrix4().multiplyMatrices(dummy2.matrix, parts[pi].matrixWorld);
-        im.setMatrixAt(bi, mm);
-        im.setColorAt(bi, col2);
-      });
-    });
-    ims.forEach(im => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
-    R._glbInfo = { n: N, parts: parts.length, hMin: +hmin.toFixed(2), hMax: +hmax.toFixed(2), hAvg: +(hsum / N).toFixed(2) };
+    const k = Math.min(fw / sz.x, fd / sz.z);
+    m.scale.setScalar(k);
+    m.position.set(cxw, -R._bld.min.y * k, czw);
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.add(m);
+    R._bldMesh = m;
+    R._bldInfo = { fw, fd, k: +k.toFixed(4), h: +(sz.y * k).toFixed(2) };
   }
 
   // ---- مكيفات مجسّمة بارزة على الواجهات (٣٠٪ من الشبابيك، ٢٫٥–٣٫٥م) + بلكونات صغيرة
-  if (!GLB_ALL) {
+  {
     const wallAt = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && W.mat[idx(x, y)] === MAT.WALL;
     const openAt2 = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && !wallAt(x, y) && W.mat[idx(x, y)] !== MAT.FLOOR && !(W.roof && W.roof[idx(x, y)]);
     const DIRS2 = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, -Math.PI / 2], [1, 0, Math.PI / 2]];
