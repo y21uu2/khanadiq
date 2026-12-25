@@ -4756,6 +4756,14 @@ R.init = function () {
     imf.onerror = () => { R._facadeErr = 'facade.jpg failed to load'; console.error('[khanadiq] facade texture failed'); };
     imf.src = 'facade.jpg';
   }
+  // تكستشر حيطة المباني (Poly Haven CC0 plaster، ٥١٢px)
+  if (!R._plasterImg && !R._plasterAsked) {
+    R._plasterAsked = true;
+    const imp = new Image();
+    imp.onload = () => { R._plasterImg = imp; if (W && W.w) R.buildTerrain(); };
+    imp.onerror = () => { R._plasterErr = 'plaster.jpg failed'; console.error('[khanadiq] plaster texture failed'); };
+    imp.src = 'plaster.jpg';
+  }
   if (!R._roadImg) {
     const im2 = new Image();
     im2.onload = () => { R._roadImg = im2; if (W && W.w) R.buildTerrain(); };
@@ -4959,18 +4967,11 @@ R.makeWallTexture = function (storeys, withDoor, variant) {
   const H = 160;
   const c = texCanvas(128, H), x = c.getContext('2d');
   const r = texRand(withDoor ? 977 : 313 + storeys * 31);
-  // تكستشر واجهة حقيقي CC0 (Poly Haven modular_urban_apartments_facade) بدل رسم الشبابيك بالكود
-  if (R._facadeImg) {
-    x.fillStyle = '#c9c1ad'; x.fillRect(0, 0, 128, H);
-    const im = R._facadeImg;
-    const half = (variant || 0) % 2 === 1;
-    x.globalAlpha = 0.85;   // الواجهة واضحة من مسافة اللعب
-    x.drawImage(im, 0, half ? im.height * 0.5 : 0, im.width, im.height * 0.5, 0, 0, 128, H);
+  // تكستشر حيطة حقيقي CC0 (Poly Haven plaster) كأساس، والشبابيك ترسم فوقه بالكود
+  if (R._plasterImg) {
+    x.globalAlpha = 0.9;
+    x.drawImage(R._plasterImg, 0, 0, 128, H);
     x.globalAlpha = 1;
-    x.fillStyle = 'rgba(226,216,196,' + (0.02 + ((variant || 0) % 3) * 0.02) + ')';   // غسيل خفيف جدًا بدل الطبقة اللي كانت بتطفّي الشبابيك
-    x.fillRect(0, 0, 128, H);
-    const tf = new THREE.CanvasTexture(c); tf.colorSpace = THREE.SRGBColorSpace; tf.anisotropy = 4;
-    return tf;
   }
   // بياض/أسمنت
   x.fillStyle = '#c9c1ad'; x.fillRect(0, 0, 128, H);
