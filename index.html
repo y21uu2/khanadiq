@@ -4964,8 +4964,10 @@ R.makeWallTexture = function (storeys, withDoor, variant) {
     x.fillStyle = '#c9c1ad'; x.fillRect(0, 0, 128, H);
     const im = R._facadeImg;
     const half = (variant || 0) % 2 === 1;
+    x.globalAlpha = 0.42;   // دمج خفيف: الواجهة تبان، من غير ما الجدران تبقى سودا
     x.drawImage(im, 0, half ? im.height * 0.5 : 0, im.width, im.height * 0.5, 0, 0, 128, H);
-    x.fillStyle = 'rgba(212,200,178,' + (0.05 + ((variant || 0) % 3) * 0.03) + ')';
+    x.globalAlpha = 1;
+    x.fillStyle = 'rgba(226,216,196,' + (0.22 + ((variant || 0) % 3) * 0.05) + ')';
     x.fillRect(0, 0, 128, H);
     const tf = new THREE.CanvasTexture(c); tf.colorSpace = THREE.SRGBColorSpace; tf.anisotropy = 4;
     return tf;
