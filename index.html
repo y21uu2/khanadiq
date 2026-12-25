@@ -5241,6 +5241,13 @@ R.buildTerrain = function () {
       const mm = W.mat[idx(tx, ty)];
       if (mm !== MAT.SAND && mm !== MAT.DIRT && mm !== MAT.GRASS) continue;
       if (W.roof && W.roof[idx(tx, ty)]) continue;
+      // لازم المكان وجيرانه فاضي (مش حيطة ولا أرضية مبنى) — قبل كده كان الشجر بيتزرع جوه الأحواش
+      let blocked = false;
+      for (const [dx2, dy2] of [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]) {
+        const mm2 = W.mat[idx(tx + dx2, ty + dy2)];
+        if (mm2 === MAT.WALL || mm2 === MAT.FLOOR || (W.roof && W.roof[idx(tx + dx2, ty + dy2)])) { blocked = true; break; }
+      }
+      if (blocked) continue;
       spots.push([tx, ty, 0.85 + (hsh(i, 17) % 100) / 100 * 0.55, (hsh(i, 23) % 628) / 100]);
     }
     spots.forEach(([tx, ty, sc, rot]) => {
@@ -5613,8 +5620,8 @@ R.buildTerrain = function () {
       return out;
     };
     let shops = [];   // شيش المحلات الزرقا اتشالت (طلبت تقليلها/شيلها)
-    if (shops.length < 12) shops = collectShops(8, 2);
-    if (shops.length < 12) shops = collectShops(14, 1);
+    if (false && shops.length < 12) shops = collectShops(8, 2);
+    if (false && shops.length < 12) shops = collectShops(14, 1);
     if (shops.length) {
       // تكستشر شرائح الباب الحديد
       const sc = document.createElement('canvas'); sc.width = 8; sc.height = 64;
